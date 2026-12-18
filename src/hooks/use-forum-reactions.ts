@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { collection, documentId, onSnapshot, query, where, type Firestore } from 'firebase/firestore';
 import { FORUM_REACTIONS_COLLECTION, forumReactionId, ownForumReactionSchema, type ForumReactionTarget } from '@/lib/community-privacy';
 
@@ -18,7 +18,7 @@ type ReactionState = { db: Firestore; scope: string; loading: boolean; error: bo
 /** Only own records are read. Every SDK query is bounded to 30 explicit keys;
  * changing owner/targets immediately invalidates stale values and callbacks. */
 export function useForumReactions(db: Firestore | null, uid: string | undefined, targets: readonly ForumReactionTarget[]) {
-  const signature = targetSignature(targets);
+  const signature = useMemo(() => targetSignature(targets), [targets]);
   const [revision, setRevision] = useState(0);
   const scope = JSON.stringify([uid ?? null, signature, revision]);
   const [state, setState] = useState<ReactionState | null>(null);

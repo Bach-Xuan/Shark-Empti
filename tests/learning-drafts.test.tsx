@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import QuizView from '@/components/quiz-view';
 import { useLearningSession } from '@/hooks/use-learning-session';
 import { DRAFT_TTL_MS, readDraft, writeDraft, pruneDraftsForOwner } from '@/lib/draft-storage';
-import { parseWith, quizDraftSchema, sessionDraftSchema } from '@/lib/learning-drafts';
+import { parseWith, practiceDraftSchema, quizDraftSchema, sessionDraftSchema } from '@/lib/learning-drafts';
 import { translations } from '@/lib/translations';
 import { history, question, analysis } from './fixtures/quiz';
 const mocks = vi.hoisted(() => ({ feedback: vi.fn(), write: vi.fn() }));
@@ -12,6 +12,16 @@ vi.mock('@/lib/error-toast', () => ({ showErrorToast: vi.fn() }));
 vi.mock('@/firebase/error-emitter', () => ({ errorEmitter: { emit: vi.fn() } }));
 vi.mock('@/lib/learning-client', () => ({ writeLearningRecord: mocks.write, saveHistoryFeedback: vi.fn() }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); });
+
+it('keeps incomplete signs and clears incompatible input without changing it into a different answer', () => {
+  for (const [input, expected] of [['-', '-'], ['-123', '-123'], ['0000', '0000'], ['12345', ''], ['-1.5', '-1.5'], ['-1,', '-1,'], ['.5', ''], ['-.25', ''], ['0,', '0,'], ['-0.', '-0.'], ['-,', ''], ['1-2', ''], ['--1', ''], ['0.5-', ''], ['123.', ''], ['1,.', ''], ['-1.25', ''], ['+2', '']]) {
+    const base = { id: crypto.randomUUID(), index: 0, answers: [], feedback: null, input };
+    const quiz = quizDraftSchema.parse({ ...base, startedAtMs: Date.now(), questionStartedAtMs: Date.now() });
+    const practice = practiceDraftSchema.parse({ ...base, concept: 'Math', questions: [{ question: '2+2?', type: 'Short Answer', correct: '4', explanation: 'Addition' }] });
+    expect(quiz.input).toBe(expected);
+    expect(practice.input).toBe(expected);
+  }
+});
 
 it('isolates accounts, removes previous-owner drafts at Auth boundaries, and never touches unrelated browser preferences', () => {
   const parse = (value: unknown) => typeof value === 'string' ? value : null;

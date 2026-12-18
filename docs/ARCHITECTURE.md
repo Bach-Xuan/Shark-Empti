@@ -1,8 +1,10 @@
-# 🏗️ System Architecture · Shark Empti **v2.2.0**
+# System Architecture · Shark Empti **v2.2.0**
+
+[Product requirements](PRD.md) · [product architecture requirements](PRD.md#system-contracts)
 
 Shark Empti is a Next.js App Router application with Firebase for identity and persistence, OpenRouter for learning assistance, and optional background services for account data operations. This guide maps the runtime components, the boundaries between them, and the recovery model for work that spans requests.
 
-## 🗺️ System overview
+## System overview
 
 ```mermaid
 ---
@@ -48,7 +50,7 @@ The root layout renders the initial theme and language from a preference cookie.
 
 <a id="data-boundaries"></a>
 
-## 🔐 Identity, ownership and data boundaries
+## Identity, ownership and data boundaries
 
 Firebase Auth provides the learner identity. The application bootstraps the profile and checks the server-owned service acknowledgement before opening signed-in learning surfaces. Account-data controls have a separate entry point so owners can reach them when learning setup is incomplete. Protected API operations verify Firebase ID tokens and apply the authorization and admission checks for that operation. Server-side Firebase Admin access depends on these route and transaction checks. Browser SDK access depends on Firestore Rules.
 
@@ -64,7 +66,7 @@ Firebase Auth provides the learner identity. The application bootstraps the prof
 
 <a id="recovery-boundaries"></a>
 
-## 🔄 Work that spans requests
+## Work that spans requests
 
 | Flow | Durable record and recovery |
 |---|---|
@@ -77,7 +79,9 @@ Firebase Auth provides the learner identity. The application bootstraps the prof
 
 <a id="environments-and-evidence"></a>
 
-## 🧪 Environments and verification
+## Environments and verification
+
+The [discovery policy](CONFIGURATION.md#public-discovery) shares the same public page inventory across the sitemap and Markdown summary. Page metadata and crawler instructions control discovery. They cannot authorize a read. The [release checks](VALIDATION.md#local-release-checks) cover this boundary and the browser credential boundary separately.
 
 The local demo uses Firebase Auth and Firestore Emulators with a deterministic AI fixture for browser tests. Deployment supplies the public Firebase settings at build time and server credentials through the deployment environment. Account jobs use signed destinations scoped to their environment. Client code, Firestore Rules and indexes, and any required data migrations need coordinated rollout.
 

@@ -26,6 +26,9 @@ import { useNoteDraft } from '@/hooks/use-note-draft';
 import { NOTES_MAX_LENGTH } from '@/lib/data-limits';
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useToast } from '@/hooks/use-toast';
+import { SkillSummary } from './skill-summary';
+import { skillScores } from '@/lib/skill-scores';
+import { scoreAlert } from './score-style';
 import { calculateDashboardStats } from '@/lib/stats-utils';
 import { BaseViewProps,QuizHistoryItem } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -60,6 +63,7 @@ BarChart,
 CartesianGrid,
 PolarAngleAxis,
 PolarGrid,
+PolarRadiusAxis,
 Radar,RadarChart,
 Tooltip as RechartsTooltip,
 ResponsiveContainer,
@@ -97,7 +101,7 @@ interface DashboardViewProps extends BaseViewProps {
   notesRevision: number;
   onNotesChange: SaveNote;
   stats?: ReturnType<typeof calculateDashboardStats>;
-  onFixWeakness?: (concept: string, type: 'practice' | 'flashcards') => void;
+  onFixWeakness?: (concept: string, type: 'practice' | 'flashcards', topicId?: string) => void;
 }
 
 export default function DashboardView({ t, history, lang, personalNotes, notesRevision, notesReady, onNotesChange, onFixWeakness, stats }: DashboardViewProps) {
@@ -298,6 +302,7 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
               >
                 <PolarGrid stroke="hsl(var(--muted-foreground))" strokeWidth={1} opacity={0.15} />
                 <PolarAngleAxis dataKey="subject" tick={<CustomRadarTick />} />
+                <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
                 <Radar
                   name={t.learningSkillsChart}
                   dataKey="A"
@@ -309,6 +314,7 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
               </RadarChart>
             </ResponsiveContainer> : <div className="flex h-full items-center justify-center"><UiText id="noData" /></div>}
           </div>
+          {dashboardStats && <SkillSummary scores={dashboardStats.radarData} lang={lang} />}
         </Card>
 
         <Card className="card-duo p-4 md:p-12 group border-primary/20 shadow-none hover:shadow-[0_20px_0_0_var(--duo-shadow)] overflow-hidden">
@@ -499,7 +505,7 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
                               </div>
                            </div>
                            <Button
-                             onClick={() => { setIsRoadmapOpen(false); if(onFixWeakness) onFixWeakness(topic.topic, 'practice'); }}
+                             onClick={() => { setIsRoadmapOpen(false); if(onFixWeakness) onFixWeakness(topic.topic, 'practice', topic.topicId); }}
                              className="btn-duo bg-destructive text-destructive-foreground h-12 md:h-14 rounded-xl font-black uppercase text-[9px] md:text-xs tracking-widest w-full mt-4"
                            >
                              <Zap className="w-4 h-4 mr-2" /> {t.fixMyWeakness}
@@ -601,6 +607,8 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
           <ScrollArea className="h-[55vh] md:h-[65vh] pr-1 md:pr-4 custom-scrollbar">
             <div className="space-y-3 md:space-y-6">
               {sortedHistory.map((item, idx) => {
+                const correct = item.quizResults.filter(result => result.isCorrect).length;
+                const score = item.quizResults.length ? Math.round(correct / item.quizResults.length * 100) : 0;
                 const sessionTopic = lang === 'vi' ? (item.config.topicVi || item.config.topic) : (item.config.topicEn || item.config.topic);
                 return (
                   <Card key={idx} className="card-duo overflow-hidden border-border bg-card hover:border-primary/30 transition-all duration-300 shadow-none">
@@ -624,7 +632,7 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
                               <Clock className="w-2 md:w-3 h-2 md:h-3" /> {getStartTime(item.date, item.totalTime)}
                             </span>
                             <span className="text-[6px] md:text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-1">
-                              <Target className="w-2 md:w-3 h-2 md:h-3" /> {item.quizResults.filter(r => r.isCorrect).length}/{item.quizResults.length}
+                              <Target className="w-2 md:w-3 h-2 md:h-3" /> {correct}/{item.quizResults.length}
                             </span>
                           </span>
                         </span>
@@ -636,7 +644,7 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
                         <div className="grid grid-cols-2 gap-2 md:gap-4 mt-4">
                           <div className="p-2 md:p-4 rounded-lg md:rounded-2xl bg-muted/30 border-2 border-border">
                             <span className="text-[6px] md:text-[8px] font-black uppercase tracking-widest text-muted-foreground block mb-1">{t.scoreLabel}</span>
-                            <span className="text-sm md:text-xl font-black text-primary">{Math.round((item.quizResults.filter(r => r.isCorrect).length / item.quizResults.length) * 100)}%</span>
+                            <span className={cn("text-sm md:text-xl font-black", scoreAlert(score)?.text ?? "text-primary")}>{score}%</span>
                           </div>
                           <div className="p-2 md:p-4 rounded-lg md:rounded-2xl bg-muted/30 border-2 border-border">
                             <span className="text-[6px] md:text-[8px] font-black uppercase tracking-widest text-muted-foreground block mb-1">{t.duration}</span>
@@ -644,6 +652,7 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
                           </div>
                         </div>
 
+                        {item.analysis && <SkillSummary scores={skillScores([item.analysis], t)} lang={lang} />}
                         <div className="space-y-4">
                           <h5 className="text-[8px] md:text-xs font-black uppercase text-primary tracking-[0.2em] flex items-center gap-2 text-left">
                              <Target className="w-3 h-3 md:w-4 md:h-4" /> {uiMessage(lang, "dashboardview.question_details")}

@@ -1,5 +1,5 @@
+import { skillScores, type SkillScores } from './skill-scores';
 import {
-CognitiveMetrics,
 Language,
 QuizHistoryItem,
 } from "./types";
@@ -12,7 +12,7 @@ export interface DashboardStats {
   totalAttempts: number;
   totalErrors: number;
   mostFrequentError: string;
-  radarData: Array<{ subject: string; A: number | null }>;
+  radarData: SkillScores;
   barData: Array<{ name: string; count: number }>;
   processedGroupedInsights: Array<{
     topicId: string;
@@ -52,9 +52,7 @@ interface LocalizedAnalysis {
   recommendations?: string[];
 }
 
-type SessionAnalysis = {
-  cognitiveMetrics?: CognitiveMetrics;
-} & Partial<Record<Language, LocalizedAnalysis>>;
+type SessionAnalysis = Partial<Record<Language, LocalizedAnalysis>>;
 
 const createEmptyTopicInsight = (): TopicInsight => ({
   topic: '',
@@ -63,15 +61,6 @@ const createEmptyTopicInsight = (): TopicInsight => ({
   recommendations: [],
   errorCount: 0,
   totalQuestions: 0,
-});
-
-const createEmptyMetrics = (): CognitiveMetrics => ({
-  conceptMastery: 0,
-  applicationSkill: 0,
-  problemDecomposition: 0,
-  logicalReasoning: 0,
-  errorAwareness: 0,
-  instructionFollowing: 0,
 });
 
 export function calculateDashboardStats(
@@ -94,9 +83,6 @@ export function calculateDashboardStats(
       },
       Object.create(null) as Record<ErrorType, number>
     );
-
-  const cumulativeMetrics = createEmptyMetrics();
-  const metricCounts = createEmptyMetrics();
 
   const topicInsights = new Map<string, TopicInsight>();
 
@@ -129,18 +115,6 @@ export function calculateDashboardStats(
 
     if (!session.analysis) return;
 
-    const metrics = session.analysis.cognitiveMetrics;
-
-    if (metrics) {
-      (Object.keys(cumulativeMetrics) as Array<keyof CognitiveMetrics>).forEach(key => {
-        const value = metrics[key];
-        if (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100) {
-          cumulativeMetrics[key] += value;
-          metricCounts[key]++;
-        }
-      });
-    }
-
     const analysis = (session.analysis as SessionAnalysis)[currentLang];
 
     currentTopic.recommendations.push(...roadmapRecommendations(session, currentLang));
@@ -148,14 +122,6 @@ export function calculateDashboardStats(
 
     currentTopic.strengths.push(...(analysis.strengths || []));
     currentTopic.weaknesses.push(...(analysis.weaknesses || []));
-  });
-
-  const averageMetrics: Record<keyof CognitiveMetrics, number | null> = {
-    ...cumulativeMetrics,
-  };
-
-  (Object.keys(averageMetrics) as Array<keyof CognitiveMetrics>).forEach(key => {
-    averageMetrics[key] = metricCounts[key] ? cumulativeMetrics[key] / metricCounts[key] : null;
   });
 
   const processedGroupedInsights = Array.from(topicInsights.entries())
@@ -200,32 +166,7 @@ export function calculateDashboardStats(
     totalAttempts,
     totalErrors,
     mostFrequentError,
-    radarData: [
-      {
-        subject: t.conceptMastery,
-        A: averageMetrics.conceptMastery,
-      },
-      {
-        subject: t.applicationSkill,
-        A: averageMetrics.applicationSkill,
-      },
-      {
-        subject: t.problemDecomposition,
-        A: averageMetrics.problemDecomposition,
-      },
-      {
-        subject: t.logicalReasoning,
-        A: averageMetrics.logicalReasoning,
-      },
-      {
-        subject: t.errorAwareness,
-        A: averageMetrics.errorAwareness,
-      },
-      {
-        subject: t.instructionFollowing,
-        A: averageMetrics.instructionFollowing,
-      },
-    ],
+    radarData: skillScores(history.map(item => item.analysis), t),
     barData: Object.entries(errorFrequency).map(([key, count]) => ({
       name: errorLabels[key as keyof typeof errorLabels] || key,
       count,

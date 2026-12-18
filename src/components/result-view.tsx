@@ -1,5 +1,10 @@
 
 "use client";
+import { SkillSummary } from './skill-summary';
+import { skillScores } from '@/lib/skill-scores';
+import { scoreBand } from '@/lib/score-bands';
+import { scoreAlert } from './score-style';
+import { isTrustedArenaExam } from '@/lib/arena-scoring';
 import { learningNotices } from '@/lib/i18n/learning-notices';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { uiMessage } from '@/lib/i18n';
@@ -103,14 +108,8 @@ export default function ResultView({ t, lang, results, onViewDashboard, onRetake
   const correctCount = results.quizResults.filter(r => r.isCorrect).length;
   const quizScore = results.quizResults.length ? Math.round((correctCount / results.quizResults.length) * 100) : 0;
 
-  const getScoreFeedback = () => {
-    if (quizScore >= 90) return { text: t.scoreExcellent, variant: "primary" };
-    if (quizScore >= 70) return { text: t.scoreGreat, variant: "green" };
-    if (quizScore >= 50) return { text: t.scoreGood, variant: "orange" };
-    return { text: t.scoreKeepTrying, variant: "muted" };
-  };
-
-  const scoreFeedback = getScoreFeedback();
+  const scoreFeedback = [t.scoreKeepTrying, t.scoreReview, t.scoreGood, t.scoreGreat, t.scoreExcellent][scoreBand(quizScore)];
+  const scoreColor = scoreAlert(quizScore)?.text ?? 'text-primary';
   const timeMinutes = Math.floor(results.totalTime / 60);
   const timeSeconds = results.totalTime % 60;
 
@@ -130,13 +129,13 @@ export default function ResultView({ t, lang, results, onViewDashboard, onRetake
       {/* Header Section */}
       <div className="text-center space-y-4">
         <div className="inline-block p-6 md:p-8 rounded-full bg-secondary shadow-duo relative mt-16 mb-4 group">
-          <Trophy className={cn("w-16 h-16 md:w-24 md:h-24 fill-current transition-all group-hover:scale-105 duration-500", quizScore < 50 ? 'text-muted-foreground' : 'text-primary')} />
+          <Trophy className={cn("w-16 h-16 md:w-24 md:h-24 fill-current transition-all group-hover:scale-105 duration-500", scoreColor)} />
           <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-primary text-primary-foreground text-[10px] md:text-xs font-black px-4 md:px-6 py-2 md:py-3 rounded-2xl shadow-xl whitespace-nowrap border-2 border-white/20 z-10 animate-in zoom-in-50 duration-500 delay-300">
-            {scoreFeedback.text}
+            {scoreFeedback}
           </div>
         </div>
 
-        <h1 className="text-5xl md:text-8xl font-headline font-black text-primary uppercase tracking-tighter">
+        <h1 className={cn("text-5xl md:text-8xl font-headline font-black uppercase tracking-tighter", scoreColor)}>
           {t.scoreLabel}: {quizScore}%
         </h1>
 
@@ -144,6 +143,8 @@ export default function ResultView({ t, lang, results, onViewDashboard, onRetake
           {t.topic.toUpperCase()}: {currentTopic.toUpperCase()} - {t.completedIn.toUpperCase()} {timeMinutes}{t.minShort} {timeSeconds}{t.secShort}
         </p>
       </div>
+
+      {analysisData && <SkillSummary lang={lang} scores={skillScores([analysisData], t)} />}
 
       {/* Analysis Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
@@ -194,11 +195,11 @@ export default function ResultView({ t, lang, results, onViewDashboard, onRetake
       {/* Action Buttons */}
       <div className="flex flex-col md:flex-row gap-4 md:gap-8 justify-center items-center pt-8">
         <div className="flex flex-col sm:flex-row w-full md:w-auto gap-4 md:gap-6 min-w-0">
-          <Button variant="outline" size="lg" onClick={() => onRetakeSame(retakeQuestions)} className="btn-duo h-14 md:h-18 rounded-2xl flex-1 md:px-10 border-[3px] font-black text-xs md:text-sm uppercase tracking-wider bg-card">
+          {(isArena || isTrustedArenaExam(retakeQuestions)) && <Button variant="outline" size="lg" onClick={() => onRetakeSame(retakeQuestions)} className="btn-duo h-auto min-h-14 md:min-h-18 rounded-2xl sm:flex-1 whitespace-normal md:px-10 border-[3px] font-black text-xs md:text-sm uppercase tracking-wider bg-card">
             <RotateCcw className="mr-2 w-5 h-5" /> {t.retakeSame}
-          </Button>
+          </Button>}
           {!isArena && (
-            <Button variant="outline" size="lg" onClick={onRetakeNew} className="btn-duo h-14 md:h-18 rounded-2xl flex-1 md:px-10 border-[3px] font-black text-xs md:text-sm uppercase tracking-wider bg-card">
+            <Button variant="outline" size="lg" onClick={onRetakeNew} className="btn-duo h-auto min-h-14 md:min-h-18 rounded-2xl sm:flex-1 whitespace-normal md:px-10 border-[3px] font-black text-xs md:text-sm uppercase tracking-wider bg-card">
               <RefreshCw className="mr-2 w-5 h-5" /> {t.retakeNew}
             </Button>
           )}

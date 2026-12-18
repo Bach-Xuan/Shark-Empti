@@ -56,13 +56,13 @@ it('identifies legacy history while retaining absent and invalid optional analys
  expect(readHistoryItem('id', { ...base, schemaVersion: 2 })?.schemaVersion).toBe(2);
  expect(readHistoryItem('id', { ...base, schemaVersion: 99 })).toBeNull();
 });
-it('uses an absolute numeric boundary without scaling errors at large magnitude', () => {
+it('enforces the four-character boundary without truncation or decimal tolerance', () => {
  const q = (correct: string) => ({ question: '', type: 'Short Answer', correct });
- expect(answersMatch(q('0'), '0.000000999')).toBe(true);
- expect(answersMatch(q('0'), '0.000001')).toBe(true);
- expect(answersMatch(q('0'), '0.000001001')).toBe(false);
- expect(answersMatch(q('1000000'), '1000000.0000005')).toBe(true);
- expect(answersMatch(q('1000000'), '1000000.000002')).toBe(false);
+ expect(answersMatch(q('0'), '0.000001')).toBe(false);
+ expect(answersMatch(q('0'), '-0')).toBe(true);
+ expect(answersMatch(q('9999'), '99999')).toBe(false);
+ expect(answersMatch(q('-999'), '-999')).toBe(true);
+ expect(answersMatch(q('-1000'), '-1000')).toBe(false);
 });
 it('retains receipts beyond the supported retry window with explicit timestamp expiry', () => {
  const created = new Date('2026-09-13T00:00:00Z');

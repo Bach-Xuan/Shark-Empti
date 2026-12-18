@@ -1,12 +1,12 @@
 // @vitest-environment node
 import { checkOpenRouterHealth } from '../scripts/lib/openrouter-health';
-import { OPENROUTER_MODEL_PRIORITY } from '@/ai/config/model';
+import { OPENROUTER_MODEL } from '@/ai/config/model';
 import { expect,it,vi } from 'vitest';
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
 it('authenticates before reading the public catalogue and distinguishes inference', async () => {
   const request = vi.fn<typeof fetch>().mockResolvedValueOnce(json({ data: { limit_remaining: null } }))
-    .mockResolvedValueOnce(json({ data: OPENROUTER_MODEL_PRIORITY.map(id => ({ id })) }));
+    .mockResolvedValueOnce(json({ data: [{ id: OPENROUTER_MODEL }] }));
   expect((await checkOpenRouterHealth('private-fixture', request)).join(' ')).toContain('Live inference, account credits and model-specific quotas: not tested');
   expect(request.mock.calls[0][0]).toBe('https://openrouter.ai/api/v1/key');
   expect(request.mock.calls[1][1]).not.toHaveProperty('headers');
@@ -26,7 +26,7 @@ it('reports an exhausted configured cap separately from authentication', async (
 });
 it('rejects absent models and malformed metadata', async () => {
   const request = vi.fn().mockResolvedValueOnce(json({ data: { limit_remaining: 10 } })).mockResolvedValueOnce(json({ data: [] }));
-  await expect(checkOpenRouterHealth('key', request)).rejects.toThrow('Configured models missing');
+  await expect(checkOpenRouterHealth('key', request)).rejects.toThrow('Configured model missing');
   await expect(checkOpenRouterHealth('key', vi.fn().mockResolvedValue(json({ data: {} })))).rejects.toThrow('invalid metadata');
 });
 it('bounds the entire check and redacts network exceptions', async () => {

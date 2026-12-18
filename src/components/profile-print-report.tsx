@@ -1,4 +1,6 @@
 'use client';
+import { EvidenceNote } from './skill-summary';
+import { scoreAlert } from './score-style';
 import { createPortal } from 'react-dom';
 import { useEffect } from 'react';
 import { MathText as LatexText } from './math-text';
@@ -71,7 +73,13 @@ export function ProfilePrintDocument({ stats, roadmapStatus, name, issued, t, la
       <p>{t.totalAttempts}: {stats.totalAttempts} · {t.totalErrors}: {stats.totalErrors}</p>
       <p>{t.frequentError}: {stats.mostFrequentError}</p>
       <table><caption>{t.academicReport}</caption><thead><tr><th>{t.dashboard}</th><th>%</th></tr></thead>
-        <tbody>{stats.radarData.map(metric => <tr key={metric.subject}><th scope="row">{metric.subject}</th><td>{metric.A === null ? '—' : metric.A.toFixed(1)}</td></tr>)}</tbody></table>
+        <tbody>{stats.radarData.map(({ subject, A }) => {
+          const alert = scoreAlert(A);
+          const value = A === null ? '—' : A.toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+          return <tr key={subject}><th scope="row">{subject}</th>
+            <td>{alert ? <strong>{value} · {alert.label[lang]}</strong> : value}</td></tr>;
+        })}</tbody></table>
+      <EvidenceNote scores={stats.radarData} lang={lang} />
       <table><caption>{t.totalErrors}</caption><thead><tr><th>{t.frequentError}</th><th>{t.totalErrors}</th></tr></thead>
         <tbody>{stats.barData.map(error => <tr key={error.name}><th scope="row">{error.name}</th><td>{error.count}</td></tr>)}</tbody></table>
     </section>

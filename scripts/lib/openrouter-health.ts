@@ -1,4 +1,4 @@
-import { OPENROUTER_MODEL_PRIORITY } from '../../src/ai/config/model';
+import { OPENROUTER_MODEL } from '../../src/ai/config/model';
 
 class HealthError extends Error {}
 
@@ -26,12 +26,12 @@ export async function checkOpenRouterHealth(key: string | undefined, request: ty
     if (!models.ok) throw new HealthError(`Model catalogue check failed (HTTP ${models.status}).`);
     const catalogue = await models.json();
     if (!Array.isArray(catalogue?.data)) throw new HealthError('Model catalogue returned invalid metadata.');
-    const unavailable = OPENROUTER_MODEL_PRIORITY.filter(model => !catalogue.data.some((item: unknown) =>
-      item !== null && typeof item === 'object' && 'id' in item && item.id === model));
-    if (unavailable.length) throw new HealthError(`Configured models missing from catalogue: ${unavailable.join(', ')}.`);
+    const available = catalogue.data.some((item: unknown) =>
+      item !== null && typeof item === 'object' && 'id' in item && item.id === OPENROUTER_MODEL);
+    if (!available) throw new HealthError('Configured model missing from catalogue: ' + OPENROUTER_MODEL);
     return [
       'Credential authentication: passed.',
-      `Model catalogue: all ${OPENROUTER_MODEL_PRIORITY.length} configured models are listed.`,
+      'Model catalogue: ' + OPENROUTER_MODEL + ' is listed.',
       data.limit_remaining === null ? 'Key spending limit: no configured cap.' : 'Key spending limit: remaining allowance reported.',
       'Live inference, account credits and model-specific quotas: not tested. Run ai:smoke separately for generation validation.',
     ];

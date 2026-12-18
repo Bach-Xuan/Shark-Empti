@@ -299,6 +299,7 @@ it('dispatches a due deletion behind five expired backups without reserving thei
   expect((await db.doc('_serviceState/maintenance').get()).get('active')).toBe(false);
   expect((await budget.get()).get('reserved')).toBe(4);
   expect((await jobs.doc(deletion.id).get()).get('nextRunAtMs')).toBeGreaterThan(now);
+  expect(backups).toHaveLength(5);
   expect((await Promise.all(backups.map(ref => ref.get()))).every(doc => !doc.exists || doc.get('status') === 'failed')).toBe(true);
   expect(await claimJob(deletion.id)).not.toBeNull();
 });
@@ -320,6 +321,7 @@ it('bounds download traffic while keeping quota-delayed export processing separa
   expect(ready.status).toBe('ready');
   expect(ready.expiresAtMs).toBeGreaterThanOrEqual(before + day);
   expect(ready.expiresAtMs).toBeLessThanOrEqual(Date.now() + day);
+  expect(files.size).toBeGreaterThan(0);
   expect([...files.values()].every(file => Number(file.fileInfo.expires) === started + 8 * day)).toBe(true);
   const manifest = JSON.parse((await new PrivateJobStorage().get(ready.artifacts.at(-1)!)).toString());
   expect(manifest).toMatchObject({ downloadLifetimeHours: 24, processingDeadline: new Date(started + 7 * day).toISOString() });
@@ -463,7 +465,10 @@ it('restores encrypted Firestore/Auth parts into an empty isolated target and ap
     const partialDb = getFirestore(partialApp), partialAuth = getAuth(partialApp);
     const partial = { db: partialDb, auth: partialAuth, artifacts: job.artifacts, read: (artifact: Artifact) => storage.get(artifact), currentDeletedUids: new Set([removedUid]) };
     vi.spyOn(partialAuth, 'importUsers').mockRejectedValueOnce(new Error('Interrupted Auth import'));
+    expect(job.artifacts.length).toBeGreaterThan(1);
     await expect(restoreBackup(partial)).rejects.toThrow('Interrupted Auth import');
+    const recoveryStarted = performance.now();
+    expect(targetId).not.toBe(partialId);
     expect((await partialDb.doc('posts/retained').get()).exists).toBe(true);
     await expect(restoreBackup(partial)).rejects.toMatchObject({ code: 'APP-RESTORE-TARGET' });
     const manifestFile = job.artifacts.at(-1)!;
@@ -534,6 +539,11 @@ it('restores encrypted Firestore/Auth parts into an empty isolated target and ap
     await expect(finalize()).resolves.toMatchObject({ verified: true, changed: 0 });
     await expect(releaseDeletionCutover(db, backupId, partialId)).rejects.toThrow('another restore');
     await releaseDeletionCutover(db, backupId, targetId);
+    const recoveryMs = Math.ceil(performance.now() - recoveryStarted);
+    expect(result.documents).toBeGreaterThan(0);
+    expect(result.users).toBeGreaterThan(0);
+    expect(recoveryMs).toBeGreaterThan(0);
+    console.info(JSON.stringify({ fixture: 'interrupted-auth-to-verified-cutover', recoveryMs, documents: result.documents, users: result.users, artifacts: job.artifacts.length }));
     await expect(createAccountJob('another-learner', 'deletion', randomUUID())).resolves.toHaveProperty('id');
   } finally { await Promise.all([deleteApp(app), deleteApp(partialApp)]); }
 });

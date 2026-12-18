@@ -4,6 +4,8 @@ export type QuizConfigDraft = QuizConfig;
 // Keep the range already offered by Setup and supported by stored Arena exams.
 export const QUIZ_LIMITS = { questions: 50, minutes: 999 } as const;
 
+export const quizTypeSchema = z.enum(['Multiple Choice', 'True/False', 'Short Answer', 'Mixed']);
+
 const positiveInteger = z.union([
   z.string().regex(/^\d+$/).transform(Number),
   z.number(),

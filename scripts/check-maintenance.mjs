@@ -62,6 +62,7 @@ else {
 }
 
 const docs = ['README.md', ...fs.readdirSync(path.join(root, 'docs')).filter(name => name.endsWith('.md')).map(name => `docs/${name}`)];
+const requirements = fs.readFileSync(path.join(root, 'docs/PRD.md'), 'utf8');
 const anchorsByFile = new Map();
 function markdownAnchors(file) {
   if (anchorsByFile.has(file)) return anchorsByFile.get(file);
@@ -81,6 +82,12 @@ function markdownAnchors(file) {
 }
 for (const file of docs) {
   const text = fs.readFileSync(path.join(root, file), 'utf8');
+  if (file !== 'docs/PRD.md') {
+    const target = file === 'README.md' ? 'docs/PRD.md' : 'PRD.md';
+    const backlink = file === 'README.md' ? '../README.md' : path.basename(file);
+    if (!text.includes('](' + target + ')') && !text.includes('](' + target + '#')) problems.push('Missing requirements link: ' + file);
+    if (!requirements.includes('](' + backlink + ')')) problems.push('Missing PRD reference to ' + file);
+  }
   for (const match of text.matchAll(/npm run ([\w:-]+)/g)) {
     if (!Object.hasOwn(manifest.scripts, match[1])) problems.push(`Unknown documented npm script ${match[1]}: ${file}`);
   }
@@ -111,6 +118,15 @@ for (const line of audit.split(/\r?\n/)) {
   } else counts[status]++;
   findingIds.add(id);
 }
+const verification = fs.readFileSync(path.join(root, 'docs/VERIFICATION.md'), 'utf8');
+const evidenceIds = new Set();
+for (const [, id, evidence] of verification.matchAll(/^\| ([A-Z]\d{2}) \| [^|\r\n]+ \| ([^|\r\n]+) \|/gm)) {
+  if (evidenceIds.has(id) || !findingIds.has(id) || !evidence.includes('](')) {
+    problems.push('Invalid or duplicate verification entry for ' + id);
+  }
+  evidenceIds.add(id);
+}
+for (const id of findingIds) if (!evidenceIds.has(id)) problems.push('Missing verification entry for ' + id);
 const totals = audit.match(/\*\*(\d+) findings\*\*.*?\*\*(\d+) are resolved and (\d+) remains? open\.\*\*/);
 if (!totals || Number(totals[1]) !== findingIds.size || Number(totals[2]) !== counts.Resolved || Number(totals[3]) !== counts.Open) {
   problems.push('Audit totals must agree with the finding tables.');

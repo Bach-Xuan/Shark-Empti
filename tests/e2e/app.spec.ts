@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 import { publishForumFixture } from './community-fixtures';
 import { signInDemo as signIn } from './auth';
+import { translations } from '../../src/lib/translations';
 import { randomUUID } from 'node:crypto';
 import { getApps,initializeApp } from 'firebase-admin/app';
 import { getFirestore,Timestamp } from 'firebase-admin/firestore';
@@ -15,6 +16,14 @@ test('account isolation, quiz, history, notes and preferences', async ({ page })
   await page.getByRole('button', { name: '4', exact: true }).click();
   await page.getByRole('button', { name: /finish|results/i }).click();
   await expect(page.getByRole('heading', { name: /100%/ })).toBeVisible();
+  for (const name of [translations.en.retakeSame, translations.en.retakeNew]) {
+    const retake = page.getByRole('button', { name, exact: true });
+    await expect(retake).toBeVisible();
+    const bounds = await retake.boundingBox();
+    expect(bounds!.height).toBeGreaterThanOrEqual(44);
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
+  }
   await page.screenshot({ path: `test-results/result-${test.info().project.name}.png`, fullPage: true });
   await page.getByRole('button', { name: 'Personal Notes', exact: true }).click();
   await page.getByPlaceholder('Write your study notes or reminders here...').fill('Private first account note');

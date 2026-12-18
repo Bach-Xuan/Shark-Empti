@@ -73,6 +73,8 @@ function HomeContent() {
   const [playgroundConfig, setPlaygroundConfig] = useState<{
     tab: 'flashcards' | 'practice';
     concept?: string;
+    topicId?: string;
+    owner: string;
   } | null>(null);
 
   // Centralized Data Hooks
@@ -115,10 +117,11 @@ function HomeContent() {
     }
   };
 
-  const handleFixWeakness = useCallback((concept: string, type: 'practice' | 'flashcards') => {
-    setPlaygroundConfig({ tab: type, concept });
+  const handleFixWeakness = useCallback((concept: string, type: 'practice' | 'flashcards', topicId?: string) => {
+    if (!user) return;
+    setPlaygroundConfig({ tab: type, concept, topicId, owner: user.uid });
     setView('playground');
-  }, [setView]);
+  }, [setView, user]);
 
 
   const stats = useMemo(() => historyNeeded ? calculateDashboardStats(history, t, lang) : null, [historyNeeded, history, t, lang]);
@@ -200,12 +203,14 @@ function HomeContent() {
         )}
         {view === 'playground' && (
           <PlaygroundView
+            key={user.uid}
+            history={history}
             t={t} lang={lang}
             historyPending={historyPage.loading || Boolean(historyPage.error)}
             weakPoints={stats?.processedGroupedInsights || []}
             totalAttempts={stats?.totalAttempts || 0}
             totalErrors={stats?.totalErrors || 0}
-            initialConfig={playgroundConfig}
+            initialConfig={playgroundConfig?.owner === user.uid ? playgroundConfig : null}
             onAskGuru={handleAskGuru}
           />
         )}

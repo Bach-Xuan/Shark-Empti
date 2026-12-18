@@ -3,6 +3,7 @@
   "x-version": "v2.2.0",
   "x-authority": {
     "description": "Actual contracts: Firestore Rules, AI/API Zod schemas, history/profile readers and server-api.ts. Updating this file changes no validation, migration or access policy.",
+    "productRequirements": "PRD.md",
     "architecture": "ARCHITECTURE.md",
     "documentation": "TECHNICAL_DOCUMENTATION.md",
     "flows": "FLOW.md",
@@ -154,6 +155,7 @@
           "type": "number"
         },
         "analysis": {
+          "description": "Bilingual feedback with cognitiveMetrics and per-skill skillEvidence (observations and bandsLowered). Older records can omit skillEvidence.",
           "type": "object"
         },
         "date": {
@@ -594,7 +596,7 @@
       "request": {
         "title": "trimmed string, 1 to 200 characters",
         "config": "complete Arena configuration; 1 to 50 questions and optional timer through 999 minutes",
-        "questions": "1 to 50 complete validated Arena questions; short-answer keys use the supported numeric format",
+        "questions": "1 to 50 complete validated Arena questions; short-answer keys are numbers of up to four characters including a single optional leading ASCII minus and at most one decimal point or comma between digits. A leading zero is required for decimal fractions below one in magnitude",
         "requestId": "required UUID; enables idempotent replay"
       },
       "limits": {
@@ -632,7 +634,7 @@
       "runtime": "nodejs",
       "authentication": "Firebase ID token in Authorization: Bearer header",
       "request": {
-        "answers": "string[]; maximum 50 entries, each maximum 2000 characters; streamed body maximum 128000 bytes",
+        "answers": "string[]; maximum 50 entries, each maximum 2000 characters. Short answers accept numbers up to four characters with a single optional leading minus and at most one decimal point or comma between digits. The integer part is mandatory. A lone minus is reserved for expiry; streamed body maximum 128000 bytes",
         "requestId": "required UUID of an acknowledged start"
       },
       "writes": [
@@ -762,8 +764,14 @@
       ],
       "authentication": "Firebase ID token in Authorization: Bearer header; guest access denied",
       "provider": "OpenRouter chat/completions",
+      "model": "openai/gpt-6-luna",
+      "reasoning": { "effort": "medium", "exclude": true },
       "operationLimits": {
-        "short-answer-analysis": { "answerCharacters": 2000, "feedbackCharacters": 20000, "confidenceMin": 0, "confidenceMax": 1, "minimumConfidenceToGrade": 0.8 },
+        "generate-questions": { "mixedTargetPercent": { "Recognition": 16, "Comprehension": 26, "Application": 36, "Advanced Application": 16, "Master": 6 }, "numericShortAnswersRequired": true, "maxKeyCharacters": 4, "decimalSeparators": [".", ","], "maxDecimalSeparators": 1, "signAndSeparatorCountTowardLimit": true, "integerPartRequired": true, "minus": "optional once at the start", "minimum": -999, "maximum": 9999 },
+        "generate-flashcards": { "maximumConsecutiveSameForm": 3, "providerOnlyField": "form", "storedCardFields": ["front", "back"] },
+        "generate-practice": { "maxSerializedInputBytes": 16384, "numericShortAnswersRequired": true, "maxKeyCharacters": 4, "decimalSeparators": [".", ","], "maxDecimalSeparators": 1, "signAndSeparatorCountTowardLimit": true, "integerPartRequired": true, "minus": "optional once at the start", "minimum": -999, "maximum": 9999, "optionalMistakeContext": { "maxExamples": 3, "questionCharacters": 500, "userAnswerCharacters": 120, "correctCharacters": 120 } },
+        "short-answer-analysis": { "answerCharacters": 4, "decimalSeparators": [".", ","], "maxDecimalSeparators": 1, "signAndSeparatorCountTowardLimit": true, "integerPartRequired": true, "minus": "optional once at the start", "feedbackCharacters": 20000, "confidenceMin": 0, "confidenceMax": 1, "numericExplanationOnly": true },
+        "personalized-quiz-feedback": { "skillEvidenceRequired": true, "observations": [0, 50], "bandsLowered": [0, 1, 2], "scoreBandMinimums": [0, 40, 65, 80, 92], "observationDiscounts": { "1-3": 2, "4-7": 1, "8+": 0 }, "unobservedScoreCap": 39, "unansweredPlaceholder": 39 },
         "ai-coaching-chatbot": { "maxSerializedInputBytes": 131072, "encoding": "UTF-8 JSON" }
       },
       "validation": "Zod input/output validation plus operation-specific cross-field checks",

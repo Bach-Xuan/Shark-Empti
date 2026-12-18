@@ -2,7 +2,7 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { Timestamp, type Transaction } from 'firebase-admin/firestore';
 import { getAdminDb } from './firebase-admin';
-import { ApiError, assertWritable } from './server-api';
+import { ApiError, assertWritable, verifyRequestIdentity } from './server-api';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -38,7 +38,7 @@ async function prepareBuckets(transaction: Transaction, scope: string, subject: 
     { id: `${scope}_global`, count: policy.global, bytes: policy.globalBytes },
   ];
   const refs = limits.map(limit => getAdminDb().collection('_requestBudgets').doc(limit.id));
-  const snapshots = await Promise.all(refs.map(ref => transaction.get(ref)));
+  const snapshots = await transaction.getAll(...refs);
   const plans = snapshots.map((snapshot, index) => {
     const current = snapshot.data() as Bucket | undefined;
     const capacity = limits[index].count;
@@ -69,6 +69,14 @@ export async function enforceRequestBudget(uid: string, scope: BudgetScope, acce
     const commit = await prepareRequestBudget(transaction, uid, scope, 0, Date.now(), access);
     commit();
   });
+}
+
+/** Check consent, maintenance and account locks with traffic admission in one transaction.
+ * Business writes still recheck the barriers in their own transaction after parsing. */
+export async function admitTraffic(request: Request, scope: 'community-traffic' | 'learning-traffic') {
+  const uid = await verifyRequestIdentity(request);
+  await enforceRequestBudget(uid, scope);
+  return uid;
 }
 
 /** Receipt possession survives Auth deletion; admit before any private-job lookup.

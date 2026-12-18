@@ -1,6 +1,9 @@
 // @vitest-environment node
 import { createRequire } from 'node:module';
 import { Readable } from 'node:stream';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { expect, it } from 'vitest';
 
 const projectRequire = createRequire(`${process.cwd()}/package.json`);
@@ -64,4 +67,18 @@ it('preserves the legacy gaxios multipart boundary and TypeScript parser glob se
   const { minimatch } = fromParser('minimatch');
   expect(minimatch('.fixtures/config.ts', '**/*.ts', { dot: true })).toBe(true);
   expect(minimatch('.fixtures/config.js', '**/*.ts', { dot: true })).toBe(false);
+});
+
+it('packs and lists a portable gzip archive with the Firebase CLI tar override', async () => {
+  const tar = fromCli('tar');
+  const dir = await mkdtemp(join(tmpdir(), 'cli-tar-'));
+  try {
+    const file = join(dir, 'fixture.tgz');
+    const entries: string[] = [];
+    await tar.create({ file, portable: true, gzip: true }, ['package.json']);
+    await tar.list({ file, onentry: (entry: { path: string }) => entries.push(entry.path) });
+    expect(entries).toEqual(['package.json']);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

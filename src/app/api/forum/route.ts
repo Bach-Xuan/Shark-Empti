@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
-import { ApiError, apiFailure, authenticatedUser, idempotentTransaction } from '@/lib/server-api';
+import { ApiError, apiFailure, idempotentTransaction } from '@/lib/server-api';
 import { readLimitedJson } from '@/lib/server-json';
 import { forumPostSchema } from '@/lib/public-firestore-schema';
-import { enforceRequestBudget, prepareRequestBudget } from '@/lib/request-budget';
+import { admitTraffic, prepareRequestBudget } from '@/lib/request-budget';
 import { projectForumMetadata } from '@/lib/community-projections';
 import { PUBLIC_FORUM_COLLECTION } from '@/lib/community-privacy';
 
@@ -13,8 +13,7 @@ export const runtime = 'nodejs';
 const Input = z.object({ title: z.string().trim().min(1).max(200), content: z.string().trim().min(1).max(20000), subject: z.string().trim().min(1).max(100), requestId: z.string().uuid() }).strict();
 export async function POST(request: NextRequest) {
   try {
-    const uid = await authenticatedUser(request);
-    await enforceRequestBudget(uid, 'community-traffic');
+    const uid = await admitTraffic(request, 'community-traffic');
     const { requestId, ...input } = Input.parse(await readLimitedJson(request, 96_000));
     const user = await getAdminAuth().getUser(uid);
     const data = forumPostSchema.parse({ ...input, authorId: uid, authorName: user.displayName || 'Learner', authorPhoto: user.photoURL || '', createdAt: null, likesCount: 0, likedBy: [], commentsCount: 0 });

@@ -1,7 +1,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useLearningSession } from '@/hooks/use-learning-session';
-import { history, analysis } from './fixtures/quiz';
+import { history, assessed as analysis } from './fixtures/quiz';
 const mocks = vi.hoisted(() => ({ write: vi.fn(), feedback: vi.fn(), emit: vi.fn() }));
 vi.mock('@/lib/learning-client', () => ({ writeLearningRecord: mocks.write, saveHistoryFeedback: mocks.feedback }));
 vi.mock('@/firebase/error-emitter', () => ({ errorEmitter: { emit: mocks.emit } }));

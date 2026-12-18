@@ -37,6 +37,7 @@ export interface LanguageAnalysis {
 }
 
 export interface QuizAnalysis {
+  skillEvidence?: import('./analysis-schema').SkillEvidence;
   en: LanguageAnalysis;
   vi: LanguageAnalysis;
   errorCategories: Record<string, number>;

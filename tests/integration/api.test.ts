@@ -36,6 +36,18 @@ beforeEach(async () => {
   await db.doc('_arenaAnswerKeys/exam').set({ schemaVersion: 2, authorId: 'other-author', questions: [question] });
   await db.doc('posts/post').set({ title: 'Post', content: 'Body', subject: 'math', commentsCount: 0, likesCount: 0, likedBy: [], authorId: uid });
 });
+it('rejects text and fake timeout markers before accepting a numeric Arena submission', async () => {
+  const requestId = crypto.randomUUID();
+  expect((await startAttempt(request({ requestId }), params)).status).toBe(200);
+  for (const answer of ['four', '4 kg', '-', '', '4,', '.5', '-,25', '1-2', '--4', '4..0', '4.,0', '-1,25', '+4', ' 4', '00004', '-1000']) {
+    expect((await submit(request({ requestId, answers: [answer] }), params)).status).toBe(400);
+  }
+  expect((await getAdminDb().doc('arenaExams/exam').get()).get('totalAttempts')).toBe(0);
+  const result = await submit(request({ requestId, answers: ['4,0'] }), params);
+  expect(result.status).toBe(200);
+  expect(await result.json()).toMatchObject({ score: 100 });
+});
+
 it('commits one Arena attempt and one reward for concurrent retries', async () => {
   const body = { answers: ['4'], duration: 2, requestId: crypto.randomUUID() };
   expect((await startAttempt(request({ requestId: body.requestId }), params)).status).toBe(200);

@@ -1,10 +1,12 @@
-# 🗺️ Application and operational flows · Shark Empti **v2.2.0**
+# Application and operational flows · Shark Empti **v2.2.0**
+
+[Product requirements](PRD.md) · [journey acceptance criteria](PRD.md#journeys)
 
 This guide follows a learner, moderator or operator from an entry point to the resulting screen, stored record or recovery action. The same Quiz interface serves two different journeys. A personal quiz writes learning history. An Arena attempt sends answers to the server for scoring and may update a public ranking.
 
 For field definitions, collection paths and component ownership, see the [backend data map](backend.json) and [technical documentation](TECHNICAL_DOCUMENTATION.md). The [system architecture](ARCHITECTURE.md) maps the components behind these flows. The [interface design guide](DESIGN.md) describes how these flows appear to learners.
 
-## 🔑 Entry, identity and consent
+## Entry, identity and consent
 
 | Entry point | What happens | Next step or recovery |
 |---|---|---|
@@ -16,7 +18,7 @@ For field definitions, collection paths and component ownership, see the [backen
 
 Language and theme start with the preferences cookie and synchronize between tabs. Language changes affect labels and available bilingual feedback. Learner-authored text stays in its original language. [Route providers](../src/components/route-providers.tsx) · [Auth and bootstrap](../src/firebase/auth-provider.tsx) · [Consent UI](../src/components/service-consent.tsx) · [Preferences](../src/components/app-preferences.tsx)
 
-## 📚 Personal learning
+## Personal learning
 
 ```mermaid
 ---
@@ -59,9 +61,9 @@ flowchart TD
     class Retry retry;
 ```
 
-1. **Configure the quiz.** Setup collects the topic, optional subject and grade, question type, difficulty, count, exclusions and optional time limit. It checks the numeric settings, snapshots the form and requests academic validation. An invalid topic returns the learner to Setup with a reason. A new attempt gets a UUID.
-2. **Answer questions.** The quiz generates questions or accepts the supplied set for a retake. Choices and matching text are checked locally. Numeric short answers use the scalar comparison rule. Other eligible short answers go through AI evaluation. An uncertain evaluation leaves the answer available for retry. A fresh personal timer starts when generation delivers the questions. A restored attempt uses its saved start time. Short answers accept up to 2,000 characters. Expiry fills the remaining unanswered positions.
-3. **Finish and persist.** The quiz requests bilingual feedback. A completed personal attempt can be saved even if that request fails. The session freezes the answers, configuration, language, completion time and any feedback, then sends a learning-record PUT. The server validates the record and writes history, its fingerprint and the write reservation in a transaction. A matching replay returns the existing record. Changed content under the same ID conflicts.
+1. **Configure the quiz.** Setup collects the topic, optional subject and grade, question type, difficulty, count, exclusions and optional time limit. It checks the numeric settings, snapshots the form and requests academic validation. A clear interdisciplinary objective is eligible. Grade guides the examples and prerequisite knowledge. Questions supply the necessary data and any prerequisite formula the learner needs. A conflict returns a reason and a genuinely ambiguous topic prompts one clarification in Setup. The [generation instructions](TECHNICAL_DOCUMENTATION.md#ai-request-lifecycle) distinguish the cognitive level from the question format. A new attempt gets a UUID.
+2. **Answer questions.** The quiz generates questions or accepts the supplied set for a retake. Quiz and Practice grade choices and numeric short answers locally. The [answer field](DESIGN.md#answer-entry-and-skill-estimates) advances across four fixed squares. Learners type an integer or decimal and submit with the button. The four characters include a single optional minus in the first position and one optional decimal point or comma between digits. Values such as `0.25` must retain their leading zero. Paste, drops and Enter submission are disabled. Arena defers grading to its server. A fresh personal timer starts when generation delivers the questions. A restored attempt uses its saved start time. Expiry fills the remaining unanswered positions.
+3. **Finish and persist.** The quiz requests bilingual feedback with observation counts and [band reductions](TECHNICAL_DOCUMENTATION.md#ai-request-lifecycle) for each skill. The lowest two bands receive distinct colors and limited evidence is explained below the group. A completed personal attempt can be saved even if that request fails. The session freezes the answers, configuration, language, completion time and any feedback, then sends a learning-record PUT. The server validates the record and writes history, its fingerprint and the write reservation in a transaction. A matching replay returns the existing record. Changed content under the same ID conflicts.
 4. **Recover and review.** An interrupted attempt can restore progress in the same tab. A checkpoint containing a finished payload takes precedence over an older question draft. Result offers answer review, copy, a retake with the same or new questions, and navigation to Dashboard. Recovering missing AI feedback patches the saved analysis and topic labels.
 
 [Setup](../src/components/setup-view.tsx) · [Quiz](../src/components/quiz-view.tsx) · [Session and save recovery](../src/hooks/use-learning-session.ts) · [Result](../src/components/result-view.tsx)
@@ -70,8 +72,8 @@ flowchart TD
 |---|---|
 | Open Dashboard | Setup can preload history when idle. Dashboard and Playground request it immediately. A live first page reads up to 50 history documents ordered by completion time. Load more uses a document cursor. A changed first page invalidates older pages. Charts, errors, insights and recommendations describe the loaded rows. |
 | Follow a recommendation | A topic action opens the corresponding Playground tab with the selected concept. Roadmap checkmarks use owner-scoped browser storage and synchronize locally. |
-| Study flashcards | A learner with history selects a topic and card count. Starting locks the topic and count through validation and generation. The deck, draft and archive use the selected topic. The client displays the deck and attempts to archive it under `users/{uid}/flashcards`. Flip, previous and next update the current card. The same-tab draft remembers the deck, position and side. |
-| Practise a weakness | Practice holds the chosen topic and count fixed during validation and generation. It derives candidate concepts from history with mistakes. The learner selects a concept and count, validates it and generates a set. Each answer receives feedback. On the last answer, the client writes questions, answers and score to `users/{uid}/practice`. The completion view follows acknowledgement. Retrying the set starts a new practice record. |
+| Study flashcards | A learner with history selects a topic and card count. Starting locks the topic and count through validation and generation. The server shuffles independent active-recall cards, allowing up to three consecutive cards of the same form. The deck, draft and archive use the selected topic and order. The client displays the deck and attempts to archive it under `users/{uid}/flashcards`. Flip, previous and next update the current card. The same-tab draft remembers the deck, position and side. |
+| Practise a weakness | Practice holds the chosen topic and count fixed during validation and generation. The selected subject, grade and original topic identify a group in the current owner's loaded history, including attempts without feedback. Only the concept and language go to validation. Generation can also use up to three missed questions with the learner’s answers and keys. Sparse or unsuitable evidence triggers concept practice. Each answer receives feedback. On the last answer, the client writes questions, answers and score to `users/{uid}/practice`. The completion view follows acknowledgement. Retrying the set starts a new practice record. |
 | Ask Shark Guru | A learner can type in chat or open it from question feedback. Starting another personal quiz clears the messages and unsent text. The conversation continues when the learner opens results for the same attempt. Guru reserves space for the current message and quiz summary. Within the 131,072-byte UTF-8 JSON limit it includes recent completed exchanges and quiz questions, giving priority to questions mentioned in the message and incorrect answers. To revisit an earlier exchange, enclose one exact passage in double quotes, for example “change the sign on both sides”. If it identifies one omitted exchange in the current quiz conversation and that pair fits in place of a recent pair, Guru includes the original question and reply. An oversized message stays editable. The Arena attempt withholds coaching during answering. |
 | Use personal notes and activity | Quick Notes and Dashboard share `users/{uid}/notes/main`. Editing becomes available after Firestore confirms the current account’s note or its absence. A failed subscription offers Reload notes. Saving compares the draft’s starting revision in a transaction. If another editor saved first, the draft stays open with actions to load the latest note or overwrite the conflicting revision. Closing Quick Notes discards unsaved edits. The activity calendar observes `users/{uid}/activity/main` and merges a local calendar-day entry. Both use the Firestore client under Rules. |
 | Open Profile | The learner can edit a biography, copy their UID, look up a profile by exact UID or sign out. Opening the report selector starts history loading. Search, sort and select sessions, then generate a preview from the selected rows. Copy and print use that selection, with a separate print layout for charts and tables. |
@@ -79,7 +81,7 @@ flowchart TD
 
 [History reader](../src/hooks/use-history.ts) · [Dashboard](../src/components/dashboard-view.tsx) · [Playground](../src/components/playground-view.tsx) · [Chat](../src/components/ai-chatbot.tsx) · [Report selection](../src/hooks/use-profile-report.ts) · [Focus session](../src/components/focus-tracker-session.ts)
 
-### 🔄 Leaving, returning and retrying
+### Leaving, returning and retrying
 
 | Event | Where the learner resumes |
 |---|---|
@@ -91,21 +93,23 @@ flowchart TD
 
 [Draft storage](../src/lib/draft-storage.ts) · [Draft schemas](../src/lib/learning-drafts.ts) · [Paged reads](../src/hooks/use-paged-collection.ts) · [Feature help](../src/components/feature-help.tsx) · [Error boundary](../src/components/error-boundary.tsx)
 
-## 🤖 AI requests and recovery
+## AI requests and recovery
+
+The [complete system prompts](AI_PROMPTS.md) include the selected difficulty, mixed counts and language variants.
 
 | Operation | Called from | Result consumed by the caller |
 |---|---|---|
 | `academic-validation` | Quiz and Arena setup, Flashcards, Practice | Accepts the topic or returns a reason to revise it. |
-| `generate-questions` | Personal quiz generation and Arena creation | A question set matching the requested count. Arena requires eligible short-answer keys before publication. |
+| `generate-questions` | Personal quiz generation and Arena creation | A question set matching the requested count and, for Mixed difficulty, the [weighted allocation](TECHNICAL_DOCUMENTATION.md#ai-request-lifecycle). Integer or decimal short-answer keys must fit the four squares. |
 | `generate-flashcards` | Flashcards | Front/back pairs for the deck and archive. |
-| `generate-practice` | Practice | Questions, options where applicable, correct answers and explanations. |
-| `short-answer-analysis` | Personal Quiz and Practice | A correctness decision, confidence from 0 to 1 and feedback up to 20,000 characters. Confidence below 0.8 leaves the answer open for retry. |
-| `personalized-quiz-feedback` | Quiz completion and feedback recovery | English and Vietnamese topic labels, analyses, error categories and cognitive metrics. |
-| `ai-coaching-chatbot` | Shark Guru | A reply for the current conversation. |
+| `generate-practice` | Practice | Questions, options where applicable, numeric short-answer keys of up to four characters and explanations. |
+| `short-answer-analysis` | Compatibility operation | Explains an exact numeric comparison with equivalent decimal separators. Interactive grading uses the shared comparator without a provider call. |
+| `personalized-quiz-feedback` | Quiz completion and feedback recovery | English and Vietnamese topic labels, analyses, error categories and cognitive estimates discounted for limited evidence. |
+| `ai-coaching-chatbot` | Shark Guru | A direct reply, hint or explanation grounded in the current conversation and relevant quiz evidence. |
 
 1. The client creates a generation UUID and sends the operation and input with a Firebase ID token. The creation route checks admission, parses bounded input and creates or replays an owner-bound record in `_aiGenerations`.
-2. The attempt route claims the next attempt and reserves user/global quota in Firestore. It calls one OpenRouter model outside the transaction. Server configuration selects model priority. The adapter bounds the response body and validates the operation-specific output.
-3. Finalization uses the matching lease to release concurrency and persist a result, retry decision or terminal error. A retryable outcome may advance to another model. The protocol allows up to three attempts.
+2. The attempt route claims the next attempt and reserves user/global quota in Firestore. It calls `openai/gpt-6-luna` with medium reasoning effort outside the transaction. A process-local circuit breaker can reject new work before a provider quota reservation. The adapter bounds the response body and validates the operation-specific output.
+3. Finalization uses the matching lease to release concurrency and persist a result, retry decision or terminal error. A retryable failure keeps the same model. The protocol allows up to three attempts with increasing retry delays.
 4. If a creation response is lost, the client can replay the same creation. If an attempt response is lost, it reads status before claiming again. A status read can settle an expired lease. Cancellation becomes terminal immediately or after the active attempt settles. The generation lifetime also limits access before physical cleanup.
 
 ```mermaid
@@ -155,7 +159,7 @@ Production generation creation requires `AI_GENERATION_PROTOCOL_ENABLED=true`. T
 
 [Operation registry](../src/ai/operation-registry.ts) · [Client recovery](../src/ai/client.ts) · [Generation store](../src/ai/generation-store.ts) · [Provider adapter](../src/ai/openrouter.ts)
 
-## 👥 Community and moderation
+## Community and moderation
 
 | Journey | Execution and outcome |
 |---|---|
@@ -171,7 +175,7 @@ Production generation creation requires `AI_GENERATION_PROTOCOL_ENABLED=true`. T
 
 <a id="account-data-workers-and-recovery"></a>
 
-## 🔐 Account data, workers and recovery
+## Account data, workers and recovery
 
 1. **Request.** The owner opens Account data, reviews job availability and reauthenticates with Google. Export and deletion use a request UUID. Deletion also requires explicit confirmation. The transaction records the job and, for deletion, writes the account lock and deletion journal. The UI offers a deletion receipt to save locally.
 2. **Dispatch.** The server reserves delivery credits and publishes a job ID and environment to QStash. The internal endpoint verifies the signature, destination and environment. A worker claims job and global leases, processes bounded batches and checkpoints its cursor. Quota pressure can move a job to `waiting_quota`. The signed maintenance sweep revisits due work.
@@ -184,7 +188,7 @@ The worker advances a durable job from `queued` to `running`. A partial step che
 
 [Account controls](../src/components/account-data-controls.tsx) · [Receipt](../src/components/account-receipt.tsx) · [Polling](../src/lib/account-polling.ts) · [Job store](../src/lib/jobs/store.ts) · [Account worker](../src/lib/jobs/account-worker.ts)
 
-## 🔗 HTTP route index
+## HTTP route index
 
 Paths below are relative to `/api`. Browser reads of public projections and owner learning data also use the Firebase client directly under [Firestore Rules](../firestore.rules).
 
@@ -211,7 +215,7 @@ Paths below are relative to `/api`. Browser reads of public projections and owne
 
 <a id="operator-and-development-workflows"></a>
 
-## 🛠️ Operator and development workflows
+## Operator and development workflows
 
 | Workflow | Trigger, work and completion |
 |---|---|

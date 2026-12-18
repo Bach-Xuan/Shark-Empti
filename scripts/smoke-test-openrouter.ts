@@ -3,7 +3,7 @@ import { requestStructuredOnce } from '../src/ai/openrouter';
 
 async function smoke(operation: 'generate-questions' | 'ai-coaching-chatbot', input: unknown) {
   const request = buildAiRequest(operation, input);
-  const result = await requestStructuredOnce({ operation, modelOrdinal: 0, ...request, signal: new AbortController().signal });
+  const result = await requestStructuredOnce({ operation, ...request, signal: new AbortController().signal });
   if (!result.ok) throw new Error(`${operation}: ${result.failure.code}`);
   return result.data;
 }

@@ -332,6 +332,25 @@ describe('focus session resource ownership', () => {
     expect(h.update).toHaveBeenLastCalledWith({ phase: 'active', score: 0 });
   });
 
+  it('leaves an idle interval for camera controls when a prediction overruns the sampling period', async () => {
+    const h = harness();
+    await h.session.start();
+    h.session.attach(h.video);
+    await flush();
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    h.model.predict.mockImplementationOnce(() => {
+      now.mockReturnValue(2300);
+      return tf.tensor1d([0.8]);
+    });
+    h.runSample();
+    expect(h.model.predict).toHaveBeenCalledTimes(2);
+    expect(h.timers.size).toBe(1);
+    expect(h.deps.scheduleSample).toHaveBeenLastCalledWith(expect.any(Function), 800);
+    h.session.stop();
+    expect(h.timers.size).toBe(0);
+    for (const track of h.tracks) expect(track.stop).toHaveBeenCalledOnce();
+  });
+
   it('waits for metadata, starts one loop and resumes after minimize', async () => {
     const h = harness();
     await h.session.start();

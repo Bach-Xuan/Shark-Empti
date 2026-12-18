@@ -27,7 +27,7 @@ for (const current of after.rows) for (const cache of ['cold', 'warm']) {
     const samples = row.samples.filter(sample => sample.cache === cache);
     if (samples.length !== 5) throw new Error(`Expected five ${cache} samples for ${row.route}`);
     const metrics = {};
-    for (const key of ['loadMs', 'domContentLoadedMs', 'heapBytes', 'domNodes', 'interactionMs']) {
+    for (const key of ['ttfbMs', 'lcpMs', 'layoutShift', 'loadMs', 'domContentLoadedMs', 'heapBytes', 'domNodes', 'interactionMs']) {
       const values = samples.map(s => s[key]).filter(Number.isFinite);
       if (values.length) metrics[key] = { p50: percentile(values, 0.5), p95: percentile(values, 0.95), samples: values.length };
     }

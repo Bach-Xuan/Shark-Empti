@@ -32,6 +32,7 @@ import { translations,TranslationSet } from '@/lib/translations';
 import { ArenaRanking,ArenaExam,QuizHistoryItem } from '@/lib/types';
 import type { QuizQuestion } from '@/lib/learning-session';
 import { cn } from '@/lib/utils';
+import { scoreAlert } from '@/components/score-style';
 import {
 doc,
 onSnapshot,
@@ -422,7 +423,7 @@ function ArenaDetailSession({ examId }: { examId: string }) {
                             </Avatar>
                             <span className="font-black text-[10px] md:text-sm uppercase tracking-tight truncate">{publicAuthorName(lang, item.formerMember ? '__deleted__' : '', item.userName)}</span>
                          </div>
-                         <div className="col-span-2 text-right font-black text-sm md:text-xl text-primary">{item.score}%</div>
+                         <div className={cn("col-span-2 text-right font-black text-sm md:text-xl", scoreAlert(item.score)?.text ?? "text-primary")}>{item.score}%</div>
                          <div className="col-span-2 text-right font-black text-[9px] md:text-xs text-muted-foreground">{Math.floor(item.duration / 60)}:{ (item.duration % 60).toString().padStart(2, '0') }</div>
                       </div>
                     ))}
@@ -441,7 +442,6 @@ function ArenaDetailSession({ examId }: { examId: string }) {
               onFinish={handleFinishQuiz}
               onAskGuru={() => toast({ description: copy.guru })}
               askGuruDisabledReason={copy.guru}
-              numericShortAnswers
               blindAnswers
               draftOwner={user?.uid} draftId={activeRequestId} startedAtMs={serverStartedAt} draftAvailable={draftAvailable}
             />

@@ -1,3 +1,4 @@
+import { providerAvailability } from '@/ai/provider-availability';
 import { authenticatedUser } from '@/lib/server-api';
 import { requireDocumentId } from '@/lib/forum-deletion';
 import { buildAiRequest } from '@/ai/operation-registry';
@@ -33,7 +34,8 @@ export async function POST(request: Request, { params }: Context) {
     const startedAt = Date.now();
     stage = 'provider';
     checkpoint('provider_dispatch');
-    const result = await requestStructuredOnce({ operation, modelOrdinal: claim.attempt, ...built, signal: request.signal, checkpoint });
+    const result = await requestStructuredOnce({ operation, ...built, signal: request.signal, checkpoint });
+    providerAvailability.record(result);
     const durationMs = Date.now() - startedAt;
     const outcome = result.ok ? { data: result.data } : { failure: result.failure, ...classifyAiFailure(result.failure) };
     if (!result.ok) checkpoint('provider_failed');

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { cognitiveMetricsSchema,languageAnalysisSchema as labels } from './analysis-schema';
+import { cognitiveMetricsSchema, skillEvidenceSchema, languageAnalysisSchema as labels } from './analysis-schema';
 import type { QuizHistoryItem } from './types';
 import { readTimeMillis } from './time';
 
@@ -7,6 +7,7 @@ const text = z.union([z.string(), z.number()]).transform(String);
 const analysis = z.object({
   en: labels, vi: labels, errorCategories: z.record(z.string(), z.number()),
   cognitiveMetrics: cognitiveMetricsSchema,
+  skillEvidence: skillEvidenceSchema.optional().catch(undefined),
 });
 const historySchema = z.object({
   schemaVersion: z.union([z.literal(1), z.literal(2)]).default(1),

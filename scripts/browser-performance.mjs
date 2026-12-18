@@ -35,6 +35,18 @@ try {
       const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-US', colorScheme: 'light', reducedMotion: 'reduce', serviceWorkers: 'block' });
       await context.addInitScript(() => { localStorage.setItem('shark_lang', 'en'); localStorage.setItem('shark_theme', 'light'); localStorage.setItem('shark_help_forum_seen', 'true'); });
       const page = await context.newPage();
+      await page.addInitScript(() => {
+        // Short, foreground lab navigations. Do not substitute these samples for field percentiles.
+        window.labVitals = { lcpMs: null, layoutShift: 0 };
+        new PerformanceObserver(list => {
+          for (const entry of list.getEntries()) window.labVitals.lcpMs = entry.startTime;
+        }).observe({ type: 'largest-contentful-paint', buffered: true });
+        new PerformanceObserver(list => {
+          for (const entry of list.getEntries()) {
+            if (!entry.hadRecentInput) window.labVitals.layoutShift += entry.value;
+          }
+        }).observe({ type: 'layout-shift', buffered: true });
+      });
       const client = await context.newCDPSession(page);
       await client.send('Performance.enable');
       for (const cache of ['cold', 'warm']) {
@@ -47,7 +59,7 @@ try {
         await page.waitForTimeout(1000);
         const navigation = await page.evaluate(() => {
           const n = performance.getEntriesByType('navigation')[0];
-          return { loadMs: n.loadEventEnd - n.startTime, domContentLoadedMs: n.domContentLoadedEventEnd - n.startTime, resources: performance.getEntriesByType('resource').map(r => ({ name: new URL(r.name).pathname, transferBytes: r.transferSize, decodedBytes: r.decodedBodySize, type: r.initiatorType })) };
+          return { ...window.labVitals, ttfbMs: n.responseStart - n.startTime, loadMs: n.loadEventEnd - n.startTime, domContentLoadedMs: n.domContentLoadedEventEnd - n.startTime, resources: performance.getEntriesByType('resource').map(r => ({ name: new URL(r.name).pathname, transferBytes: r.transferSize, decodedBytes: r.decodedBodySize, type: r.initiatorType })) };
         });
         const metrics = Object.fromEntries((await client.send('Performance.getMetrics')).metrics.map(m => [m.name, m.value]));
         const counters = await client.send('Memory.getDOMCounters');
@@ -62,6 +74,9 @@ try {
         samples.push({ repetition, cache, ...navigation, heapBytes: metrics.JSHeapUsedSize, domNodes: counters.nodes, interactionMs });
       }
       await context.close();
+    }
+    if (samples.length !== 10 || samples.some(sample => !Number.isFinite(sample.lcpMs) || sample.lcpMs <= 0 || !sample.resources.some(resource => resource.type === 'script'))) {
+      throw new Error(`Incomplete navigation metrics for ${route}`);
     }
     rows.push({ route, samples });
   }

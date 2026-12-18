@@ -30,6 +30,7 @@ const db = {
     const writes: (() => void)[] = [];
     const result = await callback({
       get: async (ref: Ref) => ({ exists: rows.has(ref.path), data: () => rows.get(ref.path), get: (key: string) => rows.get(ref.path)?.[key] }),
+      getAll: async (...refs: Ref[]) => refs.map(ref => ({ exists: rows.has(ref.path), data: () => rows.get(ref.path), get: (key: string) => rows.get(ref.path)?.[key] })),
       create: (ref: Ref, data: Row) => writes.push(() => { if (rows.has(ref.path)) throw Error('already exists'); rows.set(ref.path, data); }),
       update: (ref: Ref, data: Row) => writes.push(() => rows.set(ref.path, { ...rows.get(ref.path), ...data })),
       set: (ref: Ref, data: Row) => writes.push(() => rows.set(ref.path, { ...rows.get(ref.path), ...data })),
@@ -142,6 +143,7 @@ describe('recoverable post deletion', () => {
     const enumerationCalls = mocks.descendants.mock.calls.length;
     expect((await deletePost(request(null, 'DELETE'), postParams)).status).toBe(200);
     expect(mocks.descendants).toHaveBeenCalledTimes(enumerationCalls);
+    expect(enumerationCalls).toBeGreaterThan(0);
     expect(mocks.descendants.mock.calls.every(call => call[2] === 100)).toBe(true);
     expect((await deletePost(request(null, 'DELETE', 'other'), postParams)).status).toBe(403);
   });

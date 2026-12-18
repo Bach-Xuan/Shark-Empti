@@ -1,10 +1,10 @@
 import { LEARNING_LIMITS } from '@/lib/data-limits';
-import { calculateArenaScore, answersMatch } from '@/lib/arena-scoring';
+import { calculateArenaScore, answersMatch, validSubmittedAnswer } from '@/lib/arena-scoring';
 import { ARENA_SESSION_TTL_MS,arenaFingerprint,arenaSessionId } from '@/lib/arena-session';
 import { readArenaExam } from '@/lib/public-firestore-schema';
 import { requireDocumentId } from '@/lib/forum-deletion';
 import { getAdminAuth,getAdminDb } from '@/lib/firebase-admin';
-import { ApiError,apiFailure,authenticatedUser,idempotentTransaction } from '@/lib/server-api';
+import { ApiError,apiFailure,idempotentTransaction } from '@/lib/server-api';
 import { FieldValue } from 'firebase-admin/firestore';
 import { NextRequest,NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -13,7 +13,7 @@ import { projectArenaRanking } from '@/lib/community-projections';
 import { ARENA_RANKINGS_COLLECTION, OWN_ARENA_RANKINGS_COLLECTION, COMMUNITY_PRIVACY_VERSION } from '@/lib/community-privacy';
 import { readLimitedJson } from '@/lib/server-json';
 import { readArenaKey } from '@/lib/arena-keys';
-import { enforceRequestBudget, prepareRequestBudget } from '@/lib/request-budget';
+import { admitTraffic, prepareRequestBudget } from '@/lib/request-budget';
 
 export const runtime = 'nodejs';
 
@@ -21,8 +21,7 @@ const SubmitSchema = z.object({ answers: z.array(z.string().max(LEARNING_LIMITS.
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ examId: string }> }) {
   try {
-    const uid = await authenticatedUser(request);
-    await enforceRequestBudget(uid, 'community-traffic');
+    const uid = await admitTraffic(request, 'community-traffic');
     const adminAuth = getAdminAuth();
     const adminDb = getAdminDb();
     const payload = SubmitSchema.parse(await readLimitedJson(request, 128_000));
@@ -57,6 +56,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         return timing.result as { score: number; coinsAwarded: number; isFirstAttempt: boolean; duration: number; ranked: boolean };
       }
       const duration = Math.max(1, Math.ceil((receivedAt - timing.startedAtMs) / 1000));
+      const expired = !!parsed.config.timeLimit && receivedAt - timing.startedAtMs >= Number(parsed.config.timeLimit) * 60_000;
+      if (questions.some((q, i) => !validSubmittedAnswer(q.type, payload.answers[i], expired))) {
+        throw new ApiError('APP-INVALID-INPUT', 400, 'Use up to four characters, a minus only at the start and digits on both sides of a decimal point or comma.');
+      }
 
       const score = calculateArenaScore(questions, payload.answers as string[]);
       const rankedRef = examRef.collection('attempts').doc(createHash('sha256').update(uid).digest('hex'));

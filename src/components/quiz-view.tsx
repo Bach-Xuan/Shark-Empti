@@ -3,17 +3,17 @@
 import { LEARNING_LIMITS } from '@/lib/data-limits';
 import { messages,uiMessage } from '@/lib/i18n';
 
-import { generateQuestions,personalizedQuizPerformanceFeedback,shortAnswerAnalysis } from '@/ai/client-flows';
+import { generateQuestions,personalizedQuizPerformanceFeedback } from '@/ai/client-flows';
 import { LatexText } from '@/components/latex-text';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { getAiError } from '@/lib/ai-error-message';
-import { answersMatch, parseNumericAnswer } from '@/lib/arena-scoring';
+import { answersMatch, validSubmittedAnswer } from '@/lib/arena-scoring';
 import { showErrorToast } from '@/lib/error-toast';
 import { translatedError } from '@/lib/i18n/errors';
 import type { QuizQuestion } from '@/lib/learning-session';
-import { validateQuizConfig } from '@/lib/quiz-config';
+import { quizTypeSchema, validateQuizConfig } from '@/lib/quiz-config';
 import { TranslationSet } from '@/lib/translations';
 import { QuizAnalysis,QuizConfig,QuizHistoryItem,QuizResultItem } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -24,7 +24,7 @@ import { useLearningDraft, useLearningLeaveGuard } from '@/hooks/use-learning-dr
 import { quizDraftSchema, removeDraft, type QuizDraft } from '@/lib/learning-drafts';
 import { readHistoryItem } from '@/lib/history-schema';
 import { DraftNotice } from './draft-notice';
-import { learningNotices } from '@/lib/i18n/learning-notices';
+import { NumericAnswer } from './numeric-answer';
 
 interface QuizViewProps {
   t: TranslationSet;
@@ -35,7 +35,6 @@ interface QuizViewProps {
   onReady?: (questions: QuizQuestion[]) => void;
   onAskGuru: (message: string) => void;
   askGuruDisabledReason?: string;
-  numericShortAnswers?: boolean;
   blindAnswers?: boolean;
   draftOwner?: string;
   draftId?: string | null;
@@ -44,7 +43,7 @@ interface QuizViewProps {
   startedAtMs?: number;
 }
 
-export default function QuizView({ t, lang, config, initialQuestions, onFinish, onReady, onAskGuru, askGuruDisabledReason, numericShortAnswers = false, blindAnswers = false, draftOwner, draftId, draftAvailable = true, restoredCompletion, startedAtMs }: QuizViewProps) {
+export default function QuizView({ t, lang, config, initialQuestions, onFinish, onReady, onAskGuru, askGuruDisabledReason, blindAnswers = false, draftOwner, draftId, draftAvailable = true, restoredCompletion, startedAtMs }: QuizViewProps) {
   useLayoutEffect(() => {
     // Stop any outstanding explicit scroll before the answer controls are painted.
     const root = document.documentElement;
@@ -58,11 +57,9 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
   const [answers, setAnswers] = useState<QuizResultItem[]>(restoredCompletion?.quizResults ?? []);
   const [currentFeedback, setCurrentFeedback] = useState<QuizResultItem | null>(null);
   const [shortAnswerInput, setShortAnswerInput] = useState("");
-  const [answerError, setAnswerError] = useState<string | null>(null);
   const [overallTimer, setOverallTimer] = useState(restoredCompletion?.totalTime ?? 0);
   const [remainingTime, setRemainingTime] = useState<number | null>(null);
   const [questionStartTime, setQuestionStartTime] = useState(() => Date.now());
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isLoading, setIsLoading] = useState(!initialQuestions);
   const [isFinishing, setIsFinishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,7 +98,7 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
           grade: config.grade === 'none' ? undefined : config.grade,
           topic: config.topic,
           excludeNotes: config.excludeNotes,
-          type: config.type,
+          type: quizTypeSchema.parse(config.type),
           difficulty: config.difficulty,
           numQuestions: validateQuizConfig(config).numQuestions,
           language: questionLanguage as 'en' | 'vi',
@@ -227,71 +224,16 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
     }
   }, [remainingTime, isFinishing, handleAutoFinish]);
 
-  const handleAnswer = useCallback(async (userAnswer: string) => {
-    if (answerPending.current || finishingRef.current || isAnalyzing || !!currentFeedback || userAnswer.length > LEARNING_LIMITS.answer || !userAnswer.trim()) return;
+  const handleAnswer = useCallback((userAnswer: string) => {
+    if (answerPending.current || finishingRef.current || currentFeedback || userAnswer.length > LEARNING_LIMITS.answer || !userAnswer.trim()) return;
+    const current = questions[currentIdx];
+    if (!validSubmittedAnswer(current.type, userAnswer)) return;
     answerPending.current = true;
-    setAnswerError(null);
-
-    const currentQ = questions[currentIdx];
-    const timeTaken = (Date.now() - questionStartTime) / 1000;
-
-    let isCorrect = false;
-    let aiFeedback = null;
-
-    if (blindAnswers) {
-      // Arena has no local answer key or AI grading before submission.
-    } else if (userAnswer.trim().toLowerCase() === currentQ.correct.trim().toLowerCase()) {
-      isCorrect = true;
-    } else if (currentQ.type === 'Short Answer' && parseNumericAnswer(userAnswer) !== null && parseNumericAnswer(currentQ.correct) !== null) {
-      isCorrect = answersMatch(currentQ, userAnswer);
-    } else if (currentQ.type === 'Short Answer' && !numericShortAnswers) {
-      setIsAnalyzing(true);
-      try {
-        const result = await shortAnswerAnalysis({
-          userAnswer,
-          questionText: currentQ.question,
-          correctAnswer: currentQ.correct,
-          language: lang as 'en' | 'vi'
-        }, { signal: aiRequest.start() });
-        if (!mountedRef.current || finishingRef.current) return;
-        if (!result.ok) {
-          answerPending.current = false;
-          showErrorToast(result.error, lang as 'en' | 'vi');
-          return;
-        } else {
-          if (!Number.isFinite(result.data.confidence) || result.data.confidence < 0.8 || result.data.confidence > 1
-            || typeof result.data.feedback !== 'string' || result.data.feedback.length > LEARNING_LIMITS.text) {
-            answerPending.current = false;
-            setAnswerError(learningNotices[lang === 'vi' ? 'vi' : 'en'].uncertain);
-            return;
-          }
-          isCorrect = result.data.isCorrect;
-          aiFeedback = result.data.feedback;
-        }
-      } catch (e) {
-        answerPending.current = false;
-        showErrorToast(getAiError(e), lang as 'en' | 'vi');
-        return;
-      } finally {
-        setIsAnalyzing(false);
-      }
-    } else {
-      isCorrect = answersMatch(currentQ, userAnswer);
-    }
-
-    const errorCategory = null; // Elapsed time alone cannot establish a cognitive diagnosis.
-
-    const result = {
-      ...currentQ,
-      userAnswer,
-      isCorrect,
-      timeTakenSeconds: timeTaken,
-      errorCategory,
-      aiFeedback
-    };
-
-    if (mountedRef.current && !finishingRef.current) setCurrentFeedback(result);
-  }, [questions, currentIdx, questionStartTime, isAnalyzing, currentFeedback, lang, numericShortAnswers, aiRequest, blindAnswers]);
+    setCurrentFeedback({
+      ...current, userAnswer, isCorrect: !blindAnswers && answersMatch(current, userAnswer),
+      timeTakenSeconds: (Date.now() - questionStartTime) / 1000, errorCategory: null, aiFeedback: null,
+    });
+  }, [questions, currentIdx, questionStartTime, currentFeedback, blindAnswers]);
 
   const handleNextAction = useCallback(async () => {
     if (!currentFeedback || finishingRef.current) return;
@@ -401,7 +343,7 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
                   <Button
                     key={`${currentIdx}-${idx}`}
                     variant="outline"
-                    disabled={!!currentFeedback || isAnalyzing}
+                    disabled={!!currentFeedback}
                     onClick={() => handleAnswer(opt)}
                     className={cn(
                       "min-h-[4.5rem] h-auto py-4 rounded-2xl md:rounded-3xl border-[3px] font-black text-sm md:text-xl text-left justify-start px-6 md:px-8 btn-duo shadow-duo whitespace-normal break-words flex items-center transition-all",
@@ -419,35 +361,8 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
                 ))}
               </div>
             ) : (
-              <div className="space-y-6">
-                <div className="relative group">
-                  <input
-                    type="text"
-                    placeholder={t.typeYourAnswer}
-                    disabled={!!currentFeedback || isAnalyzing}
-                    className="w-full h-16 md:h-28 px-6 md:px-10 rounded-2xl md:rounded-3xl border-[3px] border-border font-black text-lg md:text-3xl focus:outline-hidden focus:border-primary focus:ring-[4px] focus:ring-primary/10 bg-muted/20 text-foreground disabled:opacity-50 transition-all placeholder:text-muted-foreground shadow-inner"
-                    value={shortAnswerInput}
-                    maxLength={LEARNING_LIMITS.answer}
-                    onChange={(e) => setShortAnswerInput(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleAnswer(shortAnswerInput)}
-                  />
-                  {isAnalyzing && (
-                    <div className="absolute right-4 md:right-6 top-1/2 -translate-y-1/2 flex items-center gap-2 md:gap-3 text-primary font-black bg-background/80 backdrop-blur-md px-3 md:px-4 py-1.5 md:py-2 rounded-xl md:rounded-2xl border-primary/20 animate-pulse">
-                      <Sparkles className="w-4 h-4 md:w-6 md:h-6 animate-spin duration-1000" />
-                      <span className="text-[9px] md:text-xs uppercase tracking-widest whitespace-normal break-words">{t.analyzing}</span>
-                    </div>
-                  )}
-                </div>
-                {!currentFeedback && !isAnalyzing && (
-                  <Button
-                    onClick={() => handleAnswer(shortAnswerInput)}
-                    disabled={!shortAnswerInput.trim()}
-                    className="w-full h-14 md:h-20 rounded-[1.2rem] md:rounded-[2rem] font-black text-lg md:text-2xl bg-primary text-primary-foreground btn-duo shadow-duo border-[4px] border-primary/20 uppercase tracking-widest"
-                  >
-                    <span className="whitespace-normal break-words leading-tight">{t.submitAnswer}</span>
-                  </Button>
-                )}
-              </div>
+              <NumericAnswer t={t} lang={lang} value={shortAnswerInput} disabled={!!currentFeedback}
+                onChange={setShortAnswerInput} onSubmit={handleAnswer} />
             )}
           </div>
         </div>
@@ -456,7 +371,6 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
           <p>{lang === 'vi' ? 'Đã ghi nhận câu trả lời. Kết quả được chấm trên máy chủ sau khi nộp bài.' : 'Answer recorded. The server grades your answers after submission.'}</p>
           <Button className="w-full min-h-12" onClick={handleNextAction}>{currentIdx + 1 === questions.length ? t.finish : t.continue}</Button>
         </div>}
-        {answerError && <p role="alert" className="mt-6 rounded-xl border p-4">{answerError}</p>}
         {currentFeedback && !blindAnswers && (
           <div className={cn(
             "mt-10 md:mt-12 p-6 md:p-10 rounded-2xl md:rounded-3xl border-[3px] animate-in slide-in-from-top-6 duration-500 shadow-2xl relative overflow-hidden",

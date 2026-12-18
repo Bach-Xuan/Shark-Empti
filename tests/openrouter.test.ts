@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { requestStructuredOnce } from '@/ai/openrouter';
+import { buildAiRequest } from '@/ai/operation-registry';
 import { classifyAiFailure } from '@/ai/error-classifier';
 import { AI_IO_LIMITS } from '@/ai/config/limits';
 import { readProviderBody } from '@/ai/provider-body';
@@ -8,19 +9,41 @@ import { z } from 'zod';
 vi.mock('server-only', () => ({}));
 
 const schema = z.object({ answer: z.string() });
-const run = (modelOrdinal: 0 | 1 | 2 = 0, signal = new AbortController().signal) => requestStructuredOnce({ operation: 'academic-validation', modelOrdinal, system: 'Teach clearly.', prompt: 'Question', schema, signal });
+const run = (signal = new AbortController().signal) => requestStructuredOnce({ operation: 'academic-validation', system: 'Teach clearly.', prompt: 'Question', schema, signal });
 const response = (body: unknown, status = 200, headers?: HeadersInit) => new Response(JSON.stringify(body), { status, headers });
 beforeEach(() => vi.stubEnv('OPENROUTER_API_KEY', 'test-only'));
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe('single-attempt OpenRouter adapter', () => {
-  it('issues exactly one request and applies native schema only to its selected model', async () => {
+  it('requests recall forms but returns only the shuffled public card fields', async () => {
+    const operation = 'generate-flashcards';
+    const built = buildAiRequest(operation, { topic: 'Fractions', numCards: 7, language: 'en' });
+    const cards = Array.from({ length: 7 }, (_, index) => ({
+      form: index === 6 ? 'comparison' : 'definition', front: String(index), back: 'Key ' + index,
+    }));
+    const fetchMock = vi.fn().mockResolvedValue(response({ choices: [{ message: { content: JSON.stringify({ cards }) } }] }));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await requestStructuredOnce({ ...built, operation, signal: new AbortController().signal });
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.response_format.json_schema.schema.properties.cards.items.required).toContain('form');
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const deck = (result.data as { cards: { front: string; back: string }[] }).cards;
+    expect(deck).toHaveLength(7);
+    expect(deck[3]).toEqual({ front: '6', back: 'Key 6' });
+    for (const card of deck) expect(card).toEqual({ front: card.front, back: 'Key ' + card.front });
+  });
+  it('sends one schema-bound request to Luna with fixed medium effort', async () => {
     const fetchMock = vi.fn().mockResolvedValue(response({ choices: [{ message: { content: '{"answer":"42"}' } }] }));
     vi.stubGlobal('fetch', fetchMock);
-    await expect(run(1)).resolves.toMatchObject({ ok: true, data: { answer: '42' } });
+    await expect(run()).resolves.toMatchObject({ ok: true, data: { answer: '42' } });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
-    expect(body.model).toBe('google/gemma-4-31b-it:free');
+    expect(body.model).toBe('openai/gpt-6-luna');
+    expect(body.reasoning).toEqual({ effort: 'medium', exclude: true });
+    expect(body).not.toHaveProperty('models');
+    expect(body.provider.require_parameters).toBe(true);
+    expect(body.response_format.json_schema.schema.properties.answer.type).toBe('string');
     expect(body.response_format.type).toBe('json_schema');
   });
   it('returns a normalized provider failure without internal fallback', async () => {
@@ -29,15 +52,15 @@ describe('single-attempt OpenRouter adapter', () => {
     const result = await run();
     expect(result).toEqual({ ok: false, failure: { kind: 'provider', code: 'AI-PROVIDER-503', httpStatus: 503 } });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    if (!result.ok) expect(classifyAiFailure(result.failure)).toEqual({ decision: 'retry_next_model' });
+    if (!result.ok) expect(classifyAiFailure(result.failure)).toEqual({ decision: 'retry_same_model' });
   });
   it('classifies a disconnected route as recoverable transport rather than explicit cancellation', async () => {
     const controller = new AbortController();
     controller.abort();
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new DOMException('disconnected', 'AbortError')));
-    const result = await run(0, controller.signal);
+    const result = await run(controller.signal);
     expect(result).toEqual({ ok: false, failure: { kind: 'transport', code: 'AI-CLIENT-DISCONNECTED' } });
-    if (!result.ok) expect(classifyAiFailure(result.failure)).toEqual({ decision: 'retry_next_model' });
+    if (!result.ok) expect(classifyAiFailure(result.failure)).toEqual({ decision: 'retry_same_model' });
   });
   it('treats credential failures as terminal and 429 as retry-after', async () => {
     expect(classifyAiFailure({ kind: 'provider', code: 'AI-PROVIDER-401', httpStatus: 401 })).toEqual({ decision: 'terminal' });
@@ -86,7 +109,7 @@ describe('single-attempt OpenRouter adapter', () => {
   it('normalizes unsupported serialization from a future output transform', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ choices: [{ message: { content: '{"answer":"1"}' } }] })));
     const transformed = z.object({ answer: z.string().transform(value => BigInt(value)) });
-    await expect(requestStructuredOnce({ operation: 'academic-validation', modelOrdinal: 0, system: 'Teach clearly.', prompt: 'Question', schema: transformed, signal: new AbortController().signal })).resolves.toEqual({ ok: false, failure: { kind: 'invalid_schema', code: 'AI-INVALID-RESPONSE' } });
+    await expect(requestStructuredOnce({ operation: 'academic-validation', system: 'Teach clearly.', prompt: 'Question', schema: transformed, signal: new AbortController().signal })).resolves.toEqual({ ok: false, failure: { kind: 'invalid_schema', code: 'AI-INVALID-RESPONSE' } });
   });
   it('respects Retry-After dates and terminates oversized delays instead of creating invalid timestamps', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000);

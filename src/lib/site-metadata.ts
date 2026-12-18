@@ -7,6 +7,11 @@ export function siteOrigin() {
   return url;
 }
 
+export const discoveryPages = [
+  { path: '/', title: 'Shark Empti', summary: 'Start here for quizzes, personalised practice and flashcards.' },
+  { path: '/about', title: 'How Shark Empti works', summary: 'Learn about Shark Guru, feedback, community practice and the limitations of AI estimates.' },
+] as const;
+
 export const privateMetadata: Metadata = {
   robots: { index: false, follow: false }, alternates: { canonical: null },
 };

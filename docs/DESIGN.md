@@ -1,10 +1,18 @@
-# 🎨 Interface Design · Shark Empti **v2.2.0**
+# Interface Design · Shark Empti **v2.2.0**
+
+[Product requirements](PRD.md) · [learner journeys and acceptance criteria](PRD.md#journeys)
 
 Shark Empti helps a learner choose an activity, finish it, understand their answers and return to practice. A learner can move between Vietnamese and English, change theme or recover an interrupted session while keeping their work. This guide describes how those behaviors appear in the interface.
 
 The [system architecture](ARCHITECTURE.md#data-boundaries) describes which data is handled in the browser and which actions cross into the backend. The [application flow guide](FLOW.md) connects UI states to their storage and recovery behavior. Both notes editors retain drafts on a save conflict and offer reload or explicit overwrite. Closing Quick Notes discards unsaved edits. Notes editing waits for a confirmed server read, Playground freezes its generation settings during validation, and Arena offers same-tab submission recovery.
 
-## 🧭 Screens and navigation
+## Answer entry and skill estimates
+
+Quiz, Practice and Arena share the [numeric answer field](../src/components/numeric-answer.tsx). Four fixed squares share one text field, a decimal keypad on mobile and one tab stop. A minus can appear once, only in the first square. The sign and decimal separator each take one square. Keep the zero in `-0,5` and `0.25`. Reject edits that would leave a separator without a digit before it or a misplaced minus. Preserve the typed separator. Allow one separator and enable submission only when the last character is a digit. A tap selects a character for replacement and typing moves the highlight automatically. On touch devices, holding the first square for half a second while the field is empty enters a minus if the keypad lacks one. The field rejects clipboard and drop events, replacement text and bulk insertion. Only the answer button submits. Enter and the fourth character leave the answer editable. The stem provides units and any rounding instruction. See the [numeric contract](TECHNICAL_DOCUMENTATION.md#ai-request-lifecycle).
+
+The [skill summary](../src/components/skill-summary.tsx) pairs numeric values with labels under the radar chart and in individual results and report previews. The radar uses a fixed 0–100 scale. The [two lowest bands](../src/components/score-style.ts) use rose for critical scores below 40 and amber for warnings from 40 to below 65. Both use dark text over light tints in light mode and pale text over dark tints in dark mode. Skill rows include a localized label and printed tables use bold text and the label. Quiz percentages use the same color thresholds without an evidence penalty. Place one localized note after the entire group, never on an axis or inside a score. Group the affected skills by actual reduction and identify estimates without direct observations separately. For averages show the number of affected attempts and the number contributing to each value. Legacy scores without metadata carry no inferred adjustment. See [scoring rules](TECHNICAL_DOCUMENTATION.md#ai-request-lifecycle).
+
+## Screens and navigation
 
 | Surface | Primary action | Design considerations |
 |---|---|---|
@@ -18,7 +26,7 @@ Login and registration enable the age confirmation once the guest form can recei
 
 The root layout applies the initial language and theme. Navigation, route-aware providers and feature components own the transitions inside the app. See [technical documentation](TECHNICAL_DOCUMENTATION.md) and [account operations](ACCOUNT_OPERATIONS.md).
 
-## 🎨 Colour, typography and surfaces
+## Colour, typography and surfaces
 
 Use the semantic tokens in [global styles](../src/app/globals.css) and their mappings in the [theme configuration](../tailwind.config.mts). Use each surface with its matching foreground.
 
@@ -33,17 +41,21 @@ Inter is the body face. Space Grotesk is the headline face. Both are self-hosted
 
 Rounded cards, thick borders and offset shadows give buttons and panels depth. Use the shared button, card and dialog components so hover, active, disabled and keyboard-focus states remain consistent. Reserve hover effects for enhancement. Touch and keyboard users must be able to perform the same action. [UI primitives](../src/components/ui)
 
-## 📐 Layout, overlays and print
+## Layout, overlays and print
 
 The root font is 16 px on small screens and 12.8 px from 1024 px wide. The main desktop container is capped at 80% of the viewport width. Size type and touch targets with their rendered dimensions in mind. Check narrow portrait screens, short landscape screens and long translated labels.
 
 Keep navigation reachable while scrolling, constrain chat and Focus Shield panels within the viewport, and let long panel contents scroll. Dialogs need a readable title, an accessible close action, keyboard focus containment and focus return. Honour reduced-motion preferences for decorative animation and intentional scrolling.
 
+On a narrow Quiz result page, stack the retake buttons and keep each touch target at least 44 CSS pixels high. Allow either translation to wrap. Use equal-width flexible buttons once the actions form a row.
+
+Forum and Arena keep their route controls in place as data loads. The pending list announces its state without inserting another header. Arena loads the exam editor on demand. The [Forum reaction control](../src/components/forum-reaction-button.tsx) previews the owner's pressed state, disables duplicate input and leaves totals to the confirmed public listener. A failed request restores the latest confirmed state and announces a localized error. A different account must never inherit a pending reaction.
+
 The Profile page offers **Export Academic Report** as soon as the profile is ready. Opening it starts a fresh selection and shows loading, retry and pagination inside the dialog. A successful empty read and a search with no matches have distinct messages. Keep the empty message and selected count legible in both themes. The dialog actions wrap on narrow screens so the full Generate button remains visible. Each session row uses a labelled native checkbox with the same keyboard and pointer selection behavior. The count includes only sessions still available to select. Generating the report captures those sessions so that preview, copy and print describe the same attempts even if history changes. [Report selection](../src/hooks/use-profile-report.ts)
 
 The profile report uses a printable article under the document body. Printing hides the surrounding application, removes viewport constraints and represents chart data as labelled tables. Keep topic headings, mathematical content and long recommendations legible across page breaks. [Print implementation](../src/components/profile-print-report.tsx)
 
-## 🔄 Interaction and recovery
+## Interaction and recovery
 
 | State | What the learner sees and can do |
 |---|---|
@@ -55,7 +67,7 @@ The profile report uses a printable article under the document body. Printing hi
 
 Focus Shield’s launcher stays disabled until the panel can open on the first activation. Tracking starts when the learner enables **Tracking Mode** and grants camera permission. The camera preview plays continuously between score updates. Hiding the preview keeps tracking active. Minimizing pauses sampling and keeps the camera available to resume. Closing the panel releases the camera. Show its active state, stop control and recovery message. Describe its score as experimental. AI feedback should identify what the learner can practise and acknowledge uncertainty. [Data and AI contracts](backend.json)
 
-## 🧪 Reviewing a change
+## Reviewing a change
 
 Trace one complete task with keyboard and touch, in both themes and languages. Check the visible focus indicator, accessible name, error announcement, text wrapping, loading state and recovery after failure. Exercise the affected flow on the configured browser matrix, including mobile viewport constraints. Record the engine, version, environment and result for any compatibility claim.
 

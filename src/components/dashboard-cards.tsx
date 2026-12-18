@@ -70,7 +70,7 @@ export function DashboardMetricCard({ title, value, icon, highlight, onExpand }:
 }
 
 export function DashboardInsightList({ title, icon, data, type, t, onCopy, isCopied, onAction, onExpandRoadmap, roadmapStatus, toggleCheck }: {
-  title: string, icon: React.ReactNode, data: DashboardStats['processedGroupedInsights'], type: 'insights' | 'feedback', t: TranslationSet, onCopy: () => void, isCopied: boolean, onAction?: (concept: string, type: 'practice' | 'flashcards') => void, onExpandRoadmap?: () => void, roadmapStatus?: Record<string, Record<string, boolean>>, toggleCheck?: (topicId: string, recommendationId: string) => void
+  title: string, icon: React.ReactNode, data: DashboardStats['processedGroupedInsights'], type: 'insights' | 'feedback', t: TranslationSet, onCopy: () => void, isCopied: boolean, onAction?: (concept: string, type: 'practice' | 'flashcards', topicId?: string) => void, onExpandRoadmap?: () => void, roadmapStatus?: Record<string, Record<string, boolean>>, toggleCheck?: (topicId: string, recommendationId: string) => void
 }) {
   return (
     <Card className={cn(
@@ -143,7 +143,7 @@ export function DashboardInsightList({ title, icon, data, type, t, onCopy, isCop
                         </Button>
                         <Button
                           size="sm"
-                          onClick={() => onAction(group.topic, 'practice')}
+                          onClick={() => onAction(group.topic, 'practice', group.topicId)}
                           className="h-7 w-7 md:h-10 md:w-10 p-0 rounded-lg md:rounded-xl bg-primary text-primary-foreground border-2 border-white/20 btn-duo shadow-none flex items-center justify-center"
                           aria-label={t.fixMyWeakness} title={t.fixMyWeakness}
                         >

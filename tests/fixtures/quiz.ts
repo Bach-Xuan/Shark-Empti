@@ -6,6 +6,15 @@ export const analysis: QuizAnalysis = {
   errorCategories: {},
   cognitiveMetrics: { conceptMastery: 100, applicationSkill: 100, problemDecomposition: 100, logicalReasoning: 100, errorAwareness: 100, instructionFollowing: 100 },
 };
+export const assessed = {
+  ...analysis,
+  cognitiveMetrics: { conceptMastery: 70, applicationSkill: 60, problemDecomposition: 35, logicalReasoning: 34, errorAwareness: 39, instructionFollowing: 62 },
+  skillEvidence: {
+    conceptMastery: { observations: 1, bandsLowered: 2 }, applicationSkill: { observations: 1, bandsLowered: 2 },
+    problemDecomposition: { observations: 0, bandsLowered: 0 }, logicalReasoning: { observations: 1, bandsLowered: 1 },
+    errorAwareness: { observations: 0, bandsLowered: 0 }, instructionFollowing: { observations: 1, bandsLowered: 2 },
+  },
+};
 export const history: QuizHistoryItem = {
   date: Date.parse('2026-09-03'), lang: 'en', totalTime: 1, analysis,
   config: { topic: 'Addition', subject: 'math', grade: 'none', numQuestions: '1', type: 'Multiple Choice', difficulty: 'Recognition' },

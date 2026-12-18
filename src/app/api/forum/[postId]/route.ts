@@ -1,13 +1,13 @@
 import { getAdminDb } from '@/lib/firebase-admin';
 import { deleteForumPostTree } from '@/lib/forum-deletion';
-import { ApiError, apiFailure, authenticatedUser, idempotentTransaction } from '@/lib/server-api';
+import { ApiError, apiFailure, idempotentTransaction } from '@/lib/server-api';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { FieldValue } from 'firebase-admin/firestore';
 import { requireDocumentId } from '@/lib/forum-deletion';
 import { readLimitedJson } from '@/lib/server-json';
 import { readForumPost, readForumComment } from '@/lib/public-firestore-schema';
-import { enforceRequestBudget, prepareRequestBudget } from '@/lib/request-budget';
+import { admitTraffic, prepareRequestBudget } from '@/lib/request-budget';
 import { prepareOwnForumReaction } from '@/lib/forum-reaction-owner';
 import { prepareForumPublication } from '@/lib/forum-publication';
 
@@ -22,8 +22,7 @@ const Input = z.object({ requestId: z.string().uuid(), mutation: Mutation }).str
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ postId: string }> }) {
   try {
-    const uid = await authenticatedUser(request);
-    await enforceRequestBudget(uid, 'community-traffic');
+    const uid = await admitTraffic(request, 'community-traffic');
     const { postId } = await params;
     requireDocumentId(postId);
     const { requestId, mutation } = Input.parse(await readLimitedJson(request, 96_000));
@@ -67,8 +66,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ postId: string }> }) {
   try {
-    const uid = await authenticatedUser(request);
-    await enforceRequestBudget(uid, 'community-traffic');
+    const uid = await admitTraffic(request, 'community-traffic');
     await deleteForumPostTree(getAdminDb(), (await params).postId, uid);
     return NextResponse.json({ ok: true });
   } catch (error) { return apiFailure(error); }

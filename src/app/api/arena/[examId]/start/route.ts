@@ -2,12 +2,12 @@ import { ARENA_SESSION_TTL_MS, arenaFingerprint, arenaSessionId } from '@/lib/ar
 import { getAdminDb } from '@/lib/firebase-admin';
 import { requireDocumentId } from '@/lib/forum-deletion';
 import { readArenaExam } from '@/lib/public-firestore-schema';
-import { ApiError, apiFailure, authenticatedUser, assertWritable } from '@/lib/server-api';
+import { ApiError, apiFailure, assertWritable } from '@/lib/server-api';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { readLimitedJson } from '@/lib/server-json';
 import { readArenaKey, publicPrompts } from '@/lib/arena-keys';
-import { enforceRequestBudget, prepareRequestBudget } from '@/lib/request-budget';
+import { admitTraffic, prepareRequestBudget } from '@/lib/request-budget';
 import { createHash } from 'node:crypto';
 
 export const runtime = 'nodejs';
@@ -15,8 +15,7 @@ const StartSchema = z.object({ requestId: z.string().uuid() });
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ examId: string }> }) {
   try {
-    const uid = await authenticatedUser(request);
-    await enforceRequestBudget(uid, 'community-traffic');
+    const uid = await admitTraffic(request, 'community-traffic');
     const { requestId } = StartSchema.parse(await readLimitedJson(request, 4096));
     const { examId } = await params;
     requireDocumentId(examId);

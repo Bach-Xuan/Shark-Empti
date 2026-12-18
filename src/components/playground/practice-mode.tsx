@@ -5,13 +5,15 @@ import { LEARNING_LIMITS } from '@/lib/data-limits';
 import { messages,uiMessage } from '@/lib/i18n';
 import type { DashboardStats } from '@/lib/stats-utils';
 
-import { generatePractice,validateAcademicTopic,shortAnswerAnalysis } from '@/ai/client-flows';
+import { generatePractice,validateAcademicTopic } from '@/ai/client-flows';
 import { useAiRequestScope } from '@/hooks/use-ai-request-scope';
 import { useLearningDraft, useLearningLeaveGuard } from '@/hooks/use-learning-draft';
 import { practiceDraftSchema, parseWith, removeDraft } from '@/lib/learning-drafts';
 import { DraftNotice } from '@/components/draft-notice';
-import { learningNotices } from '@/lib/i18n/learning-notices';
-import { answersMatch, parseNumericAnswer } from '@/lib/arena-scoring';
+import { NumericAnswer } from '@/components/numeric-answer';
+import { scoreAlert } from '@/components/score-style';
+import { SCORE_BANDS } from '@/lib/score-bands';
+import { answersMatch, validSubmittedAnswer } from '@/lib/arena-scoring';
 import { LatexText } from '@/components/latex-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -26,7 +28,8 @@ import { useToast } from '@/hooks/use-toast';
 import { getAiError } from '@/lib/ai-error-message';
 import { showErrorToast,showUnexpectedErrorToast } from '@/lib/error-toast';
 import { TranslationSet } from '@/lib/translations';
-import { Language,PracticeQuestion } from '@/lib/types';
+import type { Language, PracticeQuestion, QuizHistoryItem } from '@/lib/types';
+import { practiceMistakes, practiceTopics } from '@/lib/practice-context';
 import { cn } from '@/lib/utils';
 import {
 ArrowRight,
@@ -43,17 +46,34 @@ Zap
 } from 'lucide-react';
 import React,{ useEffect,useMemo,useRef,useState } from 'react';
 
-export default function PracticeMode({ t, lang, weakPoints, historyPending, totalAttempts, totalErrors, initialConcept, onAskGuru }: { t: TranslationSet, lang: Language, weakPoints: DashboardStats['processedGroupedInsights'], historyPending?: boolean, totalAttempts: number, totalErrors: number, initialConcept?: string, onAskGuru: (msg: string) => void }) {
+interface PracticeModeProps {
+  t: TranslationSet;
+  lang: Language;
+  weakPoints: DashboardStats['processedGroupedInsights'];
+  history?: QuizHistoryItem[];
+  historyPending?: boolean;
+  totalAttempts: number;
+  totalErrors: number;
+  initialConcept?: string;
+  initialTopicId?: string;
+  onAskGuru: (msg: string) => void;
+}
+
+export default function PracticeMode({
+  t, lang, weakPoints, history = [], historyPending, totalAttempts, totalErrors, initialConcept, initialTopicId, onAskGuru,
+}: PracticeModeProps) {
   const { user } = useUser();
   const archiveRequest = useRequestScope();
   const aiRequest = useAiRequestScope();
   const { toast } = useToast();
 
-  const topicsWithMistakes = useMemo(() =>
-    weakPoints.filter(wp => wp.errorCount && wp.errorCount > 0)
-  , [weakPoints]);
+  const topicsWithMistakes = useMemo(() => practiceTopics(weakPoints, history, lang), [weakPoints, history, lang]);
 
   const [concept, setConcept] = useState(initialConcept || (topicsWithMistakes[0]?.topic || ""));
+  const [topicId, setTopicId] = useState(initialTopicId ?? (initialConcept ? undefined : topicsWithMistakes[0]?.topicId));
+  const matches = topicsWithMistakes.filter(wp => topicId ? wp.topicId === topicId : wp.topic === concept);
+  const selectedTopic = matches.length === 1 ? matches[0] : undefined;
+  const targetConcept = selectedTopic?.topic ?? concept;
   const [numQuestions, setNumQuestions] = useState(5);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isValidating, setIsValidating] = useState(false);
@@ -68,13 +88,11 @@ export default function PracticeMode({ t, lang, weakPoints, historyPending, tota
   const advancing = useRef(false);
   const sessionId = useRef<string | null>(null);
   const [draftSessionId, setDraftSessionId] = useState<string | null>(null);
-  const evaluationEpoch = useRef(0), evaluating = useRef(false);
-  const [isEvaluating, setIsEvaluating] = useState(false);
-  const [evaluationError, setEvaluationError] = useState<string | null>(null);
+  const answerPending = useRef(false);
   const confirmLeave = useLearningLeaveGuard(questions.length > 0 && !isFinishing, lang);
   const draftValue = useMemo(() => questions.length && !isFinishing && draftSessionId ? ({ id: draftSessionId, concept, questions, index: currentIndex, answers, feedback: currentFeedback, input: shortAnswer }) : null, [questions, isFinishing, concept, currentIndex, answers, currentFeedback, shortAnswer, draftSessionId]);
   const draft = useLearningDraft(user?.uid, 'practice', draftValue, parseWith(practiceDraftSchema), value => {
-    sessionId.current = value.id; setDraftSessionId(value.id); setConcept(value.concept); setQuestions(value.questions);
+    sessionId.current = value.id; setDraftSessionId(value.id); setConcept(value.concept); setTopicId(undefined); setQuestions(value.questions);
     setCurrentIndex(value.index); setAnswers(value.answers); setCurrentFeedback(value.feedback); setShortAnswer(value.input);
   });
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -82,21 +100,23 @@ export default function PracticeMode({ t, lang, weakPoints, historyPending, tota
   useEffect(() => {
     if (!concept && topicsWithMistakes.length > 0) {
       setConcept(topicsWithMistakes[0].topic);
+      setTopicId(topicsWithMistakes[0].topicId);
     }
   }, [topicsWithMistakes, concept]);
 
   const startSession = async () => {
     if (pending.current) return;
-    if (!concept.trim()) {
+    if (!targetConcept.trim()) {
       showUnexpectedErrorToast('VALIDATION-CONCEPT-REQUIRED', 'Enter a concept before starting.', {}, lang);
       return;
     }
 
+    const examples = selectedTopic ? practiceMistakes(history, selectedTopic.topicId) : [];
     pending.current = true;
     setIsValidating(true);
     try {
       const validation = await validateAcademicTopic({
-        topic: concept,
+        topic: targetConcept,
         language: lang as 'en' | 'vi'
       }, { signal: aiRequest.start() });
 
@@ -119,7 +139,10 @@ export default function PracticeMode({ t, lang, weakPoints, historyPending, tota
       setIsValidating(false);
       setIsGenerating(true);
 
-      const result = await generatePractice({ concept, numQuestions, language: lang as 'en' | 'vi' }, { signal: aiRequest.start() });
+      const result = await generatePractice({
+        concept: targetConcept, numQuestions, language: lang,
+        ...(examples.length ? { mistakeContext: examples } : {}),
+      }, { signal: aiRequest.start() });
       if (!mounted.current) return;
       if (!result.ok) {
         showErrorToast(result.error, lang);
@@ -127,6 +150,7 @@ export default function PracticeMode({ t, lang, weakPoints, historyPending, tota
       }
       sessionId.current = browserUuid();
       setDraftSessionId(sessionId.current);
+      setConcept(targetConcept);
       setQuestions(result.data.questions);
       setCurrentIndex(0);
       setAnswers([]);
@@ -142,7 +166,7 @@ export default function PracticeMode({ t, lang, weakPoints, historyPending, tota
   };
 
   const handleRetry = () => {
-    aiRequest.cancel(); evaluationEpoch.current++; evaluating.current = false; setIsEvaluating(false); setEvaluationError(null);
+    aiRequest.cancel(); answerPending.current = false;
     sessionId.current = browserUuid();
     setDraftSessionId(sessionId.current);
     setCurrentIndex(0);
@@ -152,32 +176,12 @@ export default function PracticeMode({ t, lang, weakPoints, historyPending, tota
     setShortAnswer("");
   };
 
-  const handleAnswer = async (ans: string) => {
-    if (currentFeedback || evaluating.current || ans.length > LEARNING_LIMITS.answer || !ans.trim()) return;
-    evaluating.current = true;
-    const version = evaluationEpoch.current;
-    setIsEvaluating(true); setEvaluationError(null);
-    advancing.current = false;
+  const handleAnswer = (ans: string) => {
     const q = questions[currentIndex];
-    try {
-      let isCorrect = ans.toLowerCase().trim() === q.correct.toLowerCase().trim();
-      if (q.type === 'Short Answer' && !isCorrect) {
-        if (parseNumericAnswer(q.correct) !== null && parseNumericAnswer(ans) !== null) isCorrect = answersMatch(q, ans);
-        else {
-          const result = await shortAnswerAnalysis({ questionText: q.question, correctAnswer: q.correct, userAnswer: ans, language: lang }, { signal: aiRequest.start() });
-          if (!mounted.current || version !== evaluationEpoch.current) return;
-          if (!result.ok) { showErrorToast(result.error, lang); throw new Error('Evaluation unavailable'); }
-          if (!Number.isFinite(result.data.confidence) || result.data.confidence < 0.8 || result.data.confidence > 1) throw new Error('Uncertain evaluation');
-          isCorrect = result.data.isCorrect;
-        }
-      }
-      if (mounted.current && version === evaluationEpoch.current) setCurrentFeedback({ ...q, userAnswer: ans, isCorrect });
-    } catch {
-      if (mounted.current && version === evaluationEpoch.current) {
-        evaluating.current = false;
-        setEvaluationError(learningNotices[lang].uncertain);
-      }
-    } finally { if (mounted.current && version === evaluationEpoch.current) setIsEvaluating(false); }
+    if (currentFeedback || answerPending.current || ans.length > LEARNING_LIMITS.answer || !ans.trim() || !validSubmittedAnswer(q.type, ans)) return;
+    answerPending.current = true;
+    advancing.current = false;
+    setCurrentFeedback({ ...q, userAnswer: ans, isCorrect: answersMatch(q, ans) });
   };
 
   const handleNext = async () => {
@@ -197,7 +201,7 @@ export default function PracticeMode({ t, lang, weakPoints, historyPending, tota
       }
       if (!mounted.current) return false;
     }
-    setAnswers(updated); setCurrentFeedback(null); setShortAnswer(''); evaluating.current = false;
+    setAnswers(updated); setCurrentFeedback(null); setShortAnswer(''); answerPending.current = false;
     if (last) setIsFinishing(true); else setCurrentIndex(currentIndex + 1);
     return true;
   };
@@ -212,7 +216,7 @@ export default function PracticeMode({ t, lang, weakPoints, historyPending, tota
   const handleBackToPlayground = () => {
     if (!confirmLeave()) return;
     if (user) removeDraft(user.uid, 'practice');
-    aiRequest.cancel(); evaluationEpoch.current++; evaluating.current = false; setIsEvaluating(false); setEvaluationError(null);
+    aiRequest.cancel(); answerPending.current = false;
     setQuestions([]);
     setAnswers([]);
     setCurrentIndex(0);
@@ -262,7 +266,7 @@ export default function PracticeMode({ t, lang, weakPoints, historyPending, tota
             <div className="w-20 h-20 md:w-40 md:h-40 rounded-full bg-secondary mx-auto flex items-center justify-center shadow-duo border-4 border-white/20">
               <Trophy className="w-10 h-10 md:w-20 md:h-20 text-primary fill-current animate-bounce-subtle" />
             </div>
-            <div className="absolute -top-2 -right-2 md:-top-3 md:-right-3 bg-primary text-primary-foreground rounded-lg md:rounded-2xl px-3 md:px-6 py-1 md:py-3 text-sm md:text-3xl font-black shadow-xl border-2 md:border-4 border-white/20 animate-in zoom-in-50 delay-300">
+            <div className={cn("absolute -top-2 -right-2 md:-top-3 md:-right-3 rounded-lg md:rounded-2xl px-3 md:px-6 py-1 md:py-3 text-sm md:text-3xl font-black shadow-xl border-2 md:border-4 border-white/20 animate-in zoom-in-50 delay-300", scoreAlert(score)?.panel ?? "bg-primary text-primary-foreground")}>
               {score}%
             </div>
           </div>
@@ -270,7 +274,7 @@ export default function PracticeMode({ t, lang, weakPoints, historyPending, tota
           <div className="space-y-3 md:space-y-4">
             <h2 className="text-2xl md:text-6xl font-headline font-black text-primary uppercase tracking-tighter leading-tight">{t.practiceResult}</h2>
             <p className="text-sm md:text-2xl font-bold text-muted-foreground italic leading-relaxed max-w-2xl mx-auto px-1">
-              {score >= 80 ? t.scoreImprovement : t.scoreRetry}
+              {score >= SCORE_BANDS[3].min ? t.scoreImprovement : t.scoreRetry}
             </p>
           </div>
 
@@ -319,7 +323,7 @@ export default function PracticeMode({ t, lang, weakPoints, historyPending, tota
                   <Button
                     key={i}
                     variant="outline"
-                    disabled={!!currentFeedback || isEvaluating}
+                    disabled={!!currentFeedback}
                     onClick={() => handleAnswer(opt)}
                     className={cn(
                       "h-auto min-h-[60px] md:min-h-[90px] py-3.5 md:py-6 px-5 md:px-10 rounded-xl md:rounded-[2rem] border-[3px] font-black text-[11px] md:text-xl whitespace-normal break-words leading-tight btn-duo bg-card transition-all text-left justify-start",
@@ -333,27 +337,11 @@ export default function PracticeMode({ t, lang, weakPoints, historyPending, tota
                 ))}
               </div>
             ) : (
-              <div className="space-y-5 md:space-y-10">
-                <Input
-                  value={shortAnswer}
-                  maxLength={LEARNING_LIMITS.answer}
-                  onChange={(e) => setShortAnswer(e.target.value)}
-                  disabled={!!currentFeedback || isEvaluating}
-                  placeholder={t.typeYourAnswer}
-                  className="h-14 md:h-24 rounded-xl md:rounded-[2rem] border-[3px] border-border font-black text-sm md:text-4xl text-center bg-muted/10 shadow-inner px-6 md:px-8 focus:ring-4 md:ring-8 focus:ring-primary/10 transition-all focus:border-primary"
-                  onKeyDown={(e) => e.key === 'Enter' && handleAnswer(shortAnswer)}
-                />
-                {!currentFeedback && (
-                  <Button onClick={() => void handleAnswer(shortAnswer)} disabled={!shortAnswer.trim() || isEvaluating} className="w-full h-12 md:h-20 rounded-xl md:rounded-[2rem] btn-duo bg-primary text-primary-foreground border-[3px] md:border-[4px] border-white/20 font-black text-base md:text-3xl uppercase tracking-[0.1em]">
-                    {t.submitAnswer}
-                  </Button>
-                )}
-              </div>
+              <NumericAnswer t={t} lang={lang} value={shortAnswer} disabled={!!currentFeedback}
+                onChange={setShortAnswer} onSubmit={handleAnswer} />
             )}
           </div>
 
-          {isEvaluating && <p role="status">{lang === 'vi' ? 'Đang đánh giá câu trả lời…' : 'Evaluating your answer…'}</p>}
-          {evaluationError && <p role="alert" className="rounded-xl border p-4">{evaluationError}</p>}
           {currentFeedback && (
             <div className={cn(
               "mt-8 md:mt-16 p-6 md:p-12 rounded-xl md:rounded-[3rem] border-[3px] md:border-[5px] animate-in slide-in-from-top-6 duration-500 space-y-6 md:space-y-10 shadow-2xl relative",
@@ -425,16 +413,16 @@ export default function PracticeMode({ t, lang, weakPoints, historyPending, tota
 
           {!isPracticeDisabled && topicsWithMistakes.length > 0 ? (
             <div role="group" aria-labelledby="practice-topic-label" className="flex flex-wrap gap-2 md:gap-3">
-              {topicsWithMistakes.map((wp, i) => (
+              {topicsWithMistakes.map(wp => (
                 <Button
-                  key={i}
-                  variant={concept === wp.topic ? "default" : "outline"}
+                  key={wp.topicId}
+                  variant={selectedTopic?.topicId === wp.topicId ? "default" : "outline"}
                   disabled={isValidating || isGenerating}
-                  onClick={() => setConcept(wp.topic)}
-                  aria-pressed={concept === wp.topic}
+                  onClick={() => { setConcept(wp.topic); setTopicId(wp.topicId); }}
+                  aria-pressed={selectedTopic?.topicId === wp.topicId}
                   className={cn(
                     "h-10 md:h-16 rounded-lg md:rounded-[1.5rem] text-[9px] md:text-sm font-black uppercase tracking-widest border-[2px] md:border-[3px] px-4 md:px-10 btn-duo shadow-none transition-all",
-                    concept === wp.topic
+                    selectedTopic?.topicId === wp.topicId
                       ? "bg-primary text-primary-foreground border-primary/20 translate-y-[-4px] shadow-duo"
                       : "bg-card border-border hover:border-primary/40 hover:bg-primary/5"
                   )}
@@ -476,7 +464,7 @@ export default function PracticeMode({ t, lang, weakPoints, historyPending, tota
 
         <Button
           onClick={startSession}
-          disabled={!concept.trim() || isGenerating || isValidating || isPracticeDisabled}
+          disabled={!targetConcept.trim() || isGenerating || isValidating || isPracticeDisabled}
           className="w-full h-14 md:h-24 rounded-xl md:rounded-[2.5rem] btn-duo bg-primary text-primary-foreground border-[3px] md:border-[5px] border-white/20 font-black text-base md:text-3xl uppercase tracking-[0.1em] shadow-duo group active:translate-y-2"
         >
           {isValidating ? (

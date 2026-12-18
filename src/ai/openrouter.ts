@@ -1,7 +1,7 @@
 import 'server-only';
 import type { AiOperation } from './protocol';
 import type { AiMessage } from './operation-registry';
-import { modelsWithNativeStructuredOutput,OPENROUTER_MODEL_PRIORITY } from './config/model';
+import { OPENROUTER_MODEL, REASONING_EFFORT } from './config/model';
 import { z } from 'zod';
 import type { AiStage } from './telemetry';
 import { AI_IO_LIMITS } from './config/limits';
@@ -10,7 +10,7 @@ import { ProviderBodyLimitError, readProviderBody } from './provider-body';
 export type AiFailureKind = 'cancelled' | 'configuration' | 'provider' | 'timeout' | 'dns' | 'tls' | 'reset' | 'transport' | 'empty' | 'invalid_json' | 'invalid_schema' | 'response_too_large' | 'unknown';
 export type NormalizedAiFailure = { kind: AiFailureKind; code: string; httpStatus?: number; retryAfterMs?: number };
 export type SingleAttemptResult<T> = { ok: true; data: T; upstreamRequestId?: string } | { ok: false; failure: NormalizedAiFailure };
-type SingleAttemptRequest<T> = { operation: AiOperation; modelOrdinal: 0 | 1 | 2; system: string; prompt: string; messages?: AiMessage[]; schema: z.ZodType<T>; signal: AbortSignal; checkpoint?: (stage: AiStage) => void };
+type SingleAttemptRequest<T> = { operation: AiOperation; system: string; prompt: string; messages?: AiMessage[]; schema: z.ZodType<T>; signal: AbortSignal; checkpoint?: (stage: AiStage) => void };
 
 const parseJsonContent = (content: string): unknown => {
   const trimmed = content.trim();
@@ -53,23 +53,25 @@ function providerFailure(status: number, headers: Headers): SingleAttemptResult<
 }
 
 /** Performs exactly one request to the server-selected model. */
-export async function requestStructuredOnce<T>({ modelOrdinal, system, prompt, schema, messages = [], signal: requestSignal, checkpoint }: SingleAttemptRequest<T>): Promise<SingleAttemptResult<T>> {
+export async function requestStructuredOnce<T>({ system, prompt, schema, messages = [], signal: requestSignal, checkpoint }: SingleAttemptRequest<T>): Promise<SingleAttemptResult<T>> {
   const apiKey = process.env.OPENROUTER_API_KEY?.trim();
   const endpoint = apiKey ? endpointForEnvironment(apiKey) : null;
   if (!apiKey || !endpoint) return { ok: false, failure: { kind: 'configuration', code: 'AI-CONFIG-MISSING' } };
-  const model = OPENROUTER_MODEL_PRIORITY[modelOrdinal];
   const deadline = AbortSignal.timeout(20_000);
   const signal = AbortSignal.any([requestSignal, deadline]);
   const body = {
-    model,
+    model: OPENROUTER_MODEL,
+    reasoning: { effort: REASONING_EFFORT, exclude: true },
+    provider: { require_parameters: true },
     messages: [{ role: 'system', content: `${system}\n\nReturn only a JSON object matching the requested result. Do not use Markdown fences or add prose.` }, ...messages, { role: 'user', content: prompt }],
-    ...(modelsWithNativeStructuredOutput.has(model) ? { response_format: { type: 'json_schema', json_schema: { name: 'response', strict: true, schema: z.toJSONSchema(schema) } } } : {}),
+    // Optional fields and category maps require non-strict provider mode. Validate every result locally.
+    response_format: { type: 'json_schema', json_schema: { name: 'response', strict: false, schema: z.toJSONSchema(schema, { io: 'input' }) } },
   };
   let response: Response;
   let payload: unknown;
   let receivedHeaders = false;
   try {
-    response = await fetch(endpoint, { method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
+    response = await fetch(endpoint, { method: 'POST', redirect: 'error', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
     receivedHeaders = true;
     checkpoint?.('provider_received');
     if (!response.ok) {

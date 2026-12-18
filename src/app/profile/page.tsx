@@ -74,6 +74,7 @@ X
 import { useRouter } from 'next/navigation';
 import { DataNotice } from '@/components/data-notice';
 import { AccountDataControls } from '@/components/account-data-controls';
+import { SkillSummary } from '@/components/skill-summary';
 import { learningNotices } from '@/lib/i18n/learning-notices';
 import { useEffect,useMemo,useRef,useState } from 'react';
 const ProfilePrintReport = dynamic(() => import('@/components/profile-print-report').then(module => module.ProfilePrintReport), { ssr: false });
@@ -554,6 +555,7 @@ if (!authLoading && !user) {
                 </div>
               </div>
 
+              {reportStats && <SkillSummary scores={reportStats.radarData} lang={lang} />}
               {reportStats?.processedGroupedInsights.map((group, i) => {
                 const topicChecks = roadmapStatus[group.topicId] || {};
                 const completedRecs = group.recommendations.filter(rec => !!topicChecks[rec.id]);

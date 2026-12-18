@@ -29,12 +29,21 @@ it.each([false, true])('enforces the answer limit before accepting quiz input (A
   const bank = [{ ...questions[0], type: 'Short Answer', correct: '4' }];
   render(<QuizView t={translations.en} lang="en" config={config} initialQuestions={bank} blindAnswers={blindAnswers} onFinish={vi.fn()} onAskGuru={() => {}} />);
   const input = screen.getByRole('textbox') as HTMLInputElement;
-  expect(input.maxLength).toBe(2000);
+  expect(input.maxLength).toBe(4);
   const submit = screen.getByRole('button', { name: translations.en.submitAnswer });
+  expect(input.getAttribute('inputmode')).toBe('decimal');
+  for (const value of ['four', '4 kg', '2+2', '4/1', '1e0']) {
+    fireEvent.change(input, { target: { value } });
+    expect(input.value).toBe('');
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(submit.hasAttribute('disabled')).toBe(true);
+    expect(input.disabled).toBe(false);
+  }
   fireEvent.change(input, { target: { value: '4'.repeat(2001) } });
   fireEvent.click(submit);
   expect(input.disabled).toBe(false);
-  fireEvent.change(input, { target: { value: '4' } });
+  for (const value of ['4', '4,', '4,0']) fireEvent.change(input, { target: { value } });
+  expect(input.value).toBe('4,0');
   fireEvent.click(submit);
   expect(screen.queryByRole('button', { name: translations.en.submitAnswer })).toBeNull();
 });

@@ -1,10 +1,10 @@
-# 🦈 Shark Empti · **v2.2.0**
+# Shark Empti · **v2.2.0**
 
 [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/Bach-Xuan/badge.svg)](https://hub.xerj.org/contributors/Bach-Xuan)
 
 Shark Empti brings assessment, feedback, focused practice and peer learning into a continuous learning process. Its bilingual interface combines learning history with guidance so learners can reflect on progress and choose their next steps. AI provides educational assistance, not a substitute for independently checking knowledge.
 
-## 🏆 National Recognition and Continuing Development
+## National Recognition and Continuing Development
 
 At **AI Young Guru 2026**, **VTS - Cá Mập Laze**, representing **Võ Thị Sáu High School, Hồ Chí Minh City**, reached the **Top 12** and received the **Promising Award**. The competition attracted over 26,000 participants, 15,000 teams and 1,800 upper-secondary and vocational schools. This repository continues the same award-winning product, retaining its educational purpose while improving reliability and practical value.
 
@@ -12,7 +12,7 @@ AI Young Guru is organized by **FPT University** under the patronage of the **Mi
 
 The product's educational purpose aligns with Vietnam's science and education modernization agenda, including Resolutions 57-NQ/TW (2024) and 71-NQ/TW (2025) and Decisions 131/QĐ-TTg (2022) and 127/QĐ-TTg (2021). This contextual alignment does not imply endorsement or regulatory compliance.
 
-## 🎯 Learning and technology
+## Learning and technology
 
 - **Quiz and AI feedback:** generate questions and help learners understand mistakes. Shark Guru provides contextual coaching.
 - **Practice, Flashcards and Dashboard:** revisit skills, retain knowledge and review progress.
@@ -21,7 +21,7 @@ The product's educational purpose aligns with Vietnam's science and education mo
 
 Next.js 16, React 19, TypeScript 6, Firebase Auth/Firestore, OpenRouter, Tailwind CSS 3.4, Radix UI, Recharts, KaTeX and TensorFlow.js form the application. Vitest, Testing Library, Firebase Emulators and Playwright provide local verification. The server validates AI requests/results; an authenticated ledger coordinates up to three attempts, at most one provider request per invocation and recovery after response loss. Safe errors exclude sensitive provider details. See [architecture and AI lifecycle](docs/TECHNICAL_DOCUMENTATION.md#ai-request-lifecycle).
 
-## 🚀 Quick Start
+## Quick Start
 
 Use Node **24.x** and npm, a Firebase project with a Web App, Firestore and Google Authentication. AI needs an OpenRouter key; server mutations need Firebase Admin credentials. Integration/browser tests require JDK 21 and Playwright browsers.
 
@@ -36,7 +36,7 @@ npm run dev
 
 Open [localhost:9002](http://localhost:9002). `npm ci` may replace `node_modules`; use the existing npm lockfile rather than mixing package managers. The [configuration guide](docs/CONFIGURATION.md) covers Firebase, OpenRouter, environment variables, authorized domains, Rules and deployment. Browser-visible `NEXT_PUBLIC_*` values are not secrets; never put Admin credentials or the OpenRouter key there.
 
-## 🧪 Development and validation
+## Development and validation
 
 | Command | Purpose |
 |---|---|
@@ -54,7 +54,9 @@ Open [localhost:9002](http://localhost:9002). `npm ci` may replace `node_modules
 
 Install browser engines with `npx --no-install playwright install chromium webkit firefox`. The [validation guide](docs/VALIDATION.md) explains prerequisites, commands, output, limitations and cleanup. A production E2E run needs the demo-configured build; runtime overrides cannot change public values already embedded in it. CI uses demo Firebase and AI fixtures, not production credentials.
 
-## 📚 Documentation
+## Documentation
+
+Start with the [product requirements](docs/PRD.md) for scope, acceptance criteria and the release gates that apply to each journey.
 
 - [System architecture](docs/ARCHITECTURE.md) maps the runtime components, data boundaries and recovery model.
 - [Application and operational flows](docs/FLOW.md) follows learner, moderator and operator journeys through completion and recovery.
@@ -62,7 +64,7 @@ Install browser engines with `npx --no-install playwright install chromium webki
 - [Interface design](docs/DESIGN.md) covers navigation, interaction states, accessibility, responsive layout and print.
 - [Technical documentation](docs/TECHNICAL_DOCUMENTATION.md): architecture, data ownership and security contracts.
 - [Backend data map](docs/backend.json): descriptive entities, storage paths and interfaces; executable code, schemas and Rules remain authoritative.
-- The [audit register](docs/AUDIT_REPORT.md) records open and resolved findings.
+- The [audit register](docs/AUDIT_REPORT.md) records open and resolved findings. The [verification matrix](docs/VERIFICATION.md) links each ID to its checks.
 - [Validation](docs/VALIDATION.md): built-in tests, interpretation and evidence limits.
 - [Account operations](docs/ACCOUNT_OPERATIONS.md): background export/deletion, retention and encrypted backup/restore.
 
@@ -76,7 +78,7 @@ The interface supports Vietnamese and English; preferences persist between pages
 
 <a id="browser-compatibility"></a>
 
-### 🌐 Browser compatibility
+### Browser compatibility
 
 | Browser | Desktop target | Mobile target |
 |---|---|---|

@@ -1,6 +1,6 @@
+import { quizTypeSchema } from '@/lib/quiz-config';
 import { z } from 'zod';
 import { questionContentSchema } from '@/ai/question-schema';
-import { parseNumericAnswer } from './arena-scoring';
 import { readTimeMillis } from './time';
 import type { ArenaAttempt, ArenaExam, ArenaRanking } from './types';
 import { QUIZ_LIMITS } from './quiz-config';
@@ -41,18 +41,17 @@ const numericText = (max: number) => z.union([z.string().regex(/^\d+$/), z.numbe
   .transform(String).refine(value => Number(value) >= 1 && Number(value) <= max);
 export const arenaConfigSchema = z.object({
   subject: text(100), grade: text(100), topic: text(200),
-  type: z.enum(['Multiple Choice', 'True/False', 'Short Answer', 'Mixed']),
+  type: quizTypeSchema,
   difficulty: text(100), numQuestions: numericText(QUIZ_LIMITS.questions),
   timeLimit: z.preprocess(value => value === '' || value == null ? undefined : value, numericText(QUIZ_LIMITS.minutes).optional()),
   topicEn: z.string().max(200).optional(), topicVi: z.string().max(200).optional(),
   excludeNotes: z.string().max(20000).optional(),
 });
 export const arenaQuestionSchema = questionContentSchema.safeExtend({
-  question: text(20000), correct: text(2000), explanation: text(20000),
+  question: text(20000), explanation: text(20000),
   options: z.array(text(2000)).max(4).optional(),
   difficulty: text(100).default('Mixed'), section: text(200).optional(),
-}).refine(question => question.type !== 'Short Answer' || parseNumericAnswer(question.correct) !== null,
-  { message: 'Arena numeric answers must use the supported scalar format.' });
+});
 export const arenaExamSchema = z.object({
   ...author, title: text(200), config: arenaConfigSchema,
   questions: z.array(arenaQuestionSchema).min(1).max(50), totalAttempts: count.default(0),

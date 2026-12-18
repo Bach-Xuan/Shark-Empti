@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next';
-import { siteOrigin, indexPublicPages } from '@/lib/site-metadata';
+import { discoveryPages, siteOrigin, indexPublicPages } from '@/lib/site-metadata';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return indexPublicPages() ? ['/', '/about'].map(route => ({ url: new URL(route, siteOrigin()).href })) : [];
+  return indexPublicPages() ? discoveryPages.map(page => ({ url: new URL(page.path, siteOrigin()).href })) : [];
 }

@@ -161,7 +161,6 @@ export class FocusTrackerSession {
         if (timer !== id) return;
         timer = null;
         if (!current() || document.hidden) return;
-        nextSampleAt = performance.now() + SAMPLE_INTERVAL_MS;
         try {
           if (video.readyState >= 2) {
             const score = tf.tidy(() => {
@@ -171,6 +170,9 @@ export class FocusTrackerSession {
             });
             this.update({ phase: 'active', score });
           }
+          // Start the idle interval after synchronous inference. A slow device must not
+          // queue another prediction immediately while the user is trying to stop it.
+          nextSampleAt = performance.now() + SAMPLE_INTERVAL_MS;
           schedule();
         } catch { if (current()) this.fail('inference'); }
       }, delay);

@@ -14,6 +14,10 @@ beforeEach(() => {
    const data: Record<string, unknown> | null = name === '_serviceConsents' ? { ...currentServicePolicy, acceptedAt: Timestamp.fromMillis(1) } : name === '_requestReceipts' ? mocks.stored : null;
    return { exists: !!data, data: () => data, get: (key: string) => data?.[key] };
   },
+  getAll: async (...names: string[]) => names.map(name => {
+   const data: Record<string, unknown> | null = name === '_serviceConsents' ? { ...currentServicePolicy, acceptedAt: Timestamp.fromMillis(1) } : name === '_requestReceipts' ? mocks.stored : null;
+   return { exists: !!data, data: () => data, get: (key: string) => data?.[key] };
+  }),
   create: (_ref: unknown, data: Record<string, unknown>) => { mocks.stored = data; },
  }) });
 });

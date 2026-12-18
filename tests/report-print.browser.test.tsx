@@ -9,7 +9,7 @@ import { ProfilePrintDocument } from '@/components/profile-print-report';
 import { calculateDashboardStats } from '@/lib/stats-utils';
 import { translations } from '@/lib/translations';
 import { launchMinimumBrowser } from './browser-floors/installation';
-import { history } from './fixtures/quiz';
+import { assessed, history } from './fixtures/quiz';
 
 // Explicit opt-in keeps unit runs independent of installed browser binaries.
 // REPORT_PRINT_BROWSER=chrome|msedge|chromium|firefox|webkit
@@ -37,7 +37,7 @@ it.skipIf(!browserName).each(['en', 'vi'] as const)('prints long %s reports in b
   const inlineMath = (`${long} ` + String.raw`$\frac{-b\pm\sqrt{b^2-4ac}}{2a}$ `).repeat(8);
   const sessions = Array.from({ length: 3 }, (_, index) => ({
     ...history, id: `session-${index}`, config: { ...history.config, topic: `TOPIC-${index}` },
-    analysis: { ...history.analysis!,
+    analysis: { ...assessed,
       en: { strengths: [inlineMath, math], weaknesses: [long.repeat(80)], recommendations: [`START-${index} ${long.repeat(100)} END-${index}`] },
       vi: { strengths: [inlineMath, math], weaknesses: [long.repeat(80)], recommendations: [`START-${index} ${long.repeat(100)} END-${index}`] },
     },
@@ -68,6 +68,10 @@ it.skipIf(!browserName).each(['en', 'vi'] as const)('prints long %s reports in b
       expect(await page.locator('[role=dialog]').isVisible()).toBe(true);
       await page.emulateMedia({ media: 'print' });
       await page.evaluate(() => document.fonts.ready);
+      const skills = page.locator('.profile-print-report table').first();
+      expect(await skills.getByText(lang === 'vi' ? '34,0 · Thấp' : '34.0 · Low').isVisible()).toBe(true);
+      expect(await skills.getByText(lang === 'vi' ? '60,0 · Cảnh báo' : '60.0 · Warning').isVisible()).toBe(true);
+      expect(await page.locator('.profile-print-report table + [role="note"]').isVisible()).toBe(true);
       expect(await page.locator('main').isVisible()).toBe(false);
       expect(await page.locator('[role=dialog]').isVisible()).toBe(false);
       const layout = await page.locator('.profile-print-report').evaluate(report => ({

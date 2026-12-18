@@ -14,7 +14,8 @@ import { useMemo as usePageMemo } from 'react';
 
 import { generateQuestions } from '@/ai/client-flows';
 import Navigation from '@/components/navigation';
-import SetupView from '@/components/setup-view';
+import dynamic from 'next/dynamic';
+import { RouteSkeleton } from '@/components/route-skeleton';
 import { Avatar,AvatarFallback,AvatarImage } from '@/components/ui/avatar';
 import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
@@ -51,6 +52,8 @@ Trophy
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+
+const SetupView = dynamic(() => import('@/components/setup-view'), { loading: () => <RouteSkeleton view="setup" /> });
 
 export default function ArenaPage() {
   const aiRequest = useAiRequestScope();
@@ -112,7 +115,7 @@ export default function ArenaPage() {
         grade: config.grade === 'none' ? undefined : config.grade,
         topic: config.topic,
         excludeNotes: config.excludeNotes,
-        type: config.type,
+        type: validated.type,
         difficulty: config.difficulty,
         numQuestions: Number(validated.numQuestions),
         language: lang as 'en' | 'vi',
@@ -180,7 +183,7 @@ export default function ArenaPage() {
       />
 
       <main className="flex-1 main-container pt-24 md:pt-36 space-y-10 pb-20">
-      <PageControls lang={lang} {...page} />
+      <PageControls lang={lang} {...page} inlineLoading />
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b-4 border-border/30 pb-10">
           <div className="space-y-2">
             <h1 className="text-4xl md:text-8xl font-headline font-black text-primary uppercase tracking-tighter flex items-center gap-4 md:gap-8">

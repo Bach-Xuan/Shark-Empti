@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { questionContentSchema } from '@/ai/question-schema';
-import { cognitiveMetricsSchema, boundedLanguageAnalysisSchema } from './analysis-schema';
+import { cognitiveMetricsSchema, skillEvidenceSchema, boundedLanguageAnalysisSchema } from './analysis-schema';
 import { arenaConfigSchema } from './public-firestore-schema';
 import { LEARNING_LIMITS } from './data-limits';
+import { answersMatch, validSubmittedAnswer } from './arena-scoring';
 
 export const learningKinds = ['history', 'flashcards', 'practice'] as const;
 export type LearningKind = typeof learningKinds[number];
@@ -15,14 +16,20 @@ const question = questionContentSchema.safeExtend({
 const quizQuestion = question.safeExtend({ difficulty: text(100), section: text(LEARNING_LIMITS.label).optional() }).strict();
 const resultFields = { userAnswer: z.string().max(LEARNING_LIMITS.answer), isCorrect: z.boolean(), timeTakenSeconds: duration,
   errorCategory: z.string().max(LEARNING_LIMITS.label).nullable().optional(), aiFeedback: z.string().max(LEARNING_LIMITS.text).nullable().optional() };
+function consistentAnswer(item: z.infer<typeof question> & { userAnswer: string; isCorrect: boolean; errorCategory?: string | null }) {
+  if (item.type !== 'Short Answer') return true;
+  if (item.errorCategory === 'Time Expired') return item.userAnswer === '-' && !item.isCorrect;
+  return validSubmittedAnswer(item.type, item.userAnswer) && answersMatch(item, item.userAnswer) === item.isCorrect;
+}
 export const savedAnalysisSchema = z.object({
   en: boundedLanguageAnalysisSchema, vi: boundedLanguageAnalysisSchema,
   errorCategories: z.record(text(LEARNING_LIMITS.label), z.number().int().min(0).max(LEARNING_LIMITS.items)).refine(value => Object.keys(value).length <= 100),
   cognitiveMetrics: cognitiveMetricsSchema.strict(),
+  skillEvidence: skillEvidenceSchema.optional(),
 }).strict();
 export const historyWriteSchema = z.object({
   schemaVersion: z.literal(2), config: arenaConfigSchema.strict(),
-  quizResults: z.array(quizQuestion.safeExtend(resultFields).strict()).min(1).max(LEARNING_LIMITS.items),
+  quizResults: z.array(quizQuestion.safeExtend(resultFields).strict().refine(consistentAnswer)).min(1).max(LEARNING_LIMITS.items),
   totalTime: duration, date: z.number().int().nonnegative().max(253_402_300_799_999), lang: z.enum(['en', 'vi']),
   analysis: savedAnalysisSchema.optional(),
 }).strict().refine(value => value.quizResults.length === Number(value.config.numQuestions), { message: 'Result count must match the configuration.' });
@@ -34,7 +41,7 @@ export const flashcardWriteSchema = z.object({
 const practiceQuestion = question.safeExtend({ type: z.enum(['Multiple Choice', 'Short Answer']) }).strict();
 export const practiceWriteSchema = z.object({
   concept: text(LEARNING_LIMITS.label), questions: z.array(practiceQuestion).min(1).max(LEARNING_LIMITS.items),
-  userAnswers: z.array(practiceQuestion.safeExtend({ userAnswer: z.string().max(LEARNING_LIMITS.answer), isCorrect: z.boolean() }).strict()).min(1).max(LEARNING_LIMITS.items),
+  userAnswers: z.array(practiceQuestion.safeExtend({ userAnswer: z.string().max(LEARNING_LIMITS.answer), isCorrect: z.boolean() }).strict().refine(consistentAnswer)).min(1).max(LEARNING_LIMITS.items),
   score: z.number().int().min(0).max(100),
 }).strict().superRefine((value, context) => {
   if (value.questions.length !== value.userAnswers.length || value.questions.some((q, index) => {

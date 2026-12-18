@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const localRequire = createRequire(`${process.cwd()}/package.json`);
@@ -13,7 +14,8 @@ export async function accessibilityViolations(page: Page, rules?: string[]) {
     );
     await Promise.all(finite.map(animation => animation.finished.catch(() => undefined)));
   });
-  await page.addScriptTag({ path: localRequire.resolve('axe-core/axe.min.js') });
+  // Run the local audit via browser automation without weakening the application CSP.
+  await page.evaluate(readFileSync(localRequire.resolve('axe-core/axe.min.js'), 'utf8'));
   return page.evaluate(async (selectedRules) => {
     const axe = (window as unknown as {
       axe: { run: (options: unknown) => Promise<{ violations: Array<{

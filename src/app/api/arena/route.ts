@@ -1,11 +1,11 @@
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import { arenaConfigSchema, arenaExamSchema, arenaQuestionSchema } from '@/lib/public-firestore-schema';
-import { apiFailure, authenticatedUser, idempotentTransaction } from '@/lib/server-api';
+import { apiFailure, idempotentTransaction } from '@/lib/server-api';
 import { readLimitedJson } from '@/lib/server-json';
 import { FieldValue } from 'firebase-admin/firestore';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { enforceRequestBudget, prepareRequestBudget } from '@/lib/request-budget';
+import { admitTraffic, prepareRequestBudget } from '@/lib/request-budget';
 
 export const runtime = 'nodejs';
 const createSchema = z.object({
@@ -16,8 +16,7 @@ const createSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    const uid = await authenticatedUser(request);
-    await enforceRequestBudget(uid, 'community-traffic');
+    const uid = await admitTraffic(request, 'community-traffic');
     const { requestId, ...input } = createSchema.parse(await readLimitedJson(request, 900_000));
     const user = await getAdminAuth().getUser(uid);
     const exam = arenaExamSchema.parse({ ...input, authorId: uid,

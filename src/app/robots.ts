@@ -1,8 +1,17 @@
 import type { MetadataRoute } from 'next';
-import { siteOrigin } from '@/lib/site-metadata';
+import { discoveryPages, indexPublicPages, siteOrigin } from '@/lib/site-metadata';
 
 export default function robots(): MetadataRoute.Robots {
-  // Allow crawlers to see noindex on account/UGC pages; do not mistake robots
-  // exclusion for an access-control or reliable de-indexing mechanism.
-  return { rules: { userAgent: '*', allow: '/', disallow: '/api/' }, sitemap: new URL('/sitemap.xml', siteOrigin()).href };
+  if (!indexPublicPages()) return { rules: { userAgent: '*', disallow: '/' } };
+  // General search crawlers need to fetch noindex pages to observe the exclusion.
+  return {
+    rules: [
+      { userAgent: ['*', 'Googlebot', 'Bingbot'], allow: '/', disallow: '/api/' },
+      { userAgent: ['OAI-SearchBot', 'Claude-SearchBot', 'PerplexityBot'],
+        allow: [...discoveryPages.map(page => page.path + '$'), '/llms.txt$', '/sitemap.xml$', '/_next/static/', '/fonts/'],
+        disallow: '/' },
+      { userAgent: ['GPTBot', 'ClaudeBot', 'Google-Extended'], disallow: '/' },
+    ],
+    sitemap: new URL('/sitemap.xml', siteOrigin()).href,
+  };
 }

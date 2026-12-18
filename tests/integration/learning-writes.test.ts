@@ -4,7 +4,7 @@ vi.mock('server-only', () => ({}));
 import { PUT, PATCH } from '@/app/api/learning/[kind]/[recordId]/route';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { seedServiceConsent } from '../fixtures/service-consent';
-import { history, analysis } from '../fixtures/quiz';
+import { history, assessed as analysis } from '../fixtures/quiz';
 
 let uid: string, token: string, otherUid: string, otherToken: string;
 const question = { question: '2+2?', correct: '4', explanation: 'Addition', type: 'Multiple Choice', options: ['4', '3', '2', '1'] };
@@ -50,6 +50,22 @@ it.each(['history', 'flashcards', 'practice'] as const)('persists validated %s o
   await ref.update({ [field]: legacy });
   expect((await PUT(request(input), context(kind, id))).status).toBe(200);
   expect((await ref.get()).get(field).toMillis()).toBe(Date.parse(legacy));
+});
+it('saves four-slot decimal answers with equivalent separators for Quiz and Practice', async () => {
+  const short = { ...question, question: '2.5 - 4?', options: undefined, type: 'Short Answer', correct: '-1.5' };
+  const response = { ...short, userAnswer: '-1,5', isCorrect: true };
+  const record = { ...bodies.history, quizResults: [{ ...response, difficulty: 'Recognition', timeTakenSeconds: 2 }] };
+  const practice = { ...bodies.practice, questions: [short], userAnswers: [response], score: 100 };
+  expect((await PUT(request(record), context('history', crypto.randomUUID()))).status).toBe(201);
+  expect((await PUT(request(practice), context('practice', crypto.randomUUID()))).status).toBe(201);
+});
+it.each(['four', '.5', ',5', '-.25', '-,25', '1-2', '0.-5', '4.', '4,.0', '-1.25', '+4', '00004', '-1000', '-'])('denies invalid short answer %s in personal history and practice', async userAnswer => {
+  const short = { ...question, options: undefined, type: 'Short Answer' };
+  const response = { ...short, userAnswer, isCorrect: false };
+  const record = { ...bodies.history, quizResults: [{ ...response, difficulty: 'Recognition', timeTakenSeconds: 2 }] };
+  expect((await PUT(request(record), context('history', crypto.randomUUID()))).status).toBe(400);
+  const practice = { ...bodies.practice, questions: [short], userAnswers: [response], score: 0 };
+  expect((await PUT(request(practice), context('practice', crypto.randomUUID()))).status).toBe(400);
 });
 it.each([
   ['history', { ...bodies.history, userId: 'forged' }], ['history', { ...bodies.history, date: '2026-09-03' }],

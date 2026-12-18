@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { LEARNING_LIMITS } from '@/lib/data-limits';
+import { parseNumericAnswer } from '@/lib/arena-scoring';
 
 export const generationCount = z.number().int().min(1).max(50);
 const nonempty = z.string().trim().min(1);
@@ -9,11 +10,14 @@ export const questionContentSchema = z.object({
   question: nonempty.max(LEARNING_LIMITS.text),
   type: z.enum(['Multiple Choice', 'True/False', 'Short Answer']),
   options: z.array(nonempty.max(LEARNING_LIMITS.answer)).max(4).optional(),
-  correct: nonempty.max(LEARNING_LIMITS.answer),
+  correct: z.string().min(1).max(LEARNING_LIMITS.answer).refine(value => !!value.trim()),
   explanation: nonempty.max(LEARNING_LIMITS.text),
 }).superRefine((question, context) => {
   const expected = question.type === 'Multiple Choice' ? 4 : question.type === 'True/False' ? 2 : 0;
   const options = question.options?.map(option => option.trim().toLowerCase()) ?? [];
+  if (question.type === 'Short Answer' && parseNumericAnswer(question.correct) === null) {
+    context.addIssue({ code: 'custom', path: ['correct'], message: 'Use up to four characters, a minus only at the start and digits on both sides of a decimal point or comma.' });
+  }
   if (options.length !== expected || new Set(options).size !== options.length) {
     context.addIssue({ code: 'custom', path: ['options'], message: 'Invalid option count or duplicate options.' });
   }

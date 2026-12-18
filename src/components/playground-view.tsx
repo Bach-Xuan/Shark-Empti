@@ -4,7 +4,7 @@ import type { DashboardStats } from '@/lib/stats-utils';
 
 import { Tabs,TabsContent,TabsList,TabsTrigger } from '@/components/ui/tabs';
 import { TranslationSet } from '@/lib/translations';
-import { Language } from '@/lib/types';
+import type { Language, QuizHistoryItem } from '@/lib/types';
 import {
 Gamepad2,
 Layers,
@@ -21,13 +21,14 @@ interface PlaygroundViewProps {
   lang: Language;
   weakPoints: DashboardStats['processedGroupedInsights'];
   historyPending?: boolean;
+  history?: QuizHistoryItem[];
   totalAttempts: number;
   totalErrors: number;
-  initialConfig: { tab: 'flashcards' | 'practice'; concept?: string } | null;
+  initialConfig: { tab: 'flashcards' | 'practice'; concept?: string; topicId?: string } | null;
   onAskGuru: (message: string) => void;
 }
 
-export default function PlaygroundView({ t, lang, weakPoints, historyPending, totalAttempts, totalErrors, initialConfig, onAskGuru }: PlaygroundViewProps) {
+export default function PlaygroundView({ t, lang, weakPoints, history, historyPending, totalAttempts, totalErrors, initialConfig, onAskGuru }: PlaygroundViewProps) {
   const [activeTab, setActiveTab] = useState<'flashcards' | 'practice'>(initialConfig?.tab || 'flashcards');
 
   return (
@@ -79,6 +80,8 @@ export default function PlaygroundView({ t, lang, weakPoints, historyPending, to
 
         <TabsContent value="practice" className="w-full animate-in zoom-in-95 duration-500 outline-hidden flex flex-col items-center focus:ring-0">
           <PracticeMode
+            history={history}
+            initialTopicId={initialConfig?.tab === 'practice' ? initialConfig.topicId : undefined}
             t={t}
             lang={lang}
             weakPoints={weakPoints}

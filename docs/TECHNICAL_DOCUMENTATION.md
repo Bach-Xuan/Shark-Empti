@@ -1,10 +1,12 @@
-# 🛠️ Technical Documentation · Shark Empti **v2.2.0**
+# Technical Documentation · Shark Empti **v2.2.0**
+
+[Product requirements](PRD.md) · [system and data requirements](PRD.md#system-contracts)
 
 This guide describes runtime ownership and contracts. The [system architecture](ARCHITECTURE.md) shows how the components and services fit together. See [configuration](CONFIGURATION.md), the [backend data map](backend.json), [validation](VALIDATION.md), [account operations](ACCOUNT_OPERATIONS.md) and the [audit register](AUDIT_REPORT.md). Executable source, schemas, Rules and configuration take precedence over descriptive documentation. The [interface design guide](DESIGN.md) covers learner-facing states and interactions.
 
 The [application flow guide](FLOW.md) traces entry points, server decisions, persistence and recovery for each feature.
 
-## 🧭 Sources of truth
+## Sources of truth
 
 | Concern | Authority |
 |---|---|
@@ -19,7 +21,7 @@ The [application flow guide](FLOW.md) traces entry points, server decisions, per
 
 `backend.json` is a descriptive inventory: editing it creates no collection, index, migration or policy.
 
-## 🏗️ Runtime and ownership
+## Runtime and ownership
 
 The page proxy sets the browser's resource policy and forwards the same nonce to the App Router renderer. Browser and CDN no-store headers keep each nonce-bearing response together. Versioned scripts retain immutable caching. The root layout already reads request cookies for each page. Next.js applies the nonce to hydration scripts, and the About page also applies it to its structured data. Firebase sign-in and Firestore reads use the destinations listed in the [browser security policy](CONFIGURATION.md#browser-security-policy).
 
@@ -33,7 +35,7 @@ Browser-generated request IDs use native `crypto.randomUUID()` where available a
 
 WebKit uses supported Firestore forced long polling with auto-detection disabled and a five-second hanging GET; other engines use SDK defaults. More frequent empty requests may affect bandwidth. Shared document/paged readers use 15-second deadlines, safe errors and retry; deployment and exact minimum browser acceptance remain separate.
 
-## 🗄️ Data and storage
+## Data and storage
 
 | Scope | Principal records and access |
 |---|---|
@@ -72,7 +74,7 @@ The preference cookie stores a validated locale/theme value; SSR and client use 
 
 Forum reaction subscriptions use the signed-in UID and the unique set of post/comment IDs on screen. Sorting or repeating the same targets preserves the live listeners and confirmed reactions. Changes to the account or membership start a fresh set of owner-scoped queries, with up to 30 IDs per query.
 
-## 🔐 API and authorization
+## API and authorization
 
 Client Google sign-in uses Firebase Auth. Routes verify bounded, nonempty bearer ID tokens via Admin Auth with revocation/disabled-account checking and derive identity server-side. Invalid, expired, revoked or disabled sessions receive a safe 401; Auth infrastructure failure receives 503 rather than being misclassified as an invalid session. Recent authentication is additionally required for account-job creation. Outside Emulators, Admin requires structurally valid `FIREBASE_ADMIN_*` values matching the Web project; Emulator mode requires both Auth/Firestore hosts and a `demo-` project. Admin bypasses Rules, so each route enforces authorization, payload and transaction rules itself. Revocation checking adds an Auth lookup whose deployed latency and quota require measurement.
 
@@ -82,7 +84,7 @@ Ordinary business writes reject any existing account-lock document and active ma
 
 New idempotency receipts use `fingerprintVersion: 2` and canonical JSON object ordering, including nested objects; array order remains significant. Retained receipts without that version preserve their original insertion-order comparison because their original payload is not stored and cannot be safely reconstructed. No migration discards receipts or weakens changed-payload conflicts. Receipt identity, business effects and budget reservations remain transactional.
 
-### 🏆 Arena
+### Arena
 
 `POST /api/arena` validates questions and creates public V2 metadata without questions plus a private answer bank. `POST /api/arena/{examId}/start` accepts a UUID and commits a private session; retries retain the first eligible server clock. `POST /api/arena/{examId}/submit` accepts at most 50 answers and the same UUID, grades server-side, and atomically commits the session, compact receipt, score and eligible reward. Same-ID replays recover the result; changed answers conflict.
 
@@ -94,7 +96,9 @@ The client preserves the exact serialized submission and UUID for a transport re
 
 <a id="forum-moderation-and-account-controls"></a>
 
-### 👥 Forum, moderation and account controls
+### Forum, moderation and account controls
+
+Learning writes and community mutations verify the token against revocation, then check the account lock, maintenance state and consent together in the traffic transaction. The business transaction repeats the checks before committing. This removes a redundant round trip without trusting the earlier authorization after an intervening change.
 
 Traffic admission is separate from transactional business quota. Forum mutations, reports and Arena creation/start/submit use `community-traffic` after shared identity/account checks and before parsing or resource lookups. Moderator admission precedes the additional current-role lookup and queue/body work. Invalid, missing-resource, forbidden and replayed requests still consume admitted traffic; a receipt replay does not reserve another business-write allowance.
 
@@ -123,40 +127,58 @@ Forum clients read versioned metadata from `forumPosts`; canonical `posts` and r
 
 <a id="ai-request-lifecycle"></a>
 
-## 🤖 AI request lifecycle
+## AI request lifecycle
 
 Shark Guru retains references to successful user/reply pairs in the current quiz session. The personal quiz attempt ID scopes the transcript, unsent input and request history from the start of the quiz through result review. Finishing the same attempt or recovering its feedback preserves the conversation and any in-flight reply. A separate cursor tracks the ordinary recent-history window. Failed exchanges and replies arriving after the quiz changes do not enter this history. For one exact passage in straight or curly double quotes, the client can substitute its unique omitted source pair for the oldest selected pair large enough to hold it. Both messages move together in chronological order. Ambiguous, already present or oversized matches leave the selection intact. The quiz selection and the ordinary request’s byte budget are preserved. Recall runs locally and adds no provider request or persistent transcript.
 
-Seven operations cover academic validation, question generation, Flashcards, Practice, short-answer analysis, quiz feedback and coaching. `POST /api/ai/generations` authenticates before bounded parsing, validates input and creates/replays an owner-bound record. `POST .../{id}/attempt` claims a lease, makes at most one provider request outside the transaction and finalizes only the matching lease. `GET` recovers authoritative status after response loss; `DELETE` requests cancellation. The server selects up to three ordinals: `thinkingmachines/inkling:free`, `google/gemma-4-31b-it:free`, `nvidia/nemotron-3.5-lightning:free`.
+Seven operations cover academic validation, question generation, Flashcards, Practice, short-answer analysis, quiz feedback and coaching. `POST /api/ai/generations` authenticates before bounded parsing, validates input and creates/replays an owner-bound record. `POST .../{id}/attempt` claims a lease, makes at most one provider request outside the transaction and finalizes only the matching lease. `GET` recovers authoritative status after response loss; `DELETE` requests cancellation. Each of the three allowed attempts uses `openai/gpt-6-luna` with fixed medium reasoning effort.
+
+After five consecutive qualifying transport failures or provider 5xx responses, the [process-local circuit breaker](../src/ai/provider-availability.ts) declines new eligible claims for 15 seconds before reserving provider quota. Status, replay and cancellation remain available. Traffic admission still applies. A process restart resets this signal. Firestore remains authoritative for leases, ownership and quotas across instances. Ordinary retries use delays of 500 ms and 1,000 ms. The ledger enforces the earliest retry time even if a client asks again immediately.
+
+The [academic validator](../src/ai/flows/academic-validation-flow.ts) and [question generator](../src/ai/flows/generate-questions-flow.ts) share a [subject and grade rule](../src/ai/config/prompts.ts). Accept interdisciplinary topics with a clear objective in the selected subject. Use grade to adapt vocabulary, prerequisites and examples. Require self-contained questions with all necessary values, assumptions and a prerequisite formula or hint when needed. The generator may supply example values. Request clarification only if ambiguity would change the quiz, including missing source material the task explicitly depends on. A clear mismatch receives a brief correction.
+
+Quiz and Arena use five cognitive levels. Recognition recalls a fact, Comprehension interprets a relationship, Application uses a familiar method, Advanced Application combines steps in an unfamiliar context and Master evaluates or synthesizes ideas. A fixed level applies to the whole set independently of question format. Mixed targets 16%, 26%, 36%, 16% and 6% respectively. Each slot goes to the largest deficit against the running target, with priority for Application when Comprehension would tie the peak. Rounding can omit levels in short sets. The server validates the resulting label counts, including 3, 5, 8, 3 and 1 for 20 questions. The prompt requires plausible distinct distractors and an independent solution check. [Regression tests](../tests/ai-validation.test.ts) cover every supported size. Structural checks cannot certify cognitive difficulty or factual correctness.
+
+[Flashcards](../src/ai/flows/generate-flashcards-flow.ts) use independent active recall. Each provider card identifies its form as definition, reverse recall, condition, comparison, application or misconception. The server draws eligible cards randomly while reserving enough separators to avoid four identical forms in a row. A later run of the same form is allowed. An impossible distribution fails validation. Only the shuffled front/back pairs enter the result, draft and archive. The form check relies on accurate model labels.
+
+[Practice](../src/ai/flows/generate-practice-flow.ts) receives an optional `mistakeContext` from the [loaded history](../src/lib/practice-context.ts). The UI snapshots up to three recent distinct missed questions in the selected subject, grade and original topic before validation. Generation receives only each question (500 characters), learner answer and answer key (120 characters each) alongside the concept, count and language. The client skips timeouts, incomplete or oversized examples. The [operation limits](backend.json) apply to the validated input. The prompt targets observable errors with new examples and uses a prerequisite, common misconception and application progression when the evidence is insufficient. This requires no additional history query or AI call.
+
+Short answers accept integers and decimals within four characters. A leading ASCII minus and a single decimal point or comma each consume one character. A minus is valid only once and only in the first position. A decimal separator must have ASCII digits on both sides. Keep the leading zero for fractions below one in magnitude. The [four-square input](DESIGN.md#answer-entry-and-skill-estimates) enforces this limit during entry. Drafts can retain an empty field, a leading minus or a separator after digits if space remains for a fractional digit. Incompatible unfinished values clear without truncation. Generation must fit the available slots and specify units and any required rounding precision. The prompt requests a decimal point in generated keys. The [shared comparator](../src/lib/arena-scoring.ts) checks both strings and normalizes the decimal separator for exact comparison. For example, `-0,5` equals `-0.5`. Both `-.25` and `-,25` lack the required zero. The full form `-0.25` exceeds the limit, so generation must adjust the task. Leading zeros count toward the limit. Multiple separators, plus signs, whitespace, expressions and units are invalid. Quiz and Practice grade locally and the learning API checks values and verdicts. Arena checks answers on the server. A lone minus is reserved for timeout records. Existing history remains readable. Incompatible keys prevent resuming a question set, same-question retakes or starting an Arena attempt.
+
+The registered [short-answer operation](../src/ai/flows/short-answer-analysis-flow.ts) supports numeric explanations only. Its verdict must match the shared comparison. The interactive flows do not call it. All [seven system prompts](AI_PROMPTS.md) share a compact role, trust boundary and output contract. The generator prompts share data sufficiency, numeric formats, distractors and verification instructions. The adapter supplies the JSON-only requirement once.
+
+[Quiz feedback](../src/ai/flows/personalized-quiz-feedback-flow.ts) uses the [shared scale](../src/lib/score-bands.ts). The model chooses a whole score in 0–39 for recurring gaps, 40–64 for inconsistent performance, 65–79 for partial understanding, 80–91 for mostly correct work and 92–100 for consistent mastery across varied tasks. Each relevant answered question counts once per skill. Eight or more observations retain the band, four to seven lower it by one and one to three lower it by two, stopping at the lowest band. With no direct evidence the prompt discounts the answered-item accuracy band twice and caps the estimate at 39. An entirely unanswered attempt uses 39 as an unmeasured placeholder. Both languages must explain limited evidence. Group strengths and weaknesses require at least eight relevant answers. A discount alone cannot establish a weakness. The schema requires six numbers, so these provisional estimates also enter aggregate charts. The model reports observations and actual bands lowered per skill in `skillEvidence`. The server checks bounds and consistency against the number of answered items without recomputing grades. Zero observations flag a provisional estimate separately. [Summary notes](DESIGN.md#answer-entry-and-skill-estimates) follow the scores and report adjusted attempts per skill. Older records can omit the metadata. Quiz correctness and Arena scoring are independent.
+
+[Shark Guru](../src/ai/flows/ai-coaching-chatbot-flow.ts) adapts tone and depth to the current request, explicit language preferences and relevant session evidence. Hint requests stop before the answer. Direct questions can end after the answer. The assistant avoids personal profiling, unsupported diagnoses and claims of memory beyond the supplied context. [Flow tests](../tests/ai-flows.test.ts) cover the prompt and provider contracts. The [Playground tests](../tests/playground.test.tsx) exercise selection, evidence filtering and fallback.
 
 Provider deadline is 20 seconds, lease 35 seconds, each client request 30 seconds and operation recovery 120 seconds. Creation-response loss retries the same UUID/input at most once; ambiguous attempt failures read status before another claim. Expired leases settle transactionally, release concurrency and advance or terminate within the attempt ceiling. Cancellation does not guarantee an already-dispatched provider request stops immediately. Provisional per-user/global quotas and traffic/storage token buckets are distinct from provider limits; calibration remains outstanding.
 
 Provider bodies are bounded to 2,000,000 decoded bytes, persisted results to 750,000 serialized UTF-8 bytes. Parsing/schema/cross-field validation and persistence have content-free checkpoints with a hashed correlation ID. Safe errors omit prompts, outputs, credentials and raw provider responses. Production creation requires `AI_GENERATION_PROTOCOL_ENABLED=true`; local tests do not establish deployed timeouts, quota calibration or live recovery.
 
-The provider priority is fixed in src/ai/config/model.ts; the browser cannot choose models or attempt numbers. Gemma receives native JSON Schema, while the other adapters receive a JSON-only instruction. A 429/auth rejection is not treated as response loss. Retry-After hints longer than one minute end the current operation rather than overflowing or retrying early. Current provisional limits permit two concurrent generations per user and 30 weighted attempts per user / 300 globally per 15-minute fixed window, distinct from provider quota and admission byte/count buckets.
+The server pins the model in `src/ai/config/model.ts`. OpenRouter receives the operation-specific JSON Schema in non-strict mode to support optional fields and open category maps. Zod validates each result, including cross-field constraints, before persistence. A 429/auth rejection is not treated as response loss. Retry-After hints longer than one minute end the current operation rather than overflowing or retrying early. Current provisional limits permit two concurrent generations per user and 30 weighted attempts per user / 300 globally per 15-minute fixed window, distinct from provider quota and admission byte/count buckets.
 
 Ordinary API error responses carry a server-generated `X-Request-ID`. Server failures log the matching identifier, HTTP status and a fixed category. Request bodies, URLs and upstream error text stay out of this event.
 
 Checkpoint events cover creation, claim, dispatch/receipt, parsing, validation, finalization and expired-lease recovery. Known Firestore failures produce a safe persistence classification; unexpected failures retain a generic boundary plus failed stage. Client cancellation is independently bounded and best-effort. The live deployed duration, proxy, privacy of telemetry and quota behavior require their own verification.
 
-## 🖥️ Focus Shield and client safety
+## Focus Shield and client safety
 
-The Focus Shield launcher becomes interactive after hydration. Enabling Tracking Mode starts a session in a secure context with camera permission. The video plays continuously while the panel is open. The session loads TensorFlow and its model on demand, shows a placeholder until the first measured score and validates each single sigmoid output. A one-shot timer schedules the next sample 800 ms from the start of the previous one. Hiding the document cancels the timer. Returning to the tab resumes sampling when due. Minimizing detaches the video and retains the stream for reopening. Closing or stopping releases tracks, timer and model. Local lifecycle tests do not establish attention accuracy, physical-device compatibility or permission-revocation behavior. AI and camera estimates are experimental, not diagnoses.
+The Focus Shield launcher becomes interactive after hydration. Enabling Tracking Mode starts a session in a secure context with camera permission. The video plays continuously while the panel is open. The session loads TensorFlow and its model on demand, shows a placeholder until the first measured score and validates each single sigmoid output. A one-shot timer waits 800 ms after each sample finishes. A slow prediction therefore leaves an idle interval before the next prediction. Inference and tensor readback are still synchronous and can delay individual interactions on slower hardware. Hiding the document cancels the timer. Returning to the tab resumes sampling when due. Minimizing detaches the video and retains the stream for reopening. Closing or stopping releases tracks, timer and model. Local lifecycle tests do not establish attention accuracy, physical-device compatibility or permission-revocation behavior. AI and camera estimates are experimental, not diagnoses.
 
 Dirty profile/notes/forum drafts survive relevant snapshots or failed saves. Stale asynchronous results are revoked after owner/configuration changes and unmount. Report printing uses an independent print surface and represents charts as tables. Native focus/visibility scrolling avoids moving controls during a pointer interaction; intentional smooth commands honor reduced motion.
 
 Focus Shield ignores late camera/model completions after stop or account/session change, cancels its pending sample, stops tracks and detaches video on failures. TensorFlow backend resources can be shared, so only the feature's owned model is disposed. Printed reports use separate flow and page breaks, with tables for chart data. Keyboard focus remains visible, screen-reader labels use the active locale and user content is not translated. The [validation guide](VALIDATION.md) describes browser and device coverage. Attention accuracy requires independent labelled observations.
 
-## 🧪 Dependencies and verification
+## Dependencies and verification
 
 The manifest/lockfile govern exact dependencies. Runtime includes Next/React, Firebase, Zod, Radix, TensorFlow, KaTeX and Recharts; development uses TypeScript, ESLint, Vitest, Firebase Emulators and Playwright. Dashboard loads Recharts with its responsive bar and radar charts, axes and tooltips. Focus Shield dynamically imports TensorFlow.js for its trained concentration classifier when tracking starts. A face-presence detector would change that score. TypeScript is a development tool, and the installed parser declares support through TypeScript 6.0. The project pins Node 24, a supported [Node.js LTS line](https://nodejs.org/en/about/previous-releases). The parent-scoped Firestore/gRPC override is intentional and requires reassessment on parent updates. The Firebase CLI supplies its CSV/streaming JSON stack. Additional consumer tests cover Pub/Sub resource paths, CLI globbing, gaxios multipart boundaries and TypeScript parser patterns. Maintenance checks imports and lock agreement; advisory assessment uses the separate registry-backed command. See [validation](VALIDATION.md) for commands, output, demo-build fingerprinting, browser coverage and cleanup.
 
 <a id="technical-glossary"></a>
-## 📖 Technical glossary
+## Technical glossary
 
 | Term | Meaning |
 |---|---|
-| Generation / attempt | One AI operation / one server-claimed model ordinal; Arena attempts are a separate concept. |
+| Generation / attempt | One AI operation / one server-claimed call on the fixed model; Arena attempts are a separate concept. |
 | Ledger / lease | Private generation state / temporary ownership fenced at finalization. |
 | Idempotency receipt | Stored request fingerprint/result that prevents repeated effects while retained. |
 | Tombstone | Persistent Forum deletion marker for recovery and post-ID reuse prevention. |

@@ -14,7 +14,8 @@ type AccountAccessOptions = { allowLocked?: boolean; allowMaintenance?: boolean;
 export class ApiError extends Error {
   constructor(public code: string, public status: number, message: string) { super(message); }
 }
-export async function authenticatedUser(request: Request, options: AccountAccessOptions = {}) {
+/** Identity only. Admission must check account barriers before returning control to a route. */
+export async function verifyRequestIdentity(request: Request) {
   const authorization = request.headers.get('authorization');
   if (!authorization?.startsWith('Bearer ')) throw new ApiError('AUTH-REQUIRED', 401, 'Authentication is required.');
   const token = authorization.slice(7);
@@ -30,6 +31,11 @@ export async function authenticatedUser(request: Request, options: AccountAccess
     // An Auth service outage is not evidence that the user's session is invalid.
     throw new ApiError('APP-UNAVAILABLE', 503, 'Authentication is temporarily unavailable.');
   }
+  return uid;
+}
+
+export async function authenticatedUser(request: Request, options: AccountAccessOptions = {}) {
+  const uid = await verifyRequestIdentity(request);
   await getAdminDb().runTransaction(async transaction => assertWritable(transaction, uid, options));
   return uid;
 }
@@ -37,14 +43,14 @@ export async function authenticatedUser(request: Request, options: AccountAccess
 /** Read in the SAME transaction as a mutation to close deletion/backup races. */
 export async function assertWritable(transaction: Transaction, uid: string, options: AccountAccessOptions = {}) {
   const db = getAdminDb();
-  const [lock, maintenance, consent] = await Promise.all([
-    transaction.get(db.collection('_accountLocks').doc(uid)),
-    transaction.get(db.collection('_serviceState').doc('maintenance')),
-    options.allowUnconsented ? undefined : transaction.get(db.collection(SERVICE_CONSENT_COLLECTION).doc(uid)),
-  ]);
+  const [lock, maintenance, consent] = await transaction.getAll(
+    db.collection('_accountLocks').doc(uid),
+    db.collection('_serviceState').doc('maintenance'),
+    ...(options.allowUnconsented ? [] : [db.collection(SERVICE_CONSENT_COLLECTION).doc(uid)]),
+  );
   if (!options.allowLocked && lock.exists) throw new ApiError('ACCOUNT-DELETING', 409, 'Account writes are locked.');
   if (!options.allowMaintenance && maintenance.get('active') === true && maintenance.get('expiresAtMs') > Date.now()) throw new ApiError('APP-MAINTENANCE', 503, 'Writes are temporarily paused for a consistent backup.');
-  if (consent && !hasCurrentServiceConsent(consent.data())) throw new ApiError('APP-CONSENT-REQUIRED', 403, 'Confirm the current service policy before using learning and community features.');
+  if (!options.allowUnconsented && !hasCurrentServiceConsent(consent?.data())) throw new ApiError('APP-CONSENT-REQUIRED', 403, 'Confirm the current service policy before using learning and community features.');
 }
 function classifyFailure(error: unknown): ApiError {
   if (error instanceof AdminConfigurationError) return new ApiError('APP-CONFIG-MISSING', 503, 'Server configuration is unavailable.');

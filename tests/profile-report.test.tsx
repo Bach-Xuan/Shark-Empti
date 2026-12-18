@@ -5,7 +5,7 @@ import { useProfileReport } from '@/hooks/use-profile-report';
 import { calculateDashboardStats } from '@/lib/stats-utils';
 import { writeRoadmapChecks } from '@/lib/roadmap-storage';
 import { translations } from '@/lib/translations';
-import { history } from './fixtures/quiz';
+import { assessed, history } from './fixtures/quiz';
 
 const mocks = vi.hoisted(() => ({ items: [] as unknown[], loading: false, error: null as Error | null }));
 vi.mock('@/hooks/use-history', () => ({ useHistory: (mode: string) => ({
@@ -27,6 +27,15 @@ it('prints every topic directly under body, with completed tasks matched by stab
   view.unmount();
   expect(document.querySelector('.profile-print-report')).toBeNull();
 });
+it('prints both alert levels in text and places the evidence note below the table', () => {
+  const stats = calculateDashboardStats([{ ...history, analysis: assessed }], translations.vi, 'vi')!;
+  render(<ProfilePrintReport stats={stats} roadmapStatus={{}} name="Learner" issued="Test" t={translations.vi} lang="vi" />);
+  const report = screen.getByRole('article', { hidden: true });
+  expect(within(report).getByText('34,0 · Thấp').tagName).toBe('STRONG');
+  expect(within(report).getByText('60,0 · Cảnh báo').tagName).toBe('STRONG');
+  expect(within(report).getByRole('note', { hidden: true }).previousElementSibling?.tagName).toBe('TABLE');
+});
+
 it('resets report selection on account changes and reads completion for a selected subset', () => {
   mocks.items = [{ ...history, id: 'first' }, { ...history, id: 'second', date: Date.parse('2026-09-04') }, history];
   const group = calculateDashboardStats([history], translations.en, 'en')!.processedGroupedInsights[0];

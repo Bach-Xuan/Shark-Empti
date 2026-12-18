@@ -1,3 +1,4 @@
+import { providerAvailability } from './provider-availability';
 import 'server-only';
 import { createHash,randomUUID } from 'node:crypto';
 import { FieldValue,Timestamp,type DocumentSnapshot,type Transaction } from 'firebase-admin/firestore';
@@ -109,7 +110,7 @@ async function reserveQuota(transaction: Transaction, uid: string, generationId:
   const db = getAdminDb();
   const userRef = db.collection('_aiQuota').doc(`user_${uid}`);
   const globalRef = db.collection('_aiQuota').doc('global');
-  const [userSnapshot, globalSnapshot] = await Promise.all([transaction.get(userRef), transaction.get(globalRef)]);
+  const [userSnapshot, globalSnapshot] = await transaction.getAll(userRef, globalRef);
   const apply = (current: QuotaRecord, limit: number, concurrentLimit?: number) => {
     const reset = !current.windowStartMs || nowMs - current.windowStartMs >= WINDOW_MS;
     const used = reset ? 0 : current.used ?? 0;
@@ -142,6 +143,7 @@ export async function claimGeneration(id: string, uid: string): Promise<{ kind: 
       transaction.update(ref, { status: 'failed', terminalError, nextAttempt: 3, updatedAt: now, inFlight: FieldValue.delete(), validatedInput: FieldValue.delete() });
       return { kind: 'response', value: { generationId: id, state: 'failed', error: terminalError } };
     }
+    if (!providerAvailability.available()) throw new ApiError('AI-PROVIDER-UNAVAILABLE', 503, 'The AI service is temporarily unavailable.');
     const definition = getAiOperationDefinition(record.operation);
     await reserveQuota(transaction, uid, id, definition.costWeight, now.toMillis());
     const attempt = recoveredAttempt as AttemptOrdinal;
@@ -220,7 +222,7 @@ export async function finalizeGeneration(id: string, uid: string, leaseId: strin
       transaction.update(ref, { status: 'failed', terminalError: error, attempts, nextAttempt: attempt + 1, updatedAt: now, inFlight: FieldValue.delete(), validatedInput: FieldValue.delete() });
       return { generationId: id, state: 'failed', error };
     }
-    const retryAfterMs = outcome.retryAfterMs ?? 0;
+    const retryAfterMs = outcome.retryAfterMs ?? 500 * 2 ** attempt;
     transaction.update(ref, { status: 'retryable', terminalError: error, attempts, nextAttempt: attempt + 1, updatedAt: now, inFlight: FieldValue.delete(), ...(retryAfterMs ? { retryNotBefore: Timestamp.fromMillis(now.toMillis() + retryAfterMs) } : {}) });
     return { generationId: id, state: 'retryable', error, retryAfterMs };
   });

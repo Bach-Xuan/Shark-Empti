@@ -39,7 +39,9 @@ it('bounds 61 explicit targets to three subscriptions and waits for every server
   expect(hook.result.current.loading).toBe(false); expect(hook.result.current.isLiked(targets[0])).toBe(true);
   act(() => mocks.listeners[0].next(empty()));
   expect(hook.result.current.isLiked(targets[0])).toBe(false);
-  hook.unmount(); expect(mocks.listeners.every(item => item.stop.mock.calls.length === 1)).toBe(true);
+  hook.unmount();
+  expect(mocks.listeners).toHaveLength(3);
+  expect(mocks.listeners.every(item => item.stop.mock.calls.length === 1)).toBe(true);
 });
 
 it('does not treat an empty cache as authoritative and handles metadata-only recovery', async () => {

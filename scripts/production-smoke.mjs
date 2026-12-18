@@ -83,11 +83,11 @@ try {
   const response = await fetch(origin + imagePath);
   const bytes = Buffer.from(await response.arrayBuffer());
   if (!response.ok || !response.headers.get('content-type')?.includes('image/png') || bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') throw new Error('Social PNG response failed.');
-  if (route === '/about') {
+  {
    const source = html.match(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/)?.[1];
    if (!source || JSON.parse(source)['@type'] !== 'SoftwareApplication') throw new Error('Missing truthful application JSON-LD.');
   }
-  metadataEvidence[route] = { meaningfulMain: true, description: true, canonicalPath: route, socialPng: true, structuredData: route === '/about' };
+  metadataEvidence[route] = { meaningfulMain: true, description: true, canonicalPath: route, socialPng: true, structuredData: true };
  }
  for (const route of ['/login','/register','/forum','/arena','/profile','/moderation','/privacy','/terms','/community','/account/data']) {
   const html = await (await fetch(origin + route)).text();
@@ -98,9 +98,12 @@ try {
   if (response.status !== 404 || !/\bnoindex\b/.test(meta(html, 'robots')) || !html.includes('href="/"')) throw new Error('Safe 404/source boundary failed: '+route);
  }
  const robots = await (await fetch(origin+'/robots.txt')).text();
- if (!/User-agent:\s*\*/i.test(robots) || !/Disallow:\s*\/api\//i.test(robots) || /^Disallow:\s*\/\s*$/mi.test(robots)) throw new Error('Crawler policy failed.');
+ const demo = process.env.NEXT_PUBLIC_USE_EMULATORS === 'true' || process.env.VERCEL_ENV === 'preview' || fs.readFileSync('.next/BUILD_ID','utf8').startsWith('shark-demo-');
+ const general = robots.split(/\r?\n\r?\n/)[0];
+ if (!/User-agent:\s*\*/i.test(general) || (demo ? !/^Disallow:\s*\/\s*$/mi.test(general) : !/Disallow:\s*\/api\//i.test(general) || !robots.includes('OAI-SearchBot') || !robots.includes('GPTBot'))) throw new Error('Crawler policy failed.');
  const sitemap = await (await fetch(origin+'/sitemap.xml')).text();
- if (!sitemap.includes('<urlset') || [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].some(match => !['/','/about'].includes(new URL(match[1]).pathname))) throw new Error('Sitemap exposes an unsupported route.');
+ const paths = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => new URL(match[1]).pathname).sort();
+ if (!sitemap.includes('<urlset') || JSON.stringify(paths) !== JSON.stringify(demo ? [] : ['/', '/about'])) throw new Error('Sitemap inventory failed.');
  const llms = await fetch(origin+'/llms.txt');
  if (!llms.ok || !llms.headers.get('content-type')?.includes('text/plain')) throw new Error('Optional llms guidance is not exposed as text.');
  const maps = fs.readdirSync('.next/static', { recursive: true }).filter(file => file.endsWith('.map'));

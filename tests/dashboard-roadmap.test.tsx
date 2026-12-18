@@ -15,10 +15,18 @@ vi.mock('@/components/latex-toolbar', () => ({ LatexQuickToolbar: () => null }))
 vi.mock('@/components/ui-text', () => ({ UiText: () => null }));
 vi.mock('recharts', () => {
   const Empty = () => null;
-  return Object.fromEntries(['Bar', 'BarChart', 'CartesianGrid', 'PolarAngleAxis', 'PolarGrid', 'Radar', 'RadarChart', 'Tooltip', 'ResponsiveContainer', 'XAxis', 'YAxis'].map(name => [name, Empty]));
+  return Object.fromEntries(['Bar', 'BarChart', 'CartesianGrid', 'PolarAngleAxis', 'PolarGrid', 'PolarRadiusAxis', 'Radar', 'RadarChart', 'Tooltip', 'ResponsiveContainer', 'XAxis', 'YAxis'].map(name => [name, Empty]));
 });
 beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
+it('passes the original topic identity to Practice when Dashboard displays a translated label', async () => {
+  const row = { ...history, config: { ...history.config, topicVi: 'Phép cộng' }, quizResults: [{ ...history.quizResults[0], isCorrect: false, userAnswer: '3' }] };
+  const onFixWeakness = vi.fn();
+  render(<DashboardView history={[row]} personalNotes="" notesRevision={0} notesReady onNotesChange={async () => true}
+    t={translations.vi} lang="vi" onFixWeakness={onFixWeakness} />);
+  await userEvent.setup().click(screen.getAllByRole('button', { name: translations.vi.fixMyWeakness })[0]);
+  expect(onFixWeakness).toHaveBeenCalledWith('Phép cộng', 'practice', JSON.stringify(['math', 'none', 'Addition']));
+});
 it('shares stable progress across dashboard, expanded roadmap, locale changes and remount', async () => {
   const props = { history: [history], personalNotes: '', notesRevision: 0, notesReady: true, onNotesChange: async () => true };
   const view = render(<DashboardView {...props} t={translations.en} lang="en" />);

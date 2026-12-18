@@ -12,6 +12,7 @@ it('never exposes a previous account snapshot on a changed path or accepts a rev
   expect(result.current.data).toEqual({ bio: 'One' });
   seen.length = 0;
   rerender({ path: 'users/two' });
+  expect(seen.length).toBeGreaterThan(0);
   expect(seen.every(value => value === null)).toBe(true);
   act(() => mocks.callbacks[0]({ exists: () => true, data: () => ({ bio: 'Stale' }) }));
   expect(result.current.data).toBeNull();

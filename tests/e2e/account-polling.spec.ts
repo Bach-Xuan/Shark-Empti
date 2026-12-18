@@ -59,6 +59,7 @@ test('a public receipt recovers and follows real demo status after Auth is absen
       expect(await accessibilityViolations(page)).toEqual([]);
     }
     expect(reads).toBe(5);
+    expect(requests).toHaveLength(5);
     expect(requests.every(request => request.method === 'GET' && !request.url.includes(credential))).toBe(true);
   } finally { await record.delete(); }
 });

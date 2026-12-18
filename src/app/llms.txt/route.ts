@@ -1,6 +1,15 @@
-import { siteOrigin } from '@/lib/site-metadata';
+import { discoveryPages, indexPublicPages, siteOrigin } from '@/lib/site-metadata';
 
 export function GET() {
-  const origin = siteOrigin().origin;
-  return new Response(`# Shark Empti\n\nAI-assisted learning support. Public overview: ${origin}/about\n\nOnly stable public information is listed here. Account data, learning records, Forum posts and Arena content are not intended for indexing or model ingestion. Respect robots directives and page-level noindex. AI feedback and camera estimates are not independently validated educational or attention assessments.\n`, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  const headers = { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex' };
+  if (!indexPublicPages()) return new Response('# Shark Empti\n\nPrivate verification environment.\n', { headers });
+  const origin = siteOrigin();
+  const links = discoveryPages.map(page => `- [${page.title}](${new URL(page.path, origin).href}) — ${page.summary}`);
+  return new Response([
+    '# Shark Empti',
+    '> A bilingual study application for learners using English or Vietnamese. Quiz feedback and camera estimates are study aids, not validated assessments.',
+    '## Public resources', links.join('\n'),
+    '## Scope', 'Use only the public resources above. Exclude account data, study records, community posts, Arena content and API responses. Respect robots.txt and page-level noindex directives.',
+    '',
+  ].join('\n\n'), { headers });
 }

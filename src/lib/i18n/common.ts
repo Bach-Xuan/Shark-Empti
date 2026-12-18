@@ -3,7 +3,7 @@ export const common = {
     "question": "Question",
     "questionOrdinal": "Q",
     "notFound": "404 - Not Found",
-    "copyright": "@ 2026 Shark Empti. All rights reserved.",
+    "copyright": "© 2026 Shark Empti. All rights reserved.",
     "credits": "Created by the VTS – Cá Mập Laze team",
     "inlineMath": "$ Inline",
     "blockMath": "$$ Block",

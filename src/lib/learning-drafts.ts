@@ -4,6 +4,10 @@ import { questionContentSchema } from '@/ai/question-schema';
 import { arenaConfigSchema } from './public-firestore-schema';
 import { historyWriteSchema } from './learning-records';
 import type { QuizResultItem } from './types';
+import { isShortAnswerDraft, validSubmittedAnswer } from './arena-scoring';
+
+// Discard an incompatible unfinished value without truncating it into a different answer.
+const draftInput = z.string().max(LEARNING_LIMITS.answer).transform(value => isShortAnswerDraft(value) ? value : '');
 
 export { DRAFT_TTL_MS, readDraft, writeDraft, removeDraft, pruneDraftsForOwner } from './draft-storage';
 export const parseWith = <T>(schema: z.ZodType<T>) => (value: unknown): T | null => { const result = schema.safeParse(value); return result.success ? result.data : null; };
@@ -36,17 +40,18 @@ const result = z.object({
   options: z.array(z.string().max(LEARNING_LIMITS.answer)).max(4).optional(), section: z.string().optional(),
   userAnswer: z.string().max(LEARNING_LIMITS.answer), isCorrect: z.boolean(), timeTakenSeconds: z.number().finite().nonnegative(),
   errorCategory: z.string().nullable().optional(), aiFeedback: draftFeedback,
-});
+}).refine(item => validSubmittedAnswer(item.type, item.userAnswer, item.errorCategory === 'Time Expired'));
 export const quizDraftSchema = z.object({
   id: z.string().uuid(), index: z.number().int().min(0).max(LEARNING_LIMITS.items - 1),
-  answers: z.array(result).max(LEARNING_LIMITS.items), feedback: result.nullable(), input: z.string().max(LEARNING_LIMITS.answer),
+  answers: z.array(result).max(LEARNING_LIMITS.items), feedback: result.nullable(), input: draftInput,
   startedAtMs: z.number().int().positive(), questionStartedAtMs: z.number().int().positive(),
   completion: z.object({ results: draftHistory, analysis: z.unknown().optional() }).optional().catch(undefined),
 });
 export type QuizDraft = Omit<z.infer<typeof quizDraftSchema>, 'answers' | 'feedback' | 'completion'> & {
   answers: QuizResultItem[]; feedback: QuizResultItem | null; completion?: unknown;
 };
-const practiceQuestion = z.object({ question: z.string().max(20000), correct: z.string().max(LEARNING_LIMITS.answer), explanation: z.string().max(20000), type: z.enum(['Multiple Choice', 'Short Answer']), options: z.array(z.string().max(LEARNING_LIMITS.answer)).max(4).optional() });
-const practiceFeedback = practiceQuestion.extend({ userAnswer: z.string().max(LEARNING_LIMITS.answer), isCorrect: z.boolean() });
-export const practiceDraftSchema = z.object({ id: z.string().uuid(), concept: z.string().max(200), questions: z.array(practiceQuestion).min(1).max(50), index: z.number().int().min(0).max(49), answers: z.array(practiceFeedback).max(50), feedback: practiceFeedback.nullable(), input: z.string().max(LEARNING_LIMITS.answer) }).refine(value => value.index < value.questions.length && value.answers.length === value.index);
+const practiceQuestion = questionContentSchema.safeExtend({ type: z.enum(['Multiple Choice', 'Short Answer']) });
+const practiceFeedback = practiceQuestion.safeExtend({ userAnswer: z.string().max(LEARNING_LIMITS.answer), isCorrect: z.boolean() })
+  .refine(item => validSubmittedAnswer(item.type, item.userAnswer));
+export const practiceDraftSchema = z.object({ id: z.string().uuid(), concept: z.string().max(200), questions: z.array(practiceQuestion).min(1).max(50), index: z.number().int().min(0).max(49), answers: z.array(practiceFeedback).max(50), feedback: practiceFeedback.nullable(), input: draftInput }).refine(value => value.index < value.questions.length && value.answers.length === value.index);
 export const flashcardDraftSchema = z.object({ topic: z.string().max(200), cards: z.array(z.object({ front: z.string().max(20000), back: z.string().max(20000) })).min(1).max(50), index: z.number().int().min(0).max(49), flipped: z.boolean() }).refine(value => value.index < value.cards.length);

@@ -3,9 +3,9 @@ import { createHash } from 'node:crypto';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { ApiError, apiFailure, assertWritable, authenticatedUser } from '@/lib/server-api';
+import { ApiError, apiFailure, assertWritable } from '@/lib/server-api';
 import { readLimitedJson } from '@/lib/server-json';
-import { enforceRequestBudget, prepareRequestBudget } from '@/lib/request-budget';
+import { admitTraffic, prepareRequestBudget } from '@/lib/request-budget';
 import { canonicalJson } from '@/lib/canonical-json';
 import { learningKinds, learningWriteSchemas, historyFeedbackSchema } from '@/lib/learning-records';
 import { readHistoryItem } from '@/lib/history-schema';
@@ -28,8 +28,7 @@ function checkSize(value: unknown) {
 }
 export async function PUT(request: Request, { params }: Context) {
   try {
-    const uid = await authenticatedUser(request);
-    await enforceRequestBudget(uid, 'learning-traffic');
+    const uid = await admitTraffic(request, 'learning-traffic');
     const { kind: rawKind, recordId } = await params;
     const kind = z.enum(learningKinds).parse(rawKind);
     z.string().uuid().parse(recordId);
@@ -62,8 +61,7 @@ export async function PUT(request: Request, { params }: Context) {
 /** Feedback recovery changes only analysis/topic labels, preserving completion and answers. */
 export async function PATCH(request: Request, { params }: Context) {
   try {
-    const uid = await authenticatedUser(request);
-    await enforceRequestBudget(uid, 'learning-traffic');
+    const uid = await admitTraffic(request, 'learning-traffic');
     const { kind, recordId } = await params;
     if (kind !== 'history') throw new ApiError('APP-INVALID-INPUT', 400, 'Only history feedback can be updated.');
     requireDocumentId(recordId);

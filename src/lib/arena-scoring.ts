@@ -1,9 +1,12 @@
-/** Absolute tolerance in the answer's stated unit, not a percentage.
- * One millionth accommodates decimal rounding in school-level scalar answers.
- * Units, fractions and scientific notation require another grading policy;
- * scaling tolerance with magnitude would incorrectly accept larger errors.
- * IEEE-754 precision still limits distinguishable decimals at large magnitudes. */
-export const NUMERIC_ANSWER_TOLERANCE = 1e-6;
+/** Both the optional minus and the decimal separator occupy a slot. */
+export const SHORT_ANSWER_LENGTH = 4;
+
+export function isShortAnswerDraft(value: string) {
+  if (!value || value === '-') return true;
+  // Keep the integer part mandatory even while editing. Only a prefix may end in a separator.
+  return value.length <= SHORT_ANSWER_LENGTH && /^-?[0-9]+(?:[.,][0-9]*)?$/.test(value)
+    && (value.length < SHORT_ANSWER_LENGTH || /[0-9]$/.test(value));
+}
 
 export interface ArenaQuestion {
   question: string;
@@ -11,13 +14,10 @@ export interface ArenaQuestion {
   correct: string;
 }
 
-/** Parses the intentionally narrow numeric-answer format used by Arena. */
 export function parseNumericAnswer(value: string): number | null {
-  const normalized = value.trim().replace(',', '.');
-  if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(normalized)) return null;
-
-  const result = Number(normalized);
-  return Number.isFinite(result) ? result : null;
+  // A draft may end in a sign or separator. A submitted answer must end in a digit.
+  if (!isShortAnswerDraft(value) || !/[0-9]$/.test(value)) return null;
+  return Number(value.replace(',', '.'));
 }
 
 export function answersMatch(question: ArenaQuestion, answer: string): boolean {
@@ -26,8 +26,11 @@ export function answersMatch(question: ArenaQuestion, answer: string): boolean {
   }
 
   const expected = parseNumericAnswer(question.correct);
-  const actual = parseNumericAnswer(answer);
-  return expected !== null && actual !== null && Math.abs(expected - actual) <= NUMERIC_ANSWER_TOLERANCE;
+  return expected !== null && expected === parseNumericAnswer(answer);
+}
+
+export function validSubmittedAnswer(type: string, answer: string, timedOut = false) {
+  return type !== 'Short Answer' || (timedOut && answer === '-') || parseNumericAnswer(answer) !== null;
 }
 
 export function isTrustedArenaExam(questions: ArenaQuestion[]): boolean {

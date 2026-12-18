@@ -10,6 +10,7 @@ import { GET as status, DELETE as cancel } from '@/app/api/ai/generations/[gener
 import { getAdminDb } from '@/lib/firebase-admin';
 import { createGeneration, claimGeneration, getGeneration, finalizeGeneration, cancelGeneration } from '@/ai/generation-store';
 import { Timestamp } from 'firebase-admin/firestore';
+import { providerAvailability } from '@/ai/provider-availability';
 import { AI_IO_LIMITS } from '@/ai/config/limits';
 
 let token: string, uid: string;
@@ -235,4 +236,43 @@ it('defers finalization, cancellation and expired-lease settlement throughout a 
   await expect(finish()).rejects.toMatchObject({ code: 'AI-LEASE-CONFLICT' });
   expect((await getGeneration(id, uid)).state).toBe('retryable');
   expect((await ref.get()).get('result')).toBeUndefined();
+});
+
+it('leaves the generation claimable without spending provider quota while the circuit is open', async () => {
+  const id = randomUUID();
+  expect((await create(request({ generationId: id, operation: 'academic-validation', input }))).status).toBe(200);
+  const availability = vi.spyOn(providerAvailability, 'available').mockReturnValue(false);
+  try {
+    const denied = await attempt(request(), context(id));
+    expect(denied.status).toBe(503);
+    expect(await denied.json()).toMatchObject({ code: 'AI-PROVIDER-UNAVAILABLE' });
+    expect(provider).not.toHaveBeenCalled();
+    expect((await getAdminDb().collection('_aiQuota').get()).size).toBe(0);
+  } finally {
+    availability.mockRestore();
+  }
+  expect((await attempt(request(), context(id))).status).toBe(200);
+  expect(provider).toHaveBeenCalledOnce();
+  expect((await getAdminDb().collection('_aiQuota').get()).size).toBe(2);
+});
+
+it('persists increasing retry delays without dispatching another attempt before eligibility', async () => {
+  const id = randomUUID();
+  expect((await create(request({ generationId: id, operation: 'academic-validation', input }))).status).toBe(200);
+  const ref = getAdminDb().doc('_aiGenerations/' + id);
+  for (const [index, delay] of [500, 1000].entries()) {
+    provider.mockResolvedValueOnce({ ok: false, failure: { kind: 'timeout', code: 'AI-TIMEOUT' } });
+    const result = await attempt(request(), context(id));
+    expect(await result.json()).toMatchObject({ state: 'retryable', retryAfterMs: delay });
+    const record = await ref.get();
+    expect(record.get('retryNotBefore').toMillis() - record.get('updatedAt').toMillis()).toBe(delay);
+    // Move the test deadline forward so the assertion is independent of host speed.
+    await ref.update({ retryNotBefore: Timestamp.fromMillis(Date.now() + 60_000) });
+    const early = await attempt(request(), context(id));
+    expect(await early.json()).toMatchObject({ state: 'retryable' });
+    expect(provider).toHaveBeenCalledTimes(index + 1);
+    await ref.update({ retryNotBefore: Timestamp.fromMillis(0) });
+  }
+  expect((await attempt(request(), context(id))).status).toBe(200);
+  expect(provider).toHaveBeenCalledTimes(3);
 });

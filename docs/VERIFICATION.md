@@ -1,0 +1,114 @@
+# Audit verification matrix · Shark Empti **v2.2.0**
+
+Use the [product requirements](PRD.md) to identify the intended behaviour and the [audit register](AUDIT_REPORT.md) for status. This matrix gives the condition to verify and the test, implementation or operational record to inspect for each finding. A source link alone does not certify a test run. The [validation guide](VALIDATION.md) records measured results, prerequisites and coverage limits. The [flow guide](FLOW.md) connects these checks to user journeys.
+
+| ID | Verification condition | Evidence or inspection target |
+|---|---|---|
+| M01 | Bound each call and end polling when a lease never settles. Keep the same model across retries. | [ai-client](../tests/ai-client.test.ts) · [openrouter](../tests/openrouter.test.ts) · [outage handling](../tests/integration/ai-security.test.ts) |
+| F01 | Reject missing credentials and invalid admission before reserving a provider attempt. | [ai-security](../tests/integration/ai-security.test.ts) · [ai-generation-route](../tests/ai-generation-route.test.ts) |
+| F02 | Deny malformed owner writes and validate the permitted profile fields. | [firebase.rules](../tests/firebase.rules.test.ts) · [profile-schema](../tests/profile-schema.test.ts) |
+| F03 | Persist completed answers when optional fields are absent. | [quiz-lifecycle](../tests/quiz-lifecycle.test.tsx) · [history-schema](../tests/history-schema.test.ts) |
+| F04 | Treat prototype names as ordinary topic identifiers. | [stats-utils](../tests/stats-utils.test.ts) |
+| F05 | Exclude missing measurements from each skill denominator while retaining measured zeroes. | [stats-utils](../tests/stats-utils.test.ts) |
+| F06 | Reject inconsistent options, counts and out-of-range scores. | [ai-validation](../tests/ai-validation.test.ts) · [ai-flows](../tests/ai-flows.test.ts) |
+| F07 | Keep draft text until acknowledgement and replay one logical creation. | [forum-client](../tests/forum-client.test.ts) · [forum-draft](../tests/forum-draft.test.tsx) · [community](../tests/integration/community.test.ts) |
+| F08 | Wait for accepted grading and request feedback once per review. | [arena-detail](../tests/arena-detail.test.tsx) · [arena-lifecycle](../tests/arena-lifecycle.test.tsx) |
+| F09 | Require a ready owner and bind retry identity to that owner. | [arena-lifecycle](../tests/arena-lifecycle.test.tsx) · [arena-create](../tests/arena-create.test.tsx) |
+| F10 | Keep progress attached to the same task across translation and reordering. | [roadmap-identity](../tests/roadmap-identity.test.ts) · [roadmap-checks](../tests/roadmap-checks.test.tsx) |
+| F11 | Stop acquired tracks on cancellation, startup failure and teardown. | [camera](../tests/camera.test.tsx) · [focus-tracker-session](../tests/focus-tracker-session.test.ts) |
+| F12 | Keep actionable public error codes and withhold internal messages. | [arena-detail](../tests/arena-detail.test.tsx) · [app-error](../tests/app-error.test.ts) |
+| F13 | Compare both catalogues and exercise named keyboard controls. | [i18n](../tests/i18n.test.ts) · [accessibility-responsive](../tests/e2e/accessibility-responsive.spec.ts) |
+| F14 | Report failure on missing clipboard support or rejected writes. | [clipboard](../tests/clipboard.test.ts) · [result-clipboard](../tests/result-clipboard.test.tsx) |
+| D01 | Distinguish an intentional retake from retransmission of a submission. | [arena-lifecycle](../tests/arena-lifecycle.test.tsx) |
+| D02 | Preserve stored math escapes through rendering. | [math-text.tsx](../src/components/math-text.tsx) · [remediation-contracts](../tests/remediation-contracts.test.tsx) |
+| D03 | Retain dirty biography text across delayed snapshots and failed saves. | [profile-bio](../tests/profile-bio.test.tsx) |
+| D04 | Toggle each selected session once and exclude unavailable history. | [report-selection](../tests/report-selection.test.tsx) · [profile-report](../tests/profile-report.test.tsx) |
+| D05 | Discard obsolete validation after the setup or language changes. | [setup-lifecycle](../tests/setup-lifecycle.test.tsx) |
+| D06 | Keep the edit dialog and its text available after a rejected update. | [forum-edit](../tests/forum-edit.test.tsx) |
+| D07 | Deny orphan reads and resume cleanup after hiding the parent. | [API races](../tests/integration/api.test.ts) · [firebase.rules](../tests/firebase.rules.test.ts) |
+| D08 | Open the coach with the selected review question. | [arena-detail](../tests/arena-detail.test.tsx) |
+| D09 | Check multi-page print flow and tabular evidence in both languages. | [report-print.browser](../tests/report-print.browser.test.tsx) · [profile-report](../tests/profile-report.test.tsx) |
+| D10 | Translate feedback and show the diagnostic code once. | [error-toast](../tests/error-toast.test.tsx) |
+| D11 | Measure emitted typography and breakpoints at five viewport widths. | [accessibility-responsive](../tests/e2e/accessibility-responsive.spec.ts) |
+| D12 | Preserve early eligibility and preference input during hydration. | [app](../tests/e2e/app.spec.ts) · [preferences](../tests/preferences.test.tsx) |
+| D13 | Require authenticated key verification and distinguish it from model listing. | [openrouter-health](../tests/openrouter-health.test.ts) |
+| D14 | Keep an early draft while authentication resolves and isolate the next owner. | [forum-draft](../tests/forum-draft.test.tsx) |
+| D15 | Compute elapsed time from the server session. | [community](../tests/integration/community.test.ts) · [arena-scoring](../tests/arena-scoring.test.ts) |
+| D16 | Apply duration tie-breaking before taking the leading ranks. | [leaderboard query](../src/lib/arena-leaderboard.ts) · [firestore.indexes.json](../firestore.indexes.json) |
+| D17 | Describe the first eligible non-author bonus consistently in both languages. | [Arena copy](../src/lib/i18n/ui.ts) · [api](../tests/integration/api.test.ts) |
+| D18 | Merge concurrent day entries without replacing the activity map. | [user-activity](../tests/user-activity.test.tsx) |
+| D19 | Associate failure stages with incident identifiers and public error envelopes. | [ai-attempt-route](../tests/ai-attempt-route.test.ts) · [server-api](../tests/server-api.test.ts) |
+| D20 | Limit canonical entries and discovery links to approved public pages. | [discovery](../tests/discovery.test.ts) |
+| D21 | Provide localized recovery navigation and a usable focus path. | [recovery-page](../tests/e2e/recovery-page.spec.ts) |
+| D22 | Check accessible avatar names in the rendered profile. | [page.tsx](../src/app/profile/page.tsx) |
+| D23 | Deny non-owner access to private profile fields. | [firebase.rules](../tests/firebase.rules.test.ts) · [community-privacy](../tests/integration/community-privacy.test.ts) |
+| D24 | Withhold answer keys and replay a graded submission without granting another reward. | [api](../tests/integration/api.test.ts) · [firebase.rules](../tests/firebase.rules.test.ts) |
+| D25 | Prevent direct removal of protected balances and exercise managed deletion. | [firebase.rules](../tests/firebase.rules.test.ts) · [account-data](../tests/integration/account-data.test.ts) |
+| D26 | Use matching bounds for exam input and the persisted projection. | [remediation-contracts](../tests/remediation-contracts.test.tsx) · [arena-create](../tests/arena-create.test.tsx) · [public-firestore-schema](../tests/public-firestore-schema.test.ts) |
+| D27 | Attach recovered feedback to the original record without replacing answers. | [result-feedback-recovery](../tests/result-feedback-recovery.test.tsx) · [learning-writes](../tests/integration/learning-writes.test.ts) |
+| D28 | Inspect names, landmark structure and contrast on rendered pages. | [platform-accessibility](../tests/e2e/platform-accessibility.spec.ts) |
+| D29 | Distinguish an empty page from a failed or silent listener and allow retry. | [paged-collection](../tests/paged-collection.test.tsx) |
+| D30 | Wait for a usable owner profile and permit initialization retry. | [profile-bootstrap](../tests/profile-bootstrap.test.tsx) |
+| D31 | Restore valid same-tab progress and reject stale or foreign drafts. | [learning-drafts](../tests/learning-drafts.test.tsx) · [draft-recovery](../tests/e2e/draft-recovery.spec.ts) |
+| D32 | Review the installed lock and exercise affected CLI consumers. | [dependency-audit](../tests/dependency-audit.test.ts) · [dependency-overrides](../tests/dependency-overrides.test.ts) |
+| D33 | Validate integers and decimals, compare values across both decimal separators and block paste and Enter submission. | [playground](../tests/playground.test.tsx) · [ai-flows](../tests/ai-flows.test.ts) · [numeric entry and feedback](../tests/e2e/feedback-recovery.spec.ts) |
+| D34 | Constrain sign-in controls and expanded coaching to small viewports. | [accessibility-responsive](../tests/e2e/accessibility-responsive.spec.ts) · [platform-accessibility](../tests/e2e/platform-accessibility.spec.ts) |
+| D35 | Reject stale fingerprints and mismatched demo build settings. | [maintenance](../tests/maintenance.test.ts) |
+| D36 | Recheck expiry inside the cleanup transaction after a renewal. | [account-jobs](../tests/integration/account-jobs.test.ts) |
+| D37 | Reject expired generations across reads, claims, cancellation and finalization. | [ai-security](../tests/integration/ai-security.test.ts) |
+| D38 | Reject incomplete Web settings and malformed Admin keys before use. | [firebase-configuration](../tests/firebase-configuration.test.ts) |
+| D39 | Enforce revocation checks on authenticated requests. | [server-api](../tests/server-api.test.ts) |
+| D40 | Canonicalize nested keys and reject materially different replay bodies. | [receipt-transaction](../tests/receipt-transaction.test.ts) |
+| D41 | Expose only public projections and keep owner membership private. | [community-privacy](../tests/integration/community-privacy.test.ts) · [firebase.rules](../tests/firebase.rules.test.ts) |
+| D42 | Recheck write guards between bounded child cleanup batches. | [API races](../tests/integration/api.test.ts) |
+| D43 | Exclude expired backup work before allocating scheduler capacity. | [account-jobs](../tests/integration/account-jobs.test.ts) |
+| D44 | Reconcile deletions accepted after initial inventory before releasing cutover. | [account-jobs](../tests/integration/account-jobs.test.ts) |
+| D45 | Exclude moderator identity from another owner’s export and reconcile restored references. | [account-data](../tests/integration/account-data.test.ts) · [account-jobs](../tests/integration/account-jobs.test.ts) |
+| D46 | Page private inventory, support owner recovery and restrict receipt-only actions. | [account-jobs](../tests/integration/account-jobs.test.ts) · [account-receipt](../tests/account-receipt.test.tsx) |
+| D47 | Wait for a confirmed owner snapshot before enabling edits. | [quick-notes](../tests/quick-notes.test.tsx) · [notes](../tests/notes.test.tsx) |
+| D48 | Reject migration under an active backup or author deletion guard. | [community](../tests/integration/community.test.ts) |
+| D49 | Start the answering clock after question generation completes. | [quiz-lifecycle](../tests/quiz-lifecycle.test.tsx) |
+| D50 | Enforce four characters, a leading minus only and a mandatory integer part across entry, draft recovery and grading. | [numeric-answer](../tests/numeric-answer.test.tsx) · [learning-drafts](../tests/learning-drafts.test.tsx) · [playground](../tests/playground.test.tsx) |
+| D51 | Reject invalid confidence values and oversized grading feedback. | [ai-flows](../tests/ai-flows.test.ts) |
+| D52 | Preserve submitted answers and a recovery action when review loading fails. | [arena-detail](../tests/arena-detail.test.tsx) |
+| D53 | Lock topic and count during validation and generation. | [playground](../tests/playground.test.tsx) |
+| D54 | Respect other active moderation decisions when resolving duplicate reports. | [community](../tests/integration/community.test.ts) · [moderation-queue](../tests/moderation-queue.test.tsx) |
+| D55 | Fit multibyte context and complete turns into the coaching byte budget. | [ai-flows](../tests/ai-flows.test.ts) |
+| D56 | Detect stale revisions without losing the second editor’s text. | [two tabs](../tests/e2e/notes.spec.ts) · [quick-notes](../tests/quick-notes.test.tsx) · [firebase.rules](../tests/firebase.rules.test.ts) |
+| D57 | Discard the closed editor’s dirty state and reopen with the latest snapshot. | [quick-notes](../tests/quick-notes.test.tsx) |
+| D58 | Recall a unique omitted quote within the byte budget and decline ambiguous matches. | [ai-flows](../tests/ai-flows.test.ts) |
+| D59 | Keep replies and pending work during feedback recovery for the same attempt. | [coaching-chat](../tests/coaching-chat.test.tsx) · [result-feedback-recovery](../tests/result-feedback-recovery.test.tsx) |
+| D60 | Clear the transcript, pending reply and composer on a new attempt. | [coaching-chat](../tests/coaching-chat.test.tsx) |
+| D61 | Check script and connection restrictions and inspect the browser’s outgoing traffic. | [content-security-policy](../tests/content-security-policy.test.ts) · [credential-boundary](../tests/e2e/credential-boundary.spec.ts) |
+| N01 | Check module ownership and import references against the maintained source tree. | [check-maintenance.mjs](../scripts/check-maintenance.mjs) |
+| N02 | Separate persisted records, recoverable drafts and invalid configurations. | [history-schema](../tests/history-schema.test.ts) · [learning-drafts](../tests/learning-drafts.test.tsx) |
+| N03 | Check import declarations, ignored artifacts and compiler scope. | [check-maintenance.mjs](../scripts/check-maintenance.mjs) |
+| S01 | Verify independent camera lifecycle and report rendering responsibilities. | [focus-tracker-widget](../tests/focus-tracker-widget.test.tsx) · [profile-report](../tests/profile-report.test.tsx) |
+| S02 | Apply shared error, time and preference semantics. | [app-error](../tests/app-error.test.ts) · [date-format](../tests/date-format.test.ts) · [preferences](../tests/preferences.test.tsx) |
+| S03 | Keep one active session transition and discard stale completions. | [learning-session](../tests/learning-session.test.ts) · [quiz-lifecycle](../tests/quiz-lifecycle.test.tsx) |
+| S04 | Recover a failed render and release a rejected mutation. | [error-boundary](../tests/error-boundary.test.tsx) · [remediation-contracts](../tests/remediation-contracts.test.tsx) |
+| S05 | Gate learning on acknowledgement while keeping account controls accessible. | [service-consent](../tests/service-consent.test.tsx) · [account-controls](../tests/e2e/account-controls.spec.ts) |
+| S06 | Enforce write budgets and page open moderation work independently. | [community](../tests/integration/community.test.ts) · [moderation-queue](../tests/moderation-queue.test.tsx) |
+| S07 | Inspect action revision pins and the runner contract. Hosted execution remains separate. | [ci.yml](../.github/workflows/ci.yml) |
+| P01 | Bound initial reads and continue from document cursors. | [history-pagination](../tests/history-pagination.test.tsx) · [paged-collection](../tests/paged-collection.test.tsx) |
+| P02 | Reuse unchanged math during timer updates and invalidate changed expressions. | [remediation-contracts](../tests/remediation-contracts.test.tsx) |
+| P03 | Include each selected coaching exchange once in the bounded provider payload. | [ai-flows](../tests/ai-flows.test.ts) |
+| P04 | Expire receipts through bounded retention and preserve live records. | [account-jobs](../tests/integration/account-jobs.test.ts) |
+| P05 | Identify heavy chunks and check initial route budgets on a compiled build. | [production-smoke.mjs](../scripts/production-smoke.mjs) |
+| P06 | Exercise contested admission, idempotent reactions, worker leases and paged inventory. | [community](../tests/integration/community.test.ts) · [account-jobs](../tests/integration/account-jobs.test.ts) |
+| P07 | Page and batch timestamp conversion while preserving the original instant. | [learning-times](../tests/integration/learning-times.test.ts) |
+| P08 | Check first-load guest traffic before opening an authentication popup. | [app](../tests/e2e/app.spec.ts) |
+| P09 | Defer Profile history until selection and share idle Setup preload with demand. | [history-pagination](../tests/history-pagination.test.tsx) |
+| P10 | Reuse listeners after reordering and roll back a rejected optimistic reaction. | [forum-reactions](../tests/forum-reactions.test.tsx) · [forum-reaction-button](../tests/forum-reaction-button.test.tsx) |
+| P11 | Bound readiness polling between inference samples and stop work on teardown. | [focus-tracker-session](../tests/focus-tracker-session.test.ts) |
+| P12 | Verify ordered pagination locally. The earlier project inventory is recorded separately. | [learning-times](../tests/integration/learning-times.test.ts) · [VALIDATION.md](../docs/VALIDATION.md) |
+| V01 | Exercise the WebKit transport choice and a persisted learning session. | [firestore-transport](../tests/firestore-transport.test.ts) · [app](../tests/e2e/app.spec.ts) |
+| V02 | Maintain repeatable desktop, touch and camera checks. See V10 for native acceptance. | [minimum](../tests/browser-floors/minimum.spec.ts) · [camera](../tests/camera.test.tsx) |
+| V03 | Separate local headers and build identity from deployed infrastructure evidence. | [production-smoke.mjs](../scripts/production-smoke.mjs) · [VALIDATION.md](../docs/VALIDATION.md) |
+| V04 | Compare registry results with the release policy and fail on active blocking advisories. | [dependency-audit](../tests/dependency-audit.test.ts) · [dependency-audit.mjs](../scripts/dependency-audit.mjs) |
+| V05 | Compare paired cold and warm samples under matching dependency and browser identities. | [performance-comparison.mjs](../scripts/performance-comparison.mjs) |
+| V06 | Build with local fonts and verify that guest bootstrap needs no remote font fetch. | [build-demo.mjs](../scripts/build-demo.mjs) |
+| V07 | Document measurement limits and avoid treating missing observations as calibrated evidence. | [VALIDATION.md](../docs/VALIDATION.md) · [stats-utils](../tests/stats-utils.test.ts) |
+| V08 | Exercise deleted-user exclusion, provider identity continuity and resumed deletion checkpoints. | [account-jobs](../tests/integration/account-jobs.test.ts) |
+| V09 | Interrupt Auth import, refuse a partial destination and time verified recovery on fresh local Emulators. Staging-scale recovery remains open. | [restore-recovery.ts](../scripts/restore-recovery.ts) · [account-jobs](../tests/integration/account-jobs.test.ts) |
+| V10 | Exercise desktop and touch layouts on local engines. Exact branded browsers, Apple devices and Android hardware remain open. | [minimum](../tests/browser-floors/minimum.spec.ts) · [app](../tests/e2e/app.spec.ts) |

@@ -90,6 +90,7 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
         correctAnswers: results?.quizResults?.filter(r => r.isCorrect).length || 0,
         incorrectAnswers: results?.quizResults?.filter(r => !r.isCorrect).length || 0,
         ...(analysis?.cognitiveMetrics ? { cognitiveMetrics: analysis.cognitiveMetrics } : {}),
+        ...(analysis?.skillEvidence ? { skillEvidence: analysis.skillEvidence } : {}),
         errorAnalysis: analysis?.errorCategories || {}
       };
 

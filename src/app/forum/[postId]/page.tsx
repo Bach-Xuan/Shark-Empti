@@ -11,6 +11,7 @@ import { formatForumDate } from '@/lib/date-format';
 import { readPublicForumPost, readPublicForumComment } from '@/lib/public-firestore-schema';
 import { COMMUNITY_PRIVACY_VERSION, PUBLIC_FORUM_COLLECTION } from '@/lib/community-privacy';
 import { useForumReactions } from '@/hooks/use-forum-reactions';
+import { ForumReactionButton } from '@/components/forum-reaction-button';
 import { ReactionStatus } from '@/components/reaction-status';
 import { deleteForumPost, mutateForum } from '@/lib/forum-client';
 import { ReportContent } from '@/components/report-content';
@@ -77,7 +78,6 @@ where,
 import {
 ArrowLeft,
 Clock,
-Heart,
 MessageSquare,
 MoreVertical,
 Pencil,
@@ -233,32 +233,6 @@ export default function PostDetailPage() {
     }
   };
 
-  const togglePostLike = () => {
-    if (!user || !post || !db) {
-      toast({ variant: "destructive", title: t.mustLoginToInteract });
-      return;
-    }
-    const postRef = doc(db, 'posts', post.id);
-    if (reactions.loading || reactions.error) return;
-    const hasLiked = reactions.isLiked({ postId });
-    mutateForum(user, post.id, { action: 'like', liked: !hasLiked }).catch(async cause => {
-      errorEmitter.emit('permission-error', new FirestorePermissionError({ path: postRef.path, operation: 'update', requestResourceData: { likedBy: user.uid } }, cause));
-    });
-  };
-
-  const toggleCommentLike = (comment: ForumComment) => {
-    if (!user || !db) {
-      toast({ variant: "destructive", title: t.mustLoginToInteract });
-      return;
-    }
-    const commRef = doc(db, 'posts', postId, 'comments', comment.id);
-    if (reactions.loading || reactions.error) return;
-    const hasLiked = reactions.isLiked({ postId, commentId: comment.id });
-    mutateForum(user, postId, { action: 'like', commentId: comment.id, liked: !hasLiked }).catch(async cause => {
-      errorEmitter.emit('permission-error', new FirestorePermissionError({ path: commRef.path, operation: 'update', requestResourceData: { likedBy: user.uid } }, cause));
-    });
-  };
-
   const insertLatexToComment = (type: 'inline' | 'block') => {
     const wrapper = type === 'inline' ? '$' : '$$';
     setNewComment(prev => prev + wrapper + wrapper);
@@ -370,10 +344,8 @@ export default function PostDetailPage() {
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
-              <button aria-label={lang === 'vi' ? 'Thích bài viết' : 'Like post'} aria-pressed={reactions.isLiked({ postId })} disabled={!!user && (reactions.loading || reactions.error)} aria-busy={reactions.loading} onClick={togglePostLike} className={cn("flex items-center gap-1.5 md:gap-3 group transition-all active:scale-90", reactions.isLiked({ postId }) ? "text-red-500" : "text-muted-foreground hover:text-red-500")}>
-                <Heart className={cn("w-5 h-5 md:w-8 md:h-8", reactions.isLiked({ postId }) && "fill-current")} />
-                <span className="text-base md:text-xl font-black">{post.likesCount}</span>
-              </button>
+              <ForumReactionButton user={user} lang={lang} postId={postId} count={post.likesCount} large
+                liked={reactions.isLiked({ postId })} unavailable={reactions.loading || reactions.error} />
               <div className="flex items-center gap-1.5 md:gap-3 text-muted-foreground"><MessageSquare className="w-5 h-5 md:w-8 md:h-8" /><span className="text-base md:text-xl font-black">{post.commentsCount}</span></div>
             </div>
           </div>
@@ -436,9 +408,8 @@ export default function PostDetailPage() {
                             </DropdownMenuContent>
                           </DropdownMenu>
                         )}
-                        <button aria-label={lang === 'vi' ? 'Thích bình luận' : 'Like comment'} aria-pressed={reactions.isLiked({ postId, commentId: comment.id })} disabled={!!user && (reactions.loading || reactions.error)} aria-busy={reactions.loading} onClick={() => toggleCommentLike(comment)} className={cn("flex items-center gap-1.5 md:gap-2 group transition-all active:scale-90", reactions.isLiked({ postId, commentId: comment.id }) ? "text-red-500" : "text-muted-foreground hover:text-red-500")}>
-                          <Heart className={cn("w-3.5 h-3.5 md:w-4 md:h-4", reactions.isLiked({ postId, commentId: comment.id }) && "fill-current")} /><span className="text-[10px] md:text-xs font-black">{comment.likesCount}</span>
-                        </button>
+                        <ForumReactionButton user={user} lang={lang} postId={postId} commentId={comment.id} count={comment.likesCount}
+                          liked={reactions.isLiked({ postId, commentId: comment.id })} unavailable={reactions.loading || reactions.error} />
                       </div>
                     </div>
                     <p className="text-xs md:text-lg font-bold text-foreground leading-relaxed break-words">

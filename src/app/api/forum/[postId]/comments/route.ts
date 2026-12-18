@@ -2,11 +2,11 @@ import { getAdminAuth,getAdminDb } from '@/lib/firebase-admin';
 import { requireDocumentId } from '@/lib/forum-deletion';
 import { readForumPost, forumCommentSchema } from '@/lib/public-firestore-schema';
 import { readLimitedJson } from '@/lib/server-json';
-import { ApiError,apiFailure,authenticatedUser,idempotentTransaction,assertWritable } from '@/lib/server-api';
+import { ApiError,apiFailure,idempotentTransaction,assertWritable } from '@/lib/server-api';
 import { FieldValue } from 'firebase-admin/firestore';
 import { NextRequest,NextResponse } from 'next/server';
 import { z } from 'zod';
-import { enforceRequestBudget, prepareRequestBudget } from '@/lib/request-budget';
+import { admitTraffic, prepareRequestBudget } from '@/lib/request-budget';
 import { prepareForumPublication, forumPublicReference } from '@/lib/forum-publication';
 import { projectForumMetadata } from '@/lib/community-projections';
 
@@ -16,8 +16,7 @@ const CommentSchema = z.object({ content: z.string().trim().min(1).max(2000), re
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ postId: string }> }) {
   try {
-    const uid = await authenticatedUser(request);
-    await enforceRequestBudget(uid, 'community-traffic');
+    const uid = await admitTraffic(request, 'community-traffic');
     const { content, requestId } = CommentSchema.parse(await readLimitedJson(request, 16_384));
     const { postId } = await params;
     requireDocumentId(postId);
@@ -57,8 +56,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ postId: string }> }) {
   try {
-    const uid = await authenticatedUser(request);
-    await enforceRequestBudget(uid, 'community-traffic');
+    const uid = await admitTraffic(request, 'community-traffic');
     const commentId = new URL(request.url).searchParams.get('commentId');
     if (!commentId || commentId.includes('/')) throw new ApiError('APP-INVALID-INPUT', 400, 'Comment ID is required.');
     const { postId } = await params;

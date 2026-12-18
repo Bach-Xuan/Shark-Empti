@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { translations } from '@/lib/translations';
 const config = { subject: 'math', grade: '12', topic: 'Algebra', type: 'Mixed', difficulty: 'Mixed', numQuestions: '1', timeLimit: '999' };
 const mocks = vi.hoisted(() => ({ generate: vi.fn(), fetch: vi.fn(), toast: vi.fn(), push: vi.fn(), error: vi.fn(), uid: 'owner' }));
+vi.mock('@/components/route-skeleton', () => ({ RouteSkeleton: () => <span role="status">Loading setup</span> }));
 vi.mock('@/components/navigation', () => ({ default: () => null }));
 vi.mock('@/components/ui-text', () => ({ UiText: () => null }));
 vi.mock('@/components/setup-view', () => ({ default: ({ onStart }: { onStart: (config: unknown) => void }) => <button onClick={() => onStart(config)}>Generate</button> }));
@@ -18,10 +19,10 @@ vi.mock('firebase/firestore', () => ({ collection: vi.fn(), query: vi.fn(), orde
 const generated = { ok: true, data: { questions: [{ question: '2+2?', correct: '4', type: 'Short Answer', explanation: 'Addition' }] } };
 beforeEach(() => { mocks.uid = 'owner'; mocks.fetch.mockReset(); mocks.generate.mockReset(); vi.stubGlobal('fetch', mocks.fetch); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.clearAllMocks(); });
-function start() {
+async function start() {
   const view = render(<ArenaPage />);
   fireEvent.click(screen.getByRole('button', { name: translations.en.createArenaExam }));
-  fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Generate' }));
   return view;
 }
 it('retries a failed save with the identical request ID and generated payload without regenerating', async () => {
@@ -31,10 +32,10 @@ it('retries a failed save with the identical request ID and generated payload wi
   mocks.fetch.mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({ code: 'APP-CONFIG-MISSING' }) }).mockResolvedValueOnce({ ok: true, json: async () => ({ id: 'saved' }) });
   render(<ArenaPage />);
   fireEvent.click(screen.getByRole('button', { name: translations.en.createArenaExam }));
-  fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Generate' }));
   await waitFor(() => expect(mocks.fetch).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Generate' })).toBeTruthy());
-  fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Generate' }));
   await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/arena/saved'));
   expect(mocks.generate).toHaveBeenCalledTimes(1);
   expect(mocks.fetch.mock.calls[0][1].body).toBe(mocks.fetch.mock.calls[1][1].body);
@@ -44,7 +45,7 @@ it('retries a failed save with the identical request ID and generated payload wi
 it('discards late generation on an account change before saving', async () => {
   let finish!: (value: unknown) => void;
   mocks.generate.mockReturnValue(new Promise(resolve => { finish = resolve; }));
-  const view = start();
+  const view = await start();
   mocks.uid = 'other'; view.rerender(<ArenaPage />);
   await act(async () => finish(generated));
   expect(mocks.fetch).not.toHaveBeenCalled();
@@ -53,7 +54,7 @@ it('discards late generation on an account change before saving', async () => {
 it('does not save after closing the generation dialog', async () => {
   let finish!: (value: unknown) => void;
   mocks.generate.mockReturnValue(new Promise(resolve => { finish = resolve; }));
-  start();
+  await start();
   fireEvent.keyDown(document, { key: 'Escape' });
   await act(async () => finish(generated));
   expect(mocks.fetch).not.toHaveBeenCalled();
@@ -62,7 +63,7 @@ it('ignores a late save response and aborts the browser request on unmount', asy
   let finish!: (value: unknown) => void;
   mocks.generate.mockResolvedValue(generated);
   mocks.fetch.mockReturnValue(new Promise(resolve => { finish = resolve; }));
-  const view = start();
+  const view = await start();
   await waitFor(() => expect(mocks.fetch).toHaveBeenCalled());
   const signal: AbortSignal = mocks.fetch.mock.calls[0][1].signal;
   view.unmount();
@@ -74,7 +75,7 @@ it('ignores a late save response and aborts the browser request on unmount', asy
 it('rejects malformed success identifiers before navigation', async () => {
   mocks.generate.mockResolvedValue(generated);
   mocks.fetch.mockResolvedValue({ ok: true, json: async () => ({ id: '../private' }) });
-  start();
+  await start();
   await waitFor(() => expect(mocks.error).toHaveBeenCalledWith(expect.objectContaining({ code: 'APP-DATA-INVALID' }), 'en'));
   expect(mocks.push).not.toHaveBeenCalled();
 });

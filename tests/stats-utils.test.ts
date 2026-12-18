@@ -9,10 +9,13 @@ it.each(['constructor', 'toString', '__proto__'])('aggregates the topic %s norma
 it('averages valid measurements without counting missing analysis as zero', () => {
   const result = calculateDashboardStats([history, { ...history, analysis: undefined }], translations.en, 'en');
   expect(result?.totalAttempts).toBe(2);
+  expect(result?.radarData.length).toBeGreaterThan(0);
   expect(result?.radarData.every(metric => metric.A === 100)).toBe(true);
 });
 it('represents unmeasured skills as missing, not zero', () => {
-  expect(calculateDashboardStats([{ ...history, analysis: undefined }], translations.en, 'en')?.radarData.every(metric => metric.A === null)).toBe(true);
+  const result = calculateDashboardStats([{ ...history, analysis: undefined }], translations.en, 'en');
+  expect(result?.radarData.length).toBeGreaterThan(0);
+  expect(result?.radarData.every(metric => metric.A === null)).toBe(true);
 });
 it('retains valid zero measurements', () => {
   const zero = { ...history, analysis: { ...history.analysis!, cognitiveMetrics: { ...history.analysis!.cognitiveMetrics, conceptMastery: 0 } } };
@@ -21,6 +24,7 @@ it('retains valid zero measurements', () => {
 it('does not let invalid legacy metrics dilute valid measurements', () => {
   const invalid = { ...history, analysis: { ...history.analysis!, cognitiveMetrics: { ...history.analysis!.cognitiveMetrics, conceptMastery: Number.NaN, logicalReasoning: -1 } } };
   const result = calculateDashboardStats([history, invalid], translations.en, 'en');
+  expect(result?.radarData.length).toBeGreaterThan(0);
   expect(result?.radarData.every(metric => metric.A === 100)).toBe(true);
 });
 it('translates timeout categories without changing stored codes', () => {

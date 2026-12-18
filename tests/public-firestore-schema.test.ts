@@ -41,6 +41,11 @@ describe('public persisted record readers', () => {
     { ...exam, questions: [{ ...question, correct: 'missing' }] },
     { ...exam, questions: [{ ...question, type: 'unknown' }] },
     { ...exam, questions: [{ ...question, type: 'Short Answer', options: [], correct: '4 kg' }] },
+    { ...exam, questions: [{ ...question, type: 'Short Answer', options: [], correct: ' 4' }] },
+    ...['4.0.', '.5', '-,25', '1-2', '--2'].map(correct => ({
+      ...exam, questions: [{ ...question, type: 'Short Answer', options: [], correct }],
+    })),
+    { ...exam, questions: [{ ...question, type: 'Short Answer', options: [], correct: '-1000' }] },
     { ...exam, config: { ...config, numQuestions: '2' } },
     { ...exam, config: { ...config, timeLimit: 'NaN' } },
     { ...exam, totalAttempts: Infinity },

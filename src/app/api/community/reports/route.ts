@@ -2,17 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { ApiError, apiFailure, authenticatedUser, idempotentTransaction } from '@/lib/server-api';
+import { ApiError, apiFailure, idempotentTransaction } from '@/lib/server-api';
 import { readLimitedJson } from '@/lib/server-json';
 import { reportTargetSchema, targetReference } from '@/lib/community-moderation';
-import { enforceRequestBudget, prepareRequestBudget } from '@/lib/request-budget';
+import { admitTraffic, prepareRequestBudget } from '@/lib/request-budget';
 
 export const runtime = 'nodejs';
 const Input = z.object({ target: reportTargetSchema, reason: z.string().trim().min(5).max(2000), requestId: z.string().uuid() }).strict();
 export async function POST(request: NextRequest) {
   try {
-    const uid = await authenticatedUser(request);
-    await enforceRequestBudget(uid, 'community-traffic');
+    const uid = await admitTraffic(request, 'community-traffic');
     const { requestId, ...input } = Input.parse(await readLimitedJson(request, 16_384));
     const db = getAdminDb();
     const target = targetReference(db, input.target);

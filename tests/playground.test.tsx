@@ -4,6 +4,8 @@ import { act,cleanup,fireEvent,render,screen,waitFor } from '@testing-library/re
 import { afterEach,expect,it,vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { uiMessage } from '@/lib/i18n';
+import { history } from './fixtures/quiz';
+import { roadmapTopicId } from '@/lib/roadmap-identity';
 const mocks = vi.hoisted(() => ({ validate: vi.fn(), flashcards: vi.fn(), practice: vi.fn(), grade: vi.fn(), write: vi.fn() }));
 vi.mock('@/ai/client-flows', () => ({ validateAcademicTopic: mocks.validate, generateFlashcards: mocks.flashcards, generatePractice: mocks.practice, shortAnswerAnalysis: mocks.grade }));
 vi.mock('@/firebase', () => ({ useUser: () => ({ user: { uid: 'first' } }), useFirestore: () => ({}) }));
@@ -12,6 +14,51 @@ vi.mock('@/lib/error-toast', () => ({ showErrorToast: vi.fn(), showUnexpectedErr
 vi.mock('@/components/feature-help', () => ({ default: () => null }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 const weakPoints = [{ topicId: 'addition', topic: 'Addition', errorCount: 1, totalQuestions: 1, errorRate: 100, strengths: [], weaknesses: [], recommendations: [] }];
+it('sends only three distinct mistakes for the selected subject, grade and topic captured at validation', async () => {
+  const wrong = { ...history.quizResults[0], userAnswer: '3', isCorrect: false, aiFeedback: 'private' };
+  const other = { ...history, config: { ...history.config, grade: '9' }, quizResults: [{ ...wrong, question: 'Other grade' }] };
+  const selected = { ...history, quizResults: [
+    history.quizResults[0], { ...wrong, question: 'Time', errorCategory: 'Time Expired' },
+    { ...wrong, userAnswer: '-' }, { ...wrong, userAnswer: ' ' }, { ...wrong, question: 'x'.repeat(501) },
+    wrong, wrong, ...['Q2', 'Q3', 'Q4'].map(question => ({ ...wrong, question })),
+  ] };
+  const topicId = roadmapTopicId(history.config);
+  const groups = [other, selected].map(row => ({ ...weakPoints[0], topicId: roadmapTopicId(row.config) }));
+  const props = { t: translations.en, lang: 'en' as const, weakPoints: groups, totalAttempts: 2, totalErrors: 5,
+    initialConfig: { tab: 'practice' as const, concept: 'Addition', topicId }, onAskGuru: vi.fn() };
+  let resolve!: (value: unknown) => void;
+  mocks.validate.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+  mocks.practice.mockResolvedValueOnce({ ok: false, error: { code: 'AI-TRANSPORT-FAILED' } });
+  const screenView = render(<PlaygroundView {...props} history={[other, selected]} />);
+  fireEvent.click(screen.getByRole('button', { name: translations.en.startPractice }));
+  screenView.rerender(<PlaygroundView {...props} history={[other]} />);
+  await act(async () => resolve({ ok: true, data: { isValid: true } }));
+  expect(mocks.practice.mock.calls[0][0]).toEqual({
+    concept: 'Addition', numQuestions: 5, language: 'en',
+    mistakeContext: ['2+2?', 'Q2', 'Q3'].map(question => ({ question, userAnswer: '3', correct: '4' })),
+  });
+});
+
+it('falls back to concept practice when the selected group has no usable answers', async () => {
+  mocks.validate.mockResolvedValueOnce({ ok: true, data: { isValid: true } });
+  mocks.practice.mockResolvedValueOnce({ ok: false, error: { code: 'AI-TRANSPORT-FAILED' } });
+  view('practice');
+  fireEvent.click(screen.getByRole('button', { name: translations.en.startPractice }));
+  await waitFor(() => expect(mocks.practice).toHaveBeenCalledTimes(1));
+  expect(mocks.practice.mock.calls[0][0]).toEqual({ concept: 'Addition', numQuestions: 5, language: 'en' });
+});
+
+it('exposes a mistake even when quiz feedback and Dashboard insights are unavailable', async () => {
+  const missed = { ...history, analysis: undefined, quizResults: [{ ...history.quizResults[0], isCorrect: false, userAnswer: '3' }] };
+  mocks.validate.mockResolvedValueOnce({ ok: true, data: { isValid: true } });
+  mocks.practice.mockResolvedValueOnce({ ok: false, error: { code: 'AI-TRANSPORT-FAILED' } });
+  render(<PlaygroundView t={translations.en} lang="en" history={[missed]} weakPoints={[]} totalAttempts={1}
+    totalErrors={1} initialConfig={{ tab: 'practice' }} onAskGuru={() => {}} />);
+  expect(screen.getByRole('button', { name: 'Addition' }).getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: translations.en.startPractice }));
+  await waitFor(() => expect(mocks.practice).toHaveBeenCalledTimes(1));
+  expect(mocks.practice.mock.calls[0][0].mistakeContext).toEqual([{ question: '2+2?', userAnswer: '3', correct: '4' }]);
+});
 it('flips a flashcard with Enter and Space, hiding the inactive face from assistive technology', async () => {
   mocks.validate.mockResolvedValue({ ok: true, data: { isValid: true } });
   mocks.flashcards.mockResolvedValue({ ok: true, data: { cards: [{ front: '2+2', back: '4' }] } });
@@ -72,39 +119,27 @@ it('does not persist a flashcard response after its account subtree unmounts', a
   expect(mocks.write).not.toHaveBeenCalled();
 });
 
-it.each(['en', 'vi'] as const)('semantically grades a supported free-text equivalent in %s before persisting', async lang => {
+it.each(['en', 'vi'] as const)('rejects text and grades numeric practice locally in %s', async lang => {
   mocks.validate.mockResolvedValue({ ok: true, data: { isValid: true } });
-  mocks.practice.mockResolvedValue({ ok: true, data: { questions: [{ question: 'Define velocity', correct: 'Speed with direction', explanation: 'Velocity is a vector.', type: 'Short Answer' }] } });
-  mocks.grade.mockResolvedValue({ ok: true, data: { isCorrect: true, confidence: 0.95, feedback: 'Equivalent answer' } });
+  mocks.practice.mockResolvedValue({ ok: true, data: { questions: [{ question: '2.5 - 4?', correct: '-1.5', explanation: 'Subtract.', type: 'Short Answer' }] } });
   mocks.write.mockResolvedValue(undefined);
-  render(<PlaygroundView t={translations[lang]} lang={lang} weakPoints={weakPoints} totalAttempts={1} totalErrors={1} initialConfig={{ tab: 'practice', concept: 'Velocity' }} onAskGuru={() => {}} />);
+  render(<PlaygroundView t={translations[lang]} lang={lang} weakPoints={weakPoints} totalAttempts={1} totalErrors={1} initialConfig={{ tab: 'practice' }} onAskGuru={() => {}} />);
   fireEvent.click(screen.getByRole('button', { name: translations[lang].startPractice }));
   const input = await screen.findByPlaceholderText(translations[lang].typeYourAnswer) as HTMLInputElement;
-  expect(input.maxLength).toBe(2000);
-  fireEvent.change(input, { target: { value: 'x'.repeat(2001) } });
-  fireEvent.click(screen.getByRole('button', { name: translations[lang].submitAnswer }));
-  expect(mocks.grade).not.toHaveBeenCalled();
-  fireEvent.change(input, { target: { value: lang === 'vi' ? 'Độ nhanh kèm hướng' : 'Rate of motion including direction' } });
-  fireEvent.click(screen.getByRole('button', { name: translations[lang].submitAnswer }));
-  await waitFor(() => expect(mocks.grade).toHaveBeenCalledTimes(1));
+  expect(input.maxLength).toBe(4);
+  const submit = screen.getByRole('button', { name: translations[lang].submitAnswer });
+  for (const value of ['2'.repeat(2001), 'NaN', 'four', '-1.5 kg', '-3/2', '1e3']) {
+    fireEvent.change(input, { target: { value } });
+    expect(input.value).toBe('');
+    expect(submit.hasAttribute('disabled')).toBe(true);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(input.disabled).toBe(false);
+  }
+  for (const value of ['-', '-1', '-1,', '-1,5']) fireEvent.change(input, { target: { value } });
+  fireEvent.click(submit);
   fireEvent.click(await screen.findByRole('button', { name: /finish|results|hoàn|kết/i }));
   await waitFor(() => expect(mocks.write).toHaveBeenCalledTimes(1));
-  expect(mocks.write.mock.calls[0][1]).toBe('practice');
-  expect(mocks.write.mock.calls[0][3].userAnswers[0].isCorrect).toBe(true);
+  expect(mocks.write.mock.calls[0][3].userAnswers[0]).toMatchObject({ isCorrect: true, userAnswer: '-1,5' });
   expect(mocks.write.mock.calls[0][3]).not.toHaveProperty('createdAt');
-  expect(mocks.grade.mock.calls[0][0].language).toBe(lang);
-});
-it('preserves uncertain answers without saving a false mistake, then permits retry', async () => {
-  mocks.validate.mockResolvedValue({ ok: true, data: { isValid: true } });
-  mocks.practice.mockResolvedValue({ ok: true, data: { questions: [{ question: 'Define velocity', correct: 'Speed with direction', explanation: 'Vector', type: 'Short Answer' }] } });
-  mocks.grade.mockResolvedValueOnce({ ok: true, data: { isCorrect: false, confidence: 0.2 } }).mockResolvedValueOnce({ ok: true, data: { isCorrect: true, confidence: 0.95 } });
-  view('practice'); fireEvent.click(screen.getByRole('button', { name: translations.en.startPractice }));
-  const input = await screen.findByPlaceholderText(translations.en.typeYourAnswer);
-  fireEvent.change(input, { target: { value: 'Motion with a direction' } });
-  fireEvent.click(screen.getByRole('button', { name: translations.en.submitAnswer }));
-  expect((await screen.findByRole('alert')).textContent).toContain('not been marked wrong');
-  expect((input as HTMLInputElement).value).toBe('Motion with a direction');
-  expect(mocks.write).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: translations.en.submitAnswer }));
-  await waitFor(() => expect(mocks.grade).toHaveBeenCalledTimes(2));
+  expect(mocks.grade).not.toHaveBeenCalled();
 });
