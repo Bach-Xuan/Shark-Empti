@@ -1,6 +1,6 @@
 # CONFIGURATION
 
-<sub><strong>Shark Empti</strong> · v2.2.0</sub>
+<sub><strong>Shark Empti · v2.2.0</strong></sub>
 
 [Product requirements](PRD.md) · [product release gates](PRD.md#release-gates)
 
@@ -22,7 +22,7 @@ The interface, package release tag and backend data map use **v2.2.0**. The npm 
 
 ## RUNTIME AND DEPENDENCIES
 
-Install Node **24.x** with npm, JDK 21 for Firebase Emulators, and browser dependencies for Playwright. Run `npm ci` from the repository root; it requires `package.json` and `package-lock.json` to agree and can replace `node_modules`. Do not mix Yarn/pnpm into the same installation. Install engines with:
+Install Node **24.x** with npm, **JDK 21** for Firebase Emulators, and browser dependencies for Playwright. Run `npm ci` from the repository root; it requires `package.json` and `package-lock.json` to agree and can replace `node_modules`. *Do not mix Yarn/pnpm into the same installation.* Install engines with:
 
 ```powershell
 npx --no-install playwright install chromium firefox webkit
@@ -132,7 +132,7 @@ Create a **standard** completion key in [OpenRouter API Keys](https://openrouter
 npm run dev
 ```
 
-Open [localhost:9002](http://localhost:9002). Client and Admin Firebase project IDs must match. Camera access requires a secure context and explicit permission. A missing provider key disables AI, not the static public pages.
+Open [localhost:9002](http://localhost:9002). **Client and Admin Firebase project IDs must match.** Camera access requires a secure context and explicit permission. *A missing provider key disables AI, not the static public pages.*
 
 <a id="local-troubleshooting"></a>
 ### LOCAL TROUBLESHOOTING
@@ -236,4 +236,4 @@ Artifact/cache cleanup defaults to seven days and retains an entire tree contain
 
 ## BACKUP AND INCIDENTS
 
-Use the encrypted daily backup and isolated restore procedure in [account operations](ACCOUNT_OPERATIONS.md#backup-and-isolated-restore). RPO 24 hours/RTO four hours are targets pending a timed, realistic quota/restore drill. During incidents retain a read-only diagnosis, keep risky writes disabled, verify recovery against the current deletion journal and reconcile Auth, Rules, indexes, jobs and retained data before reopening access. Restore is not automatically a production cutover.
+Use the encrypted daily backup and isolated restore procedure in [account operations](ACCOUNT_OPERATIONS.md#backup-and-isolated-restore). The **24-hour recovery point** depends on backup freshness. The **four-hour recovery time** still requires a [timed staging drill](VALIDATION.md#v09-recovery-time) under realistic quotas. During incidents retain a read-only diagnosis, keep risky writes disabled, verify recovery against the current deletion journal and reconcile Auth, Rules, indexes, jobs and retained data before reopening access. Restore is not automatically a production cutover.

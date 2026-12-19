@@ -1,18 +1,18 @@
 # ACCOUNT OPERATIONS
 
-<sub><strong>Shark Empti</strong> · v2.2.0</sub>
+<sub><strong>Shark Empti · v2.2.0</strong></sub>
 
 [Product requirements](PRD.md) · [account and recovery requirements R09–R10](PRD.md#journeys)
 
-**Prerequisites.** Export, deletion and backup require `ACCOUNT_JOBS_ENABLED=true` and valid [server settings](CONFIGURATION.md). Retention has its own switch. Review the [validation evidence](VALIDATION.md) before enabling jobs and the [interface states](DESIGN.md) when investigating a learner report.
+**Prerequisites.** Export, deletion and backup require `ACCOUNT_JOBS_ENABLED=true` and valid [server settings](CONFIGURATION.md). *Retention has its own switch.* Review the [validation evidence](VALIDATION.md) before enabling jobs and the [interface states](DESIGN.md) when investigating a learner report.
 
 ## PROVISION SEPARATE ENVIRONMENTS
 
 1. Create a separate Firebase Spark staging project with its own Auth, Firestore, Web config and service account; use Google sign-in, restrict domains and review access. Never point Emulator fixtures at real data.
 2. Create an [Upstash account](https://console.upstash.com/), verify email, enable available MFA and select QStash Free. Store its token and current/next signing keys as server secrets.
 3. Create a [Backblaze account](https://www.backblaze.com/cloud-storage), verify email, enable MFA and create separate **private** staging/production B2 buckets. Confirm anonymous download is denied.
-4. For each bucket, create a non-master [application key](https://www.backblaze.com/docs/cloud-storage-application-keys), restricted to that bucket with `listFiles`, `readFiles`, `writeFiles`, `deleteFiles`. Do not restrict its prefix: capacity inventory must include every object/version. Store ID, key and bucket ID server-side; account-wide keys are rejected.
-5. Generate a random 32-byte base64 `JOB_ENCRYPTION_KEY` and keep a protected recovery copy outside the bucket. Loss makes artifacts unreadable; rotation requires re-encryption and receipt-key transition.
+4. For each bucket, create a **non-master** [application key](https://www.backblaze.com/docs/cloud-storage-application-keys), restricted to that bucket with `listFiles`, `readFiles`, `writeFiles`, `deleteFiles`. Do not restrict its prefix: capacity inventory must include every object/version. Store ID, key and bucket ID server-side; account-wide keys are rejected.
+5. Generate a random 32-byte base64 `JOB_ENCRYPTION_KEY` and keep a **protected recovery copy outside the bucket**. *Loss makes artifacts unreadable*; rotation requires re-encryption and receipt-key transition.
 6. Set `JOB_ENVIRONMENT`, exact HTTPS `JOBS_BASE_URL` and QStash/B2 secrets from `.env.example`. Keep production `ACCOUNT_BACKUPS_ENABLED=false` until restore/barrier checks pass. Keep production credentials isolated.
 7. Deploy matching APIs, Rules/indexes to the intended project; verify IAM and READY indexes. Vercel does not deploy Firestore Rules. Enable staging backups only for an authorized synthetic drill.
 8. Run `npm run jobs:storage:check -- --confirm-synthetic-remote` in the intended authorized environment: it uploads, verifies and removes synthetic encrypted object versions. Check bucket privacy separately and inspect leftovers if interrupted.
@@ -143,7 +143,7 @@ If abandoning the cutover and returning traffic to the source, keep the target i
 npm run jobs:restore -- --job=<completed-backup-id> --target=<isolated-restore-project> --release-deletion-freeze --apply --confirm-reopen-source
 ```
 
-For a failure during the initial Firestore or Auth import, keep the partial target isolated and run the initial restore on a fresh empty target. For the staging drill, start the clock at the interruption, include fresh-target provisioning, full reimport, reconciliation and checks of retained identities, learning data and projections, then record elapsed time, dataset size and quota delays. The objectives are **RPO 24 hours and RTO four hours**. Evaluate resumable initial import if the measured recovery misses the objective. Local fixtures exercise the failure and recovery sequence. Hosted timing remains open in the [audit register](AUDIT_REPORT.md).
+For a failure during the initial Firestore or Auth import, keep the partial target isolated and run the initial restore on a fresh empty target. For the staging drill, start the clock at the interruption, include fresh-target provisioning, full reimport, reconciliation and checks of retained identities, learning data and projections, then record elapsed time, dataset size and quota delays. The **recovery point objective (RPO)** allows up to **24 hours** of data loss. The **recovery time objective (RTO)** allows **four hours** for recovery. *A recent backup alone cannot establish recovery time.* Evaluate resumable initial import if the measured recovery misses the objective. Local fixtures exercise the failure and recovery sequence. Hosted timing remains open in the [audit register](AUDIT_REPORT.md).
 
 For a stalled deletion, inspect the private job status, last successful cursor and lease expiry. Check signed delivery history, the provider quota and the worker error code. Keep the account lock in place. For queued or quota-delayed work, restore service or capacity and let the signed worker resume the same durable job after its lease and backoff expire. For a terminal failed deletion, the owner can confirm deletion again in Account data after the cause has been addressed. Fresh Google authentication and confirmation resume the job identified by the lock. The transaction checks the job, environment, journal, restore cutover, maintenance barrier and request budget. A new browser request UUID still returns the original receipt. Inconsistent records require operator reconciliation. Verify the job, owner, matching deletion lock, journal, cursor and original error against the source inventory. Private descendants are erased in bounded name-only pages, including documents under missing parents. Earlier phase-one collection checkpoints resume against the remaining descendants. Preserve the lock and receipt. Confirm the final journal entry, private-data deletion, community anonymization and Auth removal before reporting completion. Use the receipt for user-facing status. Keep identifiers and provider diagnostics out of public incident notes.
 
@@ -151,6 +151,6 @@ For a stalled deletion, inspect the private job status, last successful cursor a
 
 ## ACCEPTANCE GATES
 
-Run `npm run test:recovery` separately from other Emulator tasks. The [recovery fixture](../scripts/restore-recovery.ts) uses synthetic encrypted parts in memory, interrupts the second Auth batch, rejects reuse of the partial target and starts again on an empty project. It verifies Google provider identity, custom claims, history timestamps and deletions on both sides of the import. See [local timing and limits](VALIDATION.md#local-release-checks) and [V09](AUDIT_REPORT.md). The separate `npm run test:restore` command exercises the native Emulator export and import format.
+Run `npm run test:recovery` separately from other Emulator tasks. The [recovery fixture](../scripts/restore-recovery.ts) uses synthetic encrypted parts in memory, interrupts the second Auth batch, rejects reuse of the partial target and starts again on an empty project. It verifies Google provider identity, custom claims, history timestamps and deletions on both sides of the import. See [local checkpoints and timing](VALIDATION.md#v09-recovery-time) and [V09](AUDIT_REPORT.md#unresolved-findings). The separate `npm run test:restore` command exercises the native Emulator export and import format.
 
 Check authentication, queue recovery, export, deletion, expiry and isolated restore with a newer deletion. Measure quotas using synthetic data. See [validation](VALIDATION.md#live-and-operational-verification) and [audit](AUDIT_REPORT.md).

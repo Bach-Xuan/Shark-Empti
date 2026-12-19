@@ -1,6 +1,6 @@
 # TECHNICAL REFERENCE
 
-<sub><strong>Shark Empti</strong> · v2.2.0</sub>
+<sub><strong>Shark Empti · v2.2.0</strong></sub>
 
 [Product requirements](PRD.md) · [system and data requirements](PRD.md#system-contracts)
 
@@ -22,20 +22,20 @@ The [application flow guide](FLOW.md) traces entry points, server decisions, per
 
 | Concern | Authority |
 |---|---|
-| Runtime, dependency ranges and resolutions | `package.json`, `.nvmrc`, `package-lock.json` |
-| Client/server environment and initialization | `src/firebase/config.ts`, `src/lib/firebase-admin.ts`, `.env.example` |
-| API behavior and authentication | `src/app/api/**/route.ts`, `src/lib/server-api.ts` |
-| Client authorization and indexes | `firestore.rules`, `firestore.indexes.json`, `firebase.json` |
-| AI operations, state and provider | `src/ai/operation-registry.ts`, `src/ai/client.ts`, `src/ai/generation-store.ts`, `src/ai/openrouter.ts` |
-| Stored data validation | `src/lib/learning-records.ts`, `src/lib/data-limits.ts`, history/profile readers, `firestore.rules` |
-| Jobs, backup and deletion | `src/lib/jobs/`, [account operations](ACCOUNT_OPERATIONS.md) |
-| Tests, CI and budgets | `package.json`, test configs, `.github/workflows/ci.yml`, `config/bundle-budgets.json` |
+| **Runtime, dependency ranges and resolutions** | `package.json`, `.nvmrc`, `package-lock.json` |
+| **Client/server environment and initialization** | `src/firebase/config.ts`, `src/lib/firebase-admin.ts`, `.env.example` |
+| **API behavior and authentication** | `src/app/api/**/route.ts`, `src/lib/server-api.ts` |
+| **Client authorization and indexes** | `firestore.rules`, `firestore.indexes.json`, `firebase.json` |
+| **AI operations, state and provider** | `src/ai/operation-registry.ts`, `src/ai/client.ts`, `src/ai/generation-store.ts`, `src/ai/openrouter.ts` |
+| **Stored data validation** | `src/lib/learning-records.ts`, `src/lib/data-limits.ts`, history/profile readers, `firestore.rules` |
+| **Jobs, backup and deletion** | `src/lib/jobs/`, [account operations](ACCOUNT_OPERATIONS.md) |
+| **Tests, CI and budgets** | `package.json`, test configs, `.github/workflows/ci.yml`, `config/bundle-budgets.json` |
 
 `backend.json` is a descriptive inventory: editing it creates no collection, index, migration or policy.
 
 ## RUNTIME AND OWNERSHIP
 
-The page proxy sets the browser's resource policy and forwards the same nonce to the App Router renderer. Browser and CDN no-store headers keep each nonce-bearing response together. Versioned scripts retain immutable caching. The root layout already reads request cookies for each page. Next.js applies the nonce to hydration scripts, and the About page also applies it to its structured data. Firebase sign-in and Firestore reads use the destinations listed in the [browser security policy](CONFIGURATION.md#browser-security-policy).
+The page proxy sets the browser's resource policy and forwards the **same nonce** to the App Router renderer. Browser and CDN no-store headers keep each nonce-bearing response together. Versioned scripts retain **immutable caching**. The root layout already reads request cookies for each page. Next.js applies the nonce to hydration scripts, and the About page also applies it to its structured data. Firebase sign-in and Firestore reads use the destinations listed in the [browser security policy](CONFIGURATION.md#browser-security-policy).
 
 Next.js App Router owns public pages, API routes and the private learning UI. The root layout owns styles, language/theme and route-aware providers. Public information pages and ordinary 404s do not initialize Firebase/camera UI. Guest login and registration initialize Firebase App and Auth. Opening the Google sign-in popup also starts downloading the Firestore and consent modules. Restored sessions request them when Auth identifies the user. Profile reads and repairs begin only for an authenticated learner, followed by the service consent check. Account data controls can open independently of learning consent. Public Forum and Arena readers initialize Firestore when their routes require data. UID-keyed private state resets on account change, while preferences remain outside it. Bootstrap repairs missing public fields without overwriting biography/coins and removes legacy public email; failures retain Auth and offer retry.
 
@@ -116,10 +116,10 @@ Traffic admission is separate from transactional business quota. Forum mutations
 
 | Traffic scope | Subject token capacity | Global token capacity | Refill duration |
 |---|---:|---:|---|
-| Community | 180 per UID | 1,800 | One minute |
-| Moderation | 30 per UID | 300 | One minute |
-| Account jobs/controls | 60 per UID | 600 | One minute |
-| Deletion-receipt status | Global only | 600 | One minute |
+| **Community** | 180 per UID | 1,800 | One minute |
+| **Moderation** | 30 per UID | 300 | One minute |
+| **Account jobs/controls** | 60 per UID | 600 | One minute |
+| **Deletion-receipt status** | Global only | 600 | One minute |
 
 These are token-bucket capacities/refill periods, not fixed calendar-window or daily spending caps. Job creation/list/status/download admission precedes private-job or storage reads. Owner status reads retain consent/lock/maintenance exceptions; new job creation retains recent-auth and backup-barrier checks. Receipt-only status validates the 43-character base64url HMAC format before database work, then charges a separate global bucket before looking up the job or comparing the credential. It stores no receipt identifier, trusts no forwarded IP header and remains available after Auth deletion. Authentication/admission itself still has a cost; edge abuse protection and deployed capacity remain separate acceptance gates. UID budget scopes follow the existing export/deletion catalog; no job phases are renumbered.
 
@@ -161,7 +161,7 @@ Short answers accept integers and decimals within four characters. A leading ASC
 
 **Entry and recovery.** The [four-square input](DESIGN.md#answer-entry-and-skill-estimates) enforces this limit during entry. Drafts can retain an empty field, a leading minus or a separator after digits if space remains for a fractional digit. Incompatible unfinished values clear without truncation.
 
-**Generation and grading.** Generation must fit the available slots and specify units and any required rounding precision. The prompt requests a decimal point in generated keys. The [shared comparator](../src/lib/arena-scoring.ts) checks both strings and normalizes the decimal separator for exact comparison. For example, `-0,5` equals `-0.5`. Both `-.25` and `-,25` lack the required zero. The full form `-0.25` exceeds the limit, so generation must adjust the task. Leading zeros count toward the limit. Multiple separators, plus signs, whitespace, expressions and units are invalid.
+**Generation and grading.** Generation must fit the available slots and specify units and any required rounding precision. The prompt requests a decimal point in generated keys. The [shared comparator](../src/lib/arena-scoring.ts) checks both strings and normalizes the decimal separator for exact comparison. For example, `-0,5` equals `-0.5`. Both `-.25` and `-,25` lack the required zero. The full form `-0.25` exceeds the limit, so generation must adjust the task. Leading zeros count toward the limit. *Draft recovery can preserve an unfinished value such as* `-1,` *until the learner completes it.* See [D33 and D50](VERIFICATION.md#defects) for grading and entry checks. Multiple separators, plus signs, whitespace, expressions and units are invalid.
 
 Quiz and Practice grade locally and the learning API checks values and verdicts. Arena checks answers on the server. A lone minus is reserved for timeout records. Existing history remains readable. Incompatible keys prevent resuming a question set, same-question retakes or starting an Arena attempt.
 
@@ -173,20 +173,20 @@ The registered [short-answer operation](../src/ai/flows/short-answer-analysis-fl
 
 | Score | Evidence of performance |
 |---:|---|
-| 92–100 | Consistent mastery across varied tasks |
-| 80–91 | Mostly correct work |
-| 65–79 | Partial understanding |
-| 40–64 | Inconsistent performance |
-| 0–39 | Recurring gaps |
+| **92–100** | Consistent mastery across varied tasks |
+| **80–91** | Mostly correct work |
+| **65–79** | Partial understanding |
+| **40–64** | Inconsistent performance |
+| **0–39** | Recurring gaps |
 
 | Observations | Adjustment | Maximum score |
 |---:|---|---:|
-| 8 or more | Keep the initial band | 100 |
-| 4–7 | Lower by one band | 91 |
-| 1–3 | Lower by two bands | 79 |
-| 0 | Lower the answered-item accuracy band twice and mark the estimate as provisional | 39 |
+| **8 or more** | Keep the initial band | 100 |
+| **4–7** | Lower by one band | 91 |
+| **1–3** | Lower by two bands | 79 |
+| **0** | Lower the answered-item accuracy band twice and mark the estimate as provisional | 39 |
 
-**Evidence limits.** Reductions stop at the lowest band. An entirely unanswered attempt uses 39 as an unmeasured placeholder. Both languages must explain limited evidence. Group strengths and weaknesses require at least eight relevant answers. A discount alone cannot establish a weakness.
+**Evidence limits.** Reductions stop at the **lowest band**. An entirely unanswered attempt uses 39 as an unmeasured placeholder. Both languages must explain limited evidence. Group strengths and weaknesses require **at least eight relevant answers**. *A discount alone cannot establish a weakness.*
 
 **Storage and display.** The schema requires six numbers, so these provisional estimates also enter aggregate charts. The model reports observations and actual bands lowered per skill in `skillEvidence`. The server checks bounds and consistency against the number of answered items without recomputing grades. Zero observations flag a provisional estimate separately. [Summary notes](DESIGN.md#answer-entry-and-skill-estimates) follow the scores and report adjusted attempts per skill. Older records can omit the metadata. Quiz correctness and Arena scoring are independent.
 
@@ -221,10 +221,10 @@ The manifest/lockfile govern exact dependencies. Runtime includes Next/React, Fi
 
 | Term | Meaning |
 |---|---|
-| Generation / attempt | One AI operation / one server-claimed call on the fixed model; Arena attempts are a separate concept. |
-| Ledger / lease | Private generation state / temporary ownership fenced at finalization. |
-| Idempotency receipt | Stored request fingerprint/result that prevents repeated effects while retained. |
-| Tombstone | Persistent Forum deletion marker for recovery and post-ID reuse prevention. |
-| Expiry / cleanup | Application authorization deadline / later bounded physical deletion. |
-| Loaded-record scope | Search, statistics and reports include only pages fetched by the client. |
-| Staging / canary | Isolated pre-release verification / limited exposure with defined stop criteria. |
+| **Generation / attempt** | One AI operation / one server-claimed call on the fixed model; Arena attempts are a separate concept. |
+| **Ledger / lease** | Private generation state / temporary ownership fenced at finalization. |
+| **Idempotency receipt** | Stored request fingerprint/result that prevents repeated effects while retained. |
+| **Tombstone** | Persistent Forum deletion marker for recovery and post-ID reuse prevention. |
+| **Expiry / cleanup** | Application authorization deadline / later bounded physical deletion. |
+| **Loaded-record scope** | Search, statistics and reports include only pages fetched by the client. |
+| **Staging / canary** | Isolated pre-release verification / limited exposure with defined stop criteria. |

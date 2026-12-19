@@ -1,12 +1,12 @@
 # VALIDATION GUIDE
 
-<sub><strong>Shark Empti</strong> · v2.2.0</sub>
+<sub><strong>Shark Empti · v2.2.0</strong></sub>
 
 [Product requirements](PRD.md) · [release evidence requirements](PRD.md#release-gates)
 
 Use this guide to select checks, run them in the appropriate [environment](ARCHITECTURE.md#environments-and-evidence) and interpret the results. The [verification matrix](VERIFICATION.md) maps each [audit finding](AUDIT_REPORT.md) to its evidence.
 
-**Evidence boundary.** A local pass applies to the tested source and configuration. Deployment, live inference and physical devices require separate checks.
+**Evidence boundary.** A local pass applies to the **tested source and configuration**. *Deployment, live inference and physical devices require separate checks.*
 
 <a id="local-release-checks"></a>
 
@@ -38,9 +38,33 @@ The Emulator session uses learner ID tokens. Firebase manages sign-in persistenc
 
 ### RECOVERY AND BROWSER SCOPE
 
-For V09, `npm run test:recovery` uses 111 encrypted parts with 1,000 synthetic identities and 10,000 history records. A local run took **121.398 seconds** from the injected Auth interruption through fresh-target verification and fence release. After two exclusions, 998 identities and 9,980 records remained. The separate native Auth and Firestore Emulator export and import drill also passed. The clock includes rejection of the partial target and reconciliation of a later deletion. It excludes cloud provisioning, B2 transport, staging quotas, DNS cutover and reopening traffic. The [four-hour staging objective](ACCOUNT_OPERATIONS.md#backup-and-isolated-restore) remains unverified.
+The [verification matrix](VERIFICATION.md#validation-gaps) separates **repeatable local checks** from the evidence needed to close [V09 and V10](AUDIT_REPORT.md#unresolved-findings).
 
-For V10, all four desktop and touch-viewport scenarios passed on Chromium 96.0.4641.0 and Firefox 96.0.1. Both historical engines also passed the English and Vietnamese print fixtures. A separate synthetic canvas stream produced a score and ended after the user closed Focus Shield in each engine. The [minimum-engine procedure](#optimized-build-and-browser-matrix) separates automated engine coverage from branded releases, native devices, camera hardware and actual printer output. A touch viewport and a changed user agent do not establish Android or iOS support.
+#### V09 RECOVERY TIME
+
+The [recovery fixture](../scripts/restore-recovery.ts) runs with `npm run test:recovery`. It starts with **111 encrypted parts**, **1,000 synthetic identities** and **10,000 history records**. The recorded local run took **121.398 seconds** from the injected failure through release of the deletion fence.
+
+| Checkpoint | Expected result |
+|---|---|
+| **Interrupted import** | The second Auth batch fails. The partial project retains `99` identities. Reusing it fails with `APP-RESTORE-TARGET`. |
+| **Fresh import** | The first deletion excludes one owner. The empty target receives `999` identities and `9,990` history records. |
+| **Reconciliation** | A later deletion leaves `998` identities and `9,980` records. Both excluded owners are absent. Every retained history record belongs to a retained owner and preserves its timestamp. |
+| **Identity and release** | Verify Google provider IDs and the `learner` claim before releasing the fence. The separate native Emulator export and import drill also passed. |
+
+**Staging acceptance.** Follow the [isolated restore procedure](ACCOUNT_OPERATIONS.md#backup-and-isolated-restore). Record the dataset size, provisioning time, transfer time, quota delays and elapsed time through verified recovery. Compare that interval with the **four-hour objective**. *The local measurement excludes cloud provisioning, B2 transport, staging quotas, DNS cutover and reopening traffic.*
+
+#### V10 BROWSER AND DEVICE COVERAGE
+
+All four desktop and touch-viewport scenarios passed on `Chromium 96.0.4641.0` and `Firefox 96.0.1`. Both engines passed the English and Vietnamese print fixtures. A synthetic canvas stream produced a Focus Shield score and its video track ended on close.
+
+| Checkpoint | Evidence to record for each [target version](#optimized-build-and-browser-matrix) |
+|---|---|
+| **Environment** | Record the browser build, release channel, operating system, device and application build. Distinguish physical hardware from an emulated viewport. |
+| **Learning history** | Sign in, complete a quiz and reopen the saved attempt in Profile. Confirm that the report contains the selected session. |
+| **Print** | Record whether the print control becomes available, whether preview opens and whether the output preserves tables and page breaks. Identify PDF and physical output separately. |
+| **Camera** | Record permission handling, the first score after permission is granted and whether closing Focus Shield releases the camera. Identify synthetic streams explicitly. |
+
+*Changing a user agent or viewport cannot establish native mobile support.* Keep each result tied to the browser and device actually tested.
 
 ### PERFORMANCE REVIEW
 
@@ -50,8 +74,8 @@ The review prioritized frequently changed quiz, coaching and Arena paths and hig
 
 | Operation | Earlier p50 / p95 (ms) | Updated p50 / p95 (ms) |
 |---|---:|---:|
-| Create | 194.45 / 220.46 | 116.08 / 128.68 |
-| Replay | 167.47 / 182.25 | 90.62 / 101.57 |
+| **Create** | 194.45 / 220.46 | 116.08 / 128.68 |
+| **Replay** | 167.47 / 182.25 | 90.62 / 101.57 |
 
 The [query comparison](../scripts/query-comparison.mjs) alternates five pairs at each size. The table shows median latency from local Admin SDK runs.
 
@@ -69,12 +93,12 @@ The final demo build, including the later camera scheduling and retake styling c
 
 | Route | Cache | TTFB (ms) | LCP (ms) | Layout shift sum | Decoded script bytes |
 |---|---|---:|---:|---:|---:|
-| Login | Cold | 23.7 → 24.8 | 268 → 260 | 0.0349 → 0.0352 | 769,994 → 770,569 |
-| Login | Warm | 19.4 → 21.1 | 220 → 212 | 0 → 0 | 769,994 → 770,569 |
-| Forum | Cold | 31.1 → 26.7 | 844 → 232 | 0.2543 → 0.0748 | 1,568,554 → 1,569,600 |
-| Forum | Warm | 21.2 → 21.0 | 548 → 548 | 0.0809 → 0.0022 | 1,568,554 → 1,569,600 |
-| Arena | Cold | 19.5 → 17.0 | 240 → 284 | 0.2142 → 0.0793 | 1,554,008 → 1,495,925 |
-| Arena | Warm | 23.6 → 24.3 | 200 → 212 | 0.0881 → 0.0022 | 1,554,008 → 1,495,925 |
+| **Login** | Cold | 23.7 → 24.8 | 268 → 260 | 0.0349 → 0.0352 | 769,994 → 770,569 |
+| **Login** | Warm | 19.4 → 21.1 | 220 → 212 | 0 → 0 | 769,994 → 770,569 |
+| **Forum** | Cold | 31.1 → 26.7 | 844 → 232 | 0.2543 → 0.0748 | 1,568,554 → 1,569,600 |
+| **Forum** | Warm | 21.2 → 21.0 | 548 → 548 | 0.0809 → 0.0022 | 1,568,554 → 1,569,600 |
+| **Arena** | Cold | 19.5 → 17.0 | 240 → 284 | 0.2142 → 0.0793 | 1,554,008 → 1,495,925 |
+| **Arena** | Warm | 23.6 → 24.3 | 200 → 212 | 0.0881 → 0.0022 | 1,554,008 → 1,495,925 |
 
 Forum and Arena shifted less during initialization. Arena transferred less decoded JavaScript but recorded higher LCP in both conditions. Forum’s median input-to-two-frame time rose from 51.0 to 64.3 ms cold and 53.0 to 61.3 ms warm. This includes automation overhead. The one-second observation window and small sequential samples support local comparisons only. Field CLS, INP and device percentiles require separate measurement.
 
@@ -105,10 +129,10 @@ A local Node 24 comparison used 500 synthetic exchanges per language, 12 recent 
 
 | Language and request | Input bytes, before → after | Reference tokens, before → after | Median selection time (µs), before → after |
 |---|---:|---:|---:|
-| English, ordinary | 3,850 → 3,850 | 993 → 993 | 22.0 → 22.8 |
-| English, quoted | 3,870 → 3,679 | 997 → 947 | 22.1 → 128.0 |
-| Vietnamese, ordinary | 5,545 → 5,545 | 1,308 → 1,308 | 41.7 → 42.3 |
-| Vietnamese, quoted | 5,552 → 5,221 | 1,310 → 1,236 | 42.2 → 91.0 |
+| **English, ordinary** | 3,850 → 3,850 | 993 → 993 | 22.0 → 22.8 |
+| **English, quoted** | 3,870 → 3,679 | 997 → 947 | 22.1 → 128.0 |
+| **Vietnamese, ordinary** | 5,545 → 5,545 | 1,308 → 1,308 | 41.7 → 42.3 |
+| **Vietnamese, quoted** | 5,552 → 5,221 | 1,310 → 1,236 | 42.2 → 91.0 |
 
 These examples recovered a shorter exchange. A smaller byte count can still encode more tokens for other text or tokenizers. Hosted model token usage, response quality and end-to-end latency require separate verification.
 
@@ -122,7 +146,7 @@ Firebase Emulator tests exercise local transactions. Hosted provider delivery, d
 
 Run the integration and browser suites in separate Emulator invocations, as the npm scripts do. Integration tests deliberately exhaust shared request budgets. Reusing that database for a browser run can make consent return HTTP 429 before the flow under test starts.
 
-Use Node 24 and the npm lockfile, JDK 21, and installed Playwright Chromium, Firefox and WebKit. `npm ci` reinstalls dependencies and may replace `node_modules`; keep credentials out of test fixtures and output. Install engines with `npx --no-install playwright install chromium firefox webkit`.
+Use Node 24 and the npm lockfile, JDK 21, and installed Playwright Chromium, Firefox and WebKit. `npm ci` reinstalls dependencies and may replace `node_modules`; **keep credentials out of test fixtures and output**. Install engines with `npx --no-install playwright install chromium firefox webkit`.
 
 When reusing the browser runtimes already installed under this checkout's `.tools/playwright`, set `$env:PLAYWRIGHT_BROWSERS_PATH=(Resolve-Path '.tools/playwright').Path` in the test shell. The installed revisions must match the current Playwright package. Without that setting, the runner uses its standard browser-cache location and can report missing executables even when the checkout-local runtimes are present.
 
@@ -130,8 +154,8 @@ Integration/browser tests use Firebase Auth and Firestore Emulators under `demo-
 
 | CI trigger | Checks selected by the workflow |
 |---|---|
-| Every push, pull request and manual run | Lint, typecheck, repository contracts, build, bundle budgets, optimized HTTP smoke, performance baseline and dependency audit |
-| Ordinary branch push or pull request | Unit/component tests with Chromium print and optimized desktop Chromium E2E using the demo services |
+| **Every push, pull request and manual run** | Lint, typecheck, repository contracts, build, bundle budgets, optimized HTTP smoke, performance baseline and dependency audit |
+| **Ordinary branch push or pull request** | Unit/component tests with Chromium print and optimized desktop Chromium E2E using the demo services |
 | Pull request changing API handlers, AI, Firebase client code, Rules tests or integration tests | Add the Rules/API integration suite. Changes to shared libraries, AI, API handlers, Firestore or Firebase configuration, scripts, workflow files, shared fixtures, dependency manifests or compiler/runtime configuration select both integration and restore. The [selector](../scripts/pr-validation.mjs) compares the test merge with its base and considers both paths of a rename. |
 | Manual dispatch or push of a `v*` tag | Unit coverage, Firefox/WebKit print, Firestore Rules and API integration tests, Emulator restore drill, and the development and optimized E2E matrices |
 
@@ -215,9 +239,9 @@ The default Playwright matrix includes desktop Chromium, Firefox and WebKit and 
 
 | Browser | Desktop release | Mobile release | Release sources |
 |---|---|---|---|
-| Chrome / Chromium | Chrome Stable 96.0.4664.110 on Windows, macOS and Linux. Chrome Extended Stable 96.0.4664.174 on Windows and macOS. | Chrome 96.0.4664.104 for Android | [Chrome Stable](https://chromereleases.googleblog.com/2021/12/) · [Chrome Extended Stable](https://chromereleases.googleblog.com/2022/01/extended-stable-channel-update-for_19.html) |
-| Safari | Safari 15.2 (build 17612.3.6 on macOS 12.1) | Safari on iOS 15.2.1 and iPadOS 15.2.1 | [Safari 15.2](https://developer.apple.com/documentation/safari-release-notes/safari-15_2-release-notes) · [iOS and iPadOS 15.2.1](https://support.apple.com/en-us/103171) |
-| Firefox | Firefox 96.0.3 | Firefox 96.3.1 for Android | [Firefox 96.0.3](https://www.firefox.com/en-US/firefox/96.0.3/releasenotes/) · [Firefox for Android 96.3.1](https://github.com/mozilla-mobile/fenix/releases/tag/v96.3.1) |
+| **Chrome / Chromium** | Chrome Stable 96.0.4664.110 on Windows, macOS and Linux. Chrome Extended Stable 96.0.4664.174 on Windows and macOS. | Chrome 96.0.4664.104 for Android | [Chrome Stable](https://chromereleases.googleblog.com/2021/12/) · [Chrome Extended Stable](https://chromereleases.googleblog.com/2022/01/extended-stable-channel-update-for_19.html) |
+| **Safari** | Safari 15.2 (build 17612.3.6 on macOS 12.1) | Safari on iOS 15.2.1 and iPadOS 15.2.1 | [Safari 15.2](https://developer.apple.com/documentation/safari-release-notes/safari-15_2-release-notes) · [iOS and iPadOS 15.2.1](https://support.apple.com/en-us/103171) |
+| **Firefox** | Firefox 96.0.3 | Firefox 96.3.1 for Android | [Firefox 96.0.3](https://www.firefox.com/en-US/firefox/96.0.3/releasenotes/) · [Firefox for Android 96.3.1](https://github.com/mozilla-mobile/fenix/releases/tag/v96.3.1) |
 
 On the earlier optimized single-query build, 106 of the 144 E2E cases passed on the first run. The remaining 38 timed out while waiting for the Google sign-in popup during a network interruption. All 38 passed when rerun on the same build. The six historical flows at Chromium 100, Firefox 102 and Windows WebKit 15.4, 510 unit/component tests and 188 Rules/integration cases also passed locally.
 
@@ -225,10 +249,10 @@ For the historical matrix, install trusted matching binaries and Playwright driv
 
 | Windows engine | Historical installation | Matching driver |
 |---|---|---|
-| Chromium 96.0.4641.0 | Chromium revision 920619, executable `chrome-win/chrome.exe` | [playwright-core 1.15.1](https://www.npmjs.com/package/playwright-core/v/1.15.1) |
-| Firefox 96.0.1 with Playwright automation | Firefox revision 1316, executable `firefox/firefox.exe` | [playwright-core 1.19.1](https://www.npmjs.com/package/playwright-core/v/1.19.1) |
+| **Chromium 96.0.4641.0** | Chromium revision 920619, executable `chrome-win/chrome.exe` | [playwright-core 1.15.1](https://www.npmjs.com/package/playwright-core/v/1.15.1) |
+| **Firefox 96.0.1 with Playwright automation** | Firefox revision 1316, executable `firefox/firefox.exe` | [playwright-core 1.19.1](https://www.npmjs.com/package/playwright-core/v/1.19.1) |
 
-On the optimized demo build at the lower targets, all four desktop and touch-viewport scenarios passed on Chromium 96.0.4641.0 and Firefox 96.0.1. The bilingual print fixtures passed on both engines. Both engines also produced a Focus Shield score with a simulated camera and released its video track on close. The supporting Windows WebKit 15.4 probe passed both quiz-to-report scenarios with `crypto.randomUUID`, `Object.hasOwn` and `Array.prototype.at` disabled. This probe covers the application fallback paths. Native Safari 15.2 and Android device acceptance are tracked as V10 in the [audit register](AUDIT_REPORT.md).
+On the optimized demo build at the lower targets, all four desktop and touch-viewport scenarios passed on Chromium 96.0.4641.0 and Firefox 96.0.1. The bilingual print fixtures passed on both engines. Both engines also produced a Focus Shield score with a simulated camera and released its video track on close. The supporting Windows WebKit 15.4 probe passed both quiz-to-report scenarios with `crypto.randomUUID`, `Object.hasOwn` and `Array.prototype.at` disabled. This probe covers the application fallback paths. Desktop Chrome, native Safari and Android acceptance remain open under [V10](AUDIT_REPORT.md#unresolved-findings).
 
 Windows WebDriver probes on native Mozilla Firefox 96.0 and the final desktop patch, Firefox 96.0.3, completed language switching, Emulator sign-in, a persisted quiz and Profile report generation. Firefox 96.0.3 also produced a PDF through WebDriver, generated a Focus Shield score using a simulated camera and released the video track on close. Two regression scenarios on current Chromium covered personal learning and account isolation, and the Forum and Arena mutation flows.
 
@@ -286,13 +310,13 @@ Each run signs in through the local Google popup, confirms consent, opens Setup 
 
 | Median browser timing | Original | Updated single-query build |
 |---|---:|---:|
-| First usable sign-in | 754 ms | 633 ms |
+| **First usable sign-in** | 754 ms | 633 ms |
 | Sign-in control to editable Setup, including the popup | 3,184 ms | 2,691 ms |
-| Consent confirmation to editable Setup | 1,267 ms | 1,298 ms |
-| Returning learner to editable Setup | 1,383 ms | 1,297 ms |
-| Open report to first selectable row | 388 ms | 398 ms |
-| Setup to populated Dashboard | 665 ms | 727 ms |
-| Dashboard to selectable Playground topic | 497 ms | 467 ms |
+| **Consent confirmation to editable Setup** | 1,267 ms | 1,298 ms |
+| **Returning learner to editable Setup** | 1,383 ms | 1,297 ms |
+| **Open report to first selectable row** | 388 ms | 398 ms |
+| **Setup to populated Dashboard** | 665 ms | 727 ms |
+| **Dashboard to selectable Playground topic** | 497 ms | 467 ms |
 
 Every original Profile visit opened two watches and received 100 history documents before report selection. Every updated Profile visit received zero history documents before selection and exactly 50 documents on one watch after opening the report. The first-page delivery count fell by 50% on this fixture. Production billing depends on data, cache state and traffic.
 
@@ -310,10 +334,10 @@ The Focus Shield comparison uses a synthetic Chromium camera, the bundled Tensor
 
 | Five-minute camera session | Original scheduler | New scheduler, first run | New scheduler, repeat |
 |---|---:|---:|---:|
-| Processing callbacks | 8,975 | 372 | 372 |
-| Frames sampled for inference | 371 | 372 | 372 |
-| Aggregate browser CPU time | 1,196.1 s | 1,259.6 s | 1,200.1 s |
-| Close to ended track | 3.0 ms | 2.7 ms | 2.8 ms |
+| **Processing callbacks** | 8,975 | 372 | 372 |
+| **Frames sampled for inference** | 371 | 372 | 372 |
+| **Aggregate browser CPU time** | 1,196.1 s | 1,259.6 s | 1,200.1 s |
+| **Close to ended track** | 3.0 ms | 2.7 ms | 2.8 ms |
 
 The new scheduler eliminated 95.9% of polling callbacks. Both repeat runs retained the sampling cadence. Aggregate CPU use on this software-rendered setup ranged from 0.3% to 5.3% above baseline. The [session tests](../tests/focus-tracker-session.test.ts) also cover suspension and resumption, cancellation of pending work, permission loss, playback failures and tensor disposal.
 

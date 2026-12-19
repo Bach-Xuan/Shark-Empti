@@ -1,6 +1,6 @@
 # INTERFACE DESIGN
 
-<sub><strong>Shark Empti</strong> · v2.2.0</sub>
+<sub><strong>Shark Empti · v2.2.0</strong></sub>
 
 [Product requirements](PRD.md) · [learner journeys and acceptance criteria](PRD.md#journeys)
 
@@ -12,7 +12,7 @@ The [system architecture](ARCHITECTURE.md#data-boundaries) describes which data 
 
 ### NUMERIC INPUT
 
-Quiz, Practice and Arena share the [numeric answer field](../src/components/numeric-answer.tsx). Four fixed squares share one text field, a decimal keypad on mobile and one tab stop.
+Quiz, Practice and Arena share the [numeric answer field](../src/components/numeric-answer.tsx). **Four fixed squares** share one text field, a decimal keypad on mobile and **one tab stop**.
 
 - **Format.** A minus can appear once, only in the first square. The sign and decimal separator each take one square. Keep the zero in `-0,5` and `0.25`. Reject edits that would leave a separator without a digit before it or a misplaced minus. Preserve the typed separator. Allow one separator and enable submission only when the last character is a digit.
 - **Editing.** A tap selects a character for replacement and typing moves the highlight automatically. On touch devices, holding the first square for half a second while the field is empty enters a minus if the keypad lacks one.
@@ -20,21 +20,21 @@ Quiz, Practice and Arena share the [numeric answer field](../src/components/nume
 
 ### SKILL SCORES
 
-The [skill summary](../src/components/skill-summary.tsx) pairs numeric values with labels under the radar chart and in individual results and report previews. The radar uses a fixed 0–100 scale.
+The [skill summary](../src/components/skill-summary.tsx) pairs numeric values with labels under the radar chart and in individual results and report previews. The radar uses a **fixed 0–100 scale**.
 
 **Colour and print.** The [two lowest bands](../src/components/score-style.ts) use rose for critical scores below 40 and amber for warnings from 40 to below 65. Both use dark text over light tints in light mode and pale text over dark tints in dark mode. Skill rows include a localized label and printed tables use bold text and the label. Quiz percentages use the same color thresholds without an evidence penalty.
 
-**Evidence notes.** Place one localized note after the entire group, never on an axis or inside a score. Group the affected skills by actual reduction and identify estimates without direct observations separately. For averages show the number of affected attempts and the number contributing to each value. Legacy scores without metadata carry no inferred adjustment. See [scoring rules](TECHNICAL_DOCUMENTATION.md#ai-request-lifecycle).
+**Evidence notes.** Place one localized note **after the entire group**, never on an axis or inside a score. Group the affected skills by actual reduction and identify estimates without direct observations separately. For averages show the number of affected attempts and the number contributing to each value. *Legacy scores without metadata carry no inferred adjustment.* See [scoring rules](TECHNICAL_DOCUMENTATION.md#ai-request-lifecycle).
 
 ## SCREENS AND NAVIGATION
 
 | Surface | Primary action | Design considerations |
 |---|---|---|
-| Public home, About and service pages | Understand the service and decide whether to sign in | Render readable public text, a descriptive page heading and ordinary links. Keep contact, privacy and data controls discoverable. |
-| Setup, Quiz and Result | Choose a topic, answer questions and review feedback | Keep the active question and its answer controls together. Preserve the submitted answer during feedback, and expose a retry if saving fails. |
-| Dashboard and Playground | Find a topic to revisit, practise or review cards | Label the scope of loaded history. Keep missing measurements distinct from zero and retain bilingual topic identity when switching views. |
-| Forum, Arena and moderation | Discuss a topic or complete a community challenge | Show the state of the current user's reaction separately from the public count. Keep the Arena answer key private until the server accepts the submission. |
-| Profile, account data and receipt | Review learning records or exercise data rights | Data controls have their own route. Give export, deletion confirmation and receipt status distinct labels and recovery actions. |
+| **Public home, About and service pages** | Understand the service and decide whether to sign in | Render readable public text, a descriptive page heading and ordinary links. Keep contact, privacy and data controls discoverable. |
+| **Setup, Quiz and Result** | Choose a topic, answer questions and review feedback | Keep the active question and its answer controls together. Preserve the submitted answer during feedback, and expose a retry if saving fails. |
+| **Dashboard and Playground** | Find a topic to revisit, practise or review cards | Label the scope of loaded history. Keep missing measurements distinct from zero and retain bilingual topic identity when switching views. |
+| **Forum, Arena and moderation** | Discuss a topic or complete a community challenge | Show the state of the current user's reaction separately from the public count. Keep the Arena answer key private until the server accepts the submission. |
+| **Profile, account data and receipt** | Review learning records or exercise data rights | Data controls have their own route. Give export, deletion confirmation and receipt status distinct labels and recovery actions. |
 
 Login and registration enable the age confirmation once the guest form can receive input. The first check enables the Google button. Setup makes topic entry available before warming learning history. Dashboard and Playground share that history when the learner switches views. Resorting Forum posts retains the learner’s confirmed reaction indicators.
 
@@ -73,11 +73,11 @@ The profile report uses a printable article under the document body. Printing hi
 
 | State | What the learner sees and can do |
 |---|---|
-| Loading | A skeleton that follows the route layout. A stalled reader offers an explicit retry. |
-| Empty or partial | An empty state after a successful read. Summaries and searches describe the pages already loaded. |
-| Editing or saving | The typed draft and pending action remain visible. Prevent duplicate submissions and acknowledge a save after persistence. |
-| Error | Describe the affected action in the active language, keep recoverable input and offer an appropriate retry. Keep credentials and provider payloads private. |
-| Recovery or completion | Resume owner-scoped work when available. Use the original save identity after response loss. Distinguish an unavailable receipt from a temporary read failure. |
+| **Loading** | A skeleton that follows the route layout. A stalled reader offers an explicit retry. |
+| **Empty or partial** | An empty state after a successful read. Summaries and searches describe the pages already loaded. |
+| **Editing or saving** | The typed draft and pending action remain visible. Prevent duplicate submissions and acknowledge a save after persistence. |
+| **Error** | Describe the affected action in the active language, keep recoverable input and offer an appropriate retry. Keep credentials and provider payloads private. |
+| **Recovery or completion** | Resume owner-scoped work when available. Use the original save identity after response loss. Distinguish an unavailable receipt from a temporary read failure. |
 
 Focus Shield’s launcher stays disabled until the panel can open on the first activation. Tracking starts when the learner enables **Tracking Mode** and grants camera permission. The camera preview plays continuously between score updates. Hiding the preview keeps tracking active. Minimizing pauses sampling and keeps the camera available to resume. Closing the panel releases the camera. Show its active state, stop control and recovery message. Describe its score as experimental. AI feedback should identify what the learner can practise and acknowledge uncertainty. [Data and AI contracts](backend.json)
 
@@ -85,4 +85,4 @@ Focus Shield’s launcher stays disabled until the panel can open on the first a
 
 Trace one complete task with keyboard and touch, in both themes and languages. Check the visible focus indicator, accessible name, error announcement, text wrapping, loading state and recovery after failure. Exercise the affected flow on the configured browser matrix, including mobile viewport constraints. Record the engine, version, environment and result for any compatibility claim.
 
-The [validation guide](VALIDATION.md) covers browser, accessibility and print checks. [Configuration](CONFIGURATION.md) describes the build environment. The [audit register](AUDIT_REPORT.md) lists open and resolved findings. See the [project overview](../README.md) for product scope.
+**Review the rendered report** in both languages. Compare chart labels with their table values and inspect page breaks in print preview. *An enabled print button confirms only that the report is ready to print.* See the [browser and device checks](VALIDATION.md#v10-browser-and-device-coverage) for the evidence to record. [Configuration](CONFIGURATION.md) describes the build environment. The [audit register](AUDIT_REPORT.md) lists open and resolved findings. See the [project overview](../README.md) for product scope.

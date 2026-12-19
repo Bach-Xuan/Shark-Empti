@@ -1,10 +1,10 @@
-# PROJECT OVERVIEW
+# SHARK EMPTI · V2.2.0
 
-<sub><strong>Shark Empti</strong> · v2.2.0</sub>
+<strong>PROJECT OVERVIEW</strong>
 
 [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/Bach-Xuan/badge.svg)](https://hub.xerj.org/contributors/Bach-Xuan)
 
-**Shark Empti** is a bilingual learning platform for quizzes, guided feedback, focused practice and peer discussion. Learners can review previous attempts and choose what to practise next. AI feedback is an estimate and should be checked independently.
+**Shark Empti** is a **bilingual learning platform** for quizzes, guided feedback, focused practice and peer discussion. Learners can review previous attempts and choose what to practise next. *AI feedback is an estimate and should be checked independently.*
 
 ## RECOGNITION
 
@@ -25,7 +25,7 @@ Next.js 16, React 19, TypeScript 6, Firebase Auth/Firestore, OpenRouter, Tailwin
 
 ## QUICK START
 
-Use Node **24.x** and npm, a Firebase project with a Web App, Firestore and Google Authentication. AI needs an OpenRouter key; server mutations need Firebase Admin credentials. Integration/browser tests require JDK 21 and Playwright browsers.
+Use Node **24.x** and npm, a Firebase project with a Web App, Firestore and Google Authentication. AI needs an **OpenRouter key**; server mutations need **Firebase Admin credentials**. Integration/browser tests require JDK 21 and Playwright browsers.
 
 ```powershell
 npm ci
@@ -36,7 +36,7 @@ if (-not (Test-Path -LiteralPath .env)) {
 npm run dev
 ```
 
-Open [localhost:9002](http://localhost:9002). `npm ci` may replace `node_modules`; use the existing npm lockfile rather than mixing package managers. The [configuration guide](docs/CONFIGURATION.md) covers Firebase, OpenRouter, environment variables, authorized domains, Rules and deployment. Browser-visible `NEXT_PUBLIC_*` values are not secrets; never put Admin credentials or the OpenRouter key there.
+Open [localhost:9002](http://localhost:9002). `npm ci` may replace `node_modules`; use the existing npm lockfile rather than mixing package managers. The [configuration guide](docs/CONFIGURATION.md) covers Firebase, OpenRouter, environment variables, authorized domains, Rules and deployment. Browser-visible `NEXT_PUBLIC_*` values are not secrets; **never put Admin credentials or the OpenRouter key there.**
 
 ## DEVELOPMENT AND VALIDATION
 
@@ -65,7 +65,7 @@ Start with the [product requirements](docs/PRD.md) for scope, acceptance criteri
 | **Understand the product** | [System architecture](docs/ARCHITECTURE.md) · [Application flows](docs/FLOW.md) · [Interface design](docs/DESIGN.md) |
 | **Inspect implementation** | [Technical reference](docs/TECHNICAL_DOCUMENTATION.md) · [AI system prompts](docs/AI_PROMPTS.md) · [Backend data map](docs/backend.json) |
 | **Configure and operate** | [Configuration](docs/CONFIGURATION.md) · [Account operations](docs/ACCOUNT_OPERATIONS.md) |
-| **Verify release readiness** | [Validation guide](docs/VALIDATION.md) · [Audit report](docs/AUDIT_REPORT.md) · [Verification matrix](docs/VERIFICATION.md) |
+| **Verify release readiness** | [Validation guide](docs/VALIDATION.md) · [Audit report](docs/AUDIT_REPORT.md) · [Verification matrix](docs/VERIFICATION.md) · [Outstanding recovery and browser checks](docs/VALIDATION.md#recovery-and-browser-scope) |
 
 The [CI matrix](docs/VALIDATION.md#prerequisites-and-isolation) distinguishes pull request checks from release checks. Review the [runner requirements](docs/CONFIGURATION.md#ci-action-governance) and [browser security policy](docs/CONFIGURATION.md#browser-security-policy) before deployment.
 

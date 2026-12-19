@@ -1,8 +1,8 @@
 # PRODUCT REQUIREMENTS
 
-<sub><strong>Shark Empti</strong> · v2.2.0</sub>
+<sub><strong>Shark Empti · v2.2.0</strong></sub>
 
-Shark Empti helps learners practise a topic, review mistakes and choose what to study next in English or Vietnamese. This document defines **product scope**, **acceptance criteria** and **release gates**.
+Shark Empti helps learners practise a topic, review mistakes and choose what to study next in **English or Vietnamese**. This document defines **product scope**, **acceptance criteria** and **release gates**.
 
 Start with the [project overview](../README.md). For implementation details, see the [architecture](ARCHITECTURE.md), [technical reference](TECHNICAL_DOCUMENTATION.md) and [data map](backend.json). The [validation guide](VALIDATION.md) distinguishes requirements from verified results.
 
@@ -10,13 +10,13 @@ Start with the [project overview](../README.md). For implementation details, see
 
 | User | Need | Boundary |
 |---|---|---|
-| Visitor | Understand the service, eligibility, privacy and support options before signing in | Public information must work without Firebase initialization or camera access. |
-| Learner | Complete a study session, recover interrupted work, review evidence and practise again | Learning requires an authenticated identity and current service acknowledgement. Learners self-declare eligibility at age 16 or above. |
-| Community member | Discuss a problem or attempt a shared exam | Public records expose only approved fields. Posting, reactions, submissions and reports require server admission. |
-| Account owner | Obtain a copy of data, request deletion and follow progress | Account controls remain reachable if learning setup fails. A receipt grants limited status access. |
-| Moderator or operator | Process reports, maintain availability and recover data | Privileged decisions require server checks. Restore uses an isolated target and a deletion reconciliation step. |
+| **Visitor** | Understand the service, eligibility, privacy and support options before signing in | Public information must work without Firebase initialization or camera access. |
+| **Learner** | Complete a study session, recover interrupted work, review evidence and practise again | Learning requires an authenticated identity and current service acknowledgement. Learners self-declare eligibility at age 16 or above. |
+| **Community member** | Discuss a problem or attempt a shared exam | Public records expose only approved fields. Posting, reactions, submissions and reports require server admission. |
+| **Account owner** | Obtain a copy of data, request deletion and follow progress | Account controls remain reachable if learning setup fails. A receipt grants limited status access. |
+| **Moderator or operator** | Process reports, maintain availability and recover data | Privileged decisions require server checks. Restore uses an isolated target and a deletion reconciliation step. |
 
-Shark Empti does not provide accredited assessment, medical attention monitoring, a cash wallet or a general-purpose messaging service. Shark Coins are symbolic. AI and Focus Shield estimates must be presented with their limits. Contact links open the learner’s email client. An outbound mail provider is outside this scope.
+Shark Empti does not provide accredited assessment, medical attention monitoring, a cash wallet or a general-purpose messaging service. *Shark Coins are symbolic.* **AI and Focus Shield estimates** must be presented with their limits. Contact links open the learner’s email client. *An outbound mail provider is outside this scope.*
 
 <a id="journeys"></a>
 
@@ -26,16 +26,16 @@ Use the [flow guide](FLOW.md) for entry points, HTTP methods and retry transitio
 
 | ID | Journey | Observable acceptance criteria |
 |---|---|---|
-| R01 | Visit → sign in → acknowledge | The visitor can switch language and theme. A learner can retry failed initialization. Changing accounts clears the previous learner’s view and drafts. Direct protected requests enforce consent. |
-| R02 | Setup → Quiz → Result | Accept a clear interdisciplinary objective, adapt it to the learner’s grade and supply necessary data and prerequisite formulas. Validate topic, count and timer before generation. Respect exclusions, language, question type and the selected cognitive level. Across Quiz, Practice and Arena, accept integer and decimal short answers fitting [four fixed, auto-advancing squares](DESIGN.md#answer-entry-and-skill-estimates), including any minus and decimal point or comma. Allow a single minus only in the first square. Require digits on both sides of the decimal separator, including the leading zero in `-0.5`. Request a decimal keypad on mobile, block paste and drops, and submit only through the answer button. State any required rounding precision in the question. Mixed concentrates on Application with more weight on the two lower levels than on the two higher ones. Restore the original timer in the same tab. A failed save keeps answers and retry identity. Replaying an accepted result creates no duplicate. |
-| R03 | Result → review → Shark Guru | Preserve a completed result when feedback fails. Recover feedback for the same attempt without rewriting answers. Preserve chat through review and clear it on retake. Follow the [five scoring bands](TECHNICAL_DOCUMENTATION.md#ai-request-lifecycle) and retain the initial band from eight observations. Cap unobserved estimates at 39. Distinguish critical and warning scores in both themes and name affected skills below the scores or chart. Keep the quiz score unchanged. Shark Guru responds to the current task and avoids personal profiling or invented metrics. |
-| R04 | Dashboard → Playground | Charts identify the loaded history scope. A recommendation opens the relevant practice or flashcard topic. Hold the selected topic and count through generation. Target relevant mistakes from loaded history when available and use concept practice otherwise. Shuffle independent active-recall cards with at most three consecutive cards of one form. Retry failed archive writes without duplicating records. |
-| R05 | Notes → Profile → report | Both editors wait for a confirmed note and preserve local text on conflict. Owners can reload or explicitly overwrite the latest revision. Preview, copy and print respect the selected sessions in both languages. |
-| R06 | Forum → discussion → moderation | A retry cannot duplicate a post. Failed reactions restore confirmed state and explain recovery. Reports stay private. Removed parents cannot expose orphaned public comments. |
-| R07 | Arena → start → submit → ranking | Keep answer keys and scoring on the server. Withhold coaching during answering. A repeated submission returns the accepted result without another ranking or reward. Late or ineligible attempts cannot earn ranked credit. |
-| R08 | Focus Shield → opt in → stop | Request camera access only after user action. Run inference locally, pause sampling while hidden and release tracks on close. Denial leaves the study flow available. |
-| R09 | Data controls → export or delete → receipt | Require recent authentication for sensitive jobs. Enforce deletion barriers, bounded access to export parts and minimal receipt status. Resume interrupted work from a durable checkpoint. |
-| R10 | Backup → isolated restore → reconciliation | Verify counts, identities and deletion exclusions. Rehearse an interrupted Auth import on a fresh staging-scale target and measure recovery against the four-hour objective before acceptance. |
+| R01 | **Visit → sign in → acknowledge** | The visitor can switch language and theme. A learner can retry failed initialization. Changing accounts clears the previous learner’s view and drafts. Direct protected requests enforce consent. |
+| R02 | **Setup → Quiz → Result** | Accept a clear interdisciplinary objective, adapt it to the learner’s grade and supply necessary data and prerequisite formulas. Validate topic, count and timer before generation. Respect exclusions, language, question type and the selected cognitive level. Across Quiz, Practice and Arena, accept integer and decimal short answers fitting [four fixed, auto-advancing squares](DESIGN.md#answer-entry-and-skill-estimates), including any minus and decimal point or comma. Allow a single minus only in the first square. Require digits on both sides of the decimal separator, including the leading zero in `-0.5`. Request a decimal keypad on mobile, block paste and drops, and submit only through the answer button. State any required rounding precision in the question. Mixed concentrates on Application with more weight on the two lower levels than on the two higher ones. Restore the original timer in the same tab. A failed save keeps answers and retry identity. Replaying an accepted result creates no duplicate. |
+| R03 | **Result → review → Shark Guru** | Preserve a completed result when feedback fails. Recover feedback for the same attempt without rewriting answers. Preserve chat through review and clear it on retake. Follow the [five scoring bands](TECHNICAL_DOCUMENTATION.md#ai-request-lifecycle) and retain the initial band from eight observations. Cap unobserved estimates at 39. Distinguish critical and warning scores in both themes and name affected skills below the scores or chart. Keep the quiz score unchanged. Shark Guru responds to the current task and avoids personal profiling or invented metrics. |
+| R04 | **Dashboard → Playground** | Charts identify the loaded history scope. A recommendation opens the relevant practice or flashcard topic. Hold the selected topic and count through generation. Target relevant mistakes from loaded history when available and use concept practice otherwise. Shuffle independent active-recall cards with at most three consecutive cards of one form. Retry failed archive writes without duplicating records. |
+| R05 | **Notes → Profile → report** | Both editors wait for a confirmed note and preserve local text on conflict. Owners can reload or explicitly overwrite the latest revision. Preview, copy and print respect the selected sessions in both languages. |
+| R06 | **Forum → discussion → moderation** | A retry cannot duplicate a post. Failed reactions restore confirmed state and explain recovery. Reports stay private. Removed parents cannot expose orphaned public comments. |
+| R07 | **Arena → start → submit → ranking** | Keep answer keys and scoring on the server. Withhold coaching during answering. A repeated submission returns the accepted result without another ranking or reward. Late or ineligible attempts cannot earn ranked credit. |
+| R08 | **Focus Shield → opt in → stop** | Request camera access only after user action. Run inference locally, pause sampling while hidden and release tracks on close. Denial leaves the study flow available. |
+| R09 | **Data controls → export or delete → receipt** | Require recent authentication for sensitive jobs. Enforce deletion barriers, bounded access to export parts and minimal receipt status. Resume interrupted work from a durable checkpoint. |
+| R10 | **Backup → isolated restore → reconciliation** | Verify counts, identities and deletion exclusions. Rehearse an interrupted Auth import on a fresh staging-scale target and measure recovery against the four-hour objective before acceptance. |
 
 <a id="system-contracts"></a>
 
@@ -53,9 +53,9 @@ Use the [flow guide](FLOW.md) for entry points, HTTP methods and retry transitio
 
 | Gate | Required evidence |
 |---|---|
-| Behaviour | Exercise success, denial, interruption and recovery for affected journeys with non-empty fixtures. Check cross-account isolation and replay of sensitive writes. |
-| Experience | Review bilingual copy, keyboard access, focus, touch layouts, loading, empty and failure states. Compare bundle and browser samples under the same conditions. |
-| Privacy | Inspect public build artifacts, browser requests, cookies and browser storage. Distinguish Firebase Web configuration and user credentials from privileged secrets. |
-| Operations | Verify the deployed environment, provider configuration, indexes and worker delivery separately. Use exact browser and device evidence for minimum-version support. |
+| **Behaviour** | Exercise success, denial, interruption and recovery for affected journeys with non-empty fixtures. Check cross-account isolation and replay of sensitive writes. |
+| **Experience** | Review bilingual copy, keyboard access, focus, touch layouts, loading, empty and failure states. Compare bundle and browser samples under the same conditions. |
+| **Privacy** | Inspect public build artifacts, browser requests, cookies and browser storage. Distinguish Firebase Web configuration and user credentials from privileged secrets. |
+| **Operations** | Verify the deployed environment, provider configuration, indexes and worker delivery separately. Use exact browser and device evidence for minimum-version support. |
 
-The [validation guide](VALIDATION.md) records procedures and evidence limits. The [verification matrix](VERIFICATION.md) maps each finding to its regression or inspection source. The [audit register](AUDIT_REPORT.md) tracks unresolved and resolved findings. A local test cannot establish hosted acceptance. For a scope change, update the affected journey and criteria here, then reconcile the flow, design, data contracts, configuration and validation evidence in the same change. Record any outstanding acceptance gap in the register.
+The [validation guide](VALIDATION.md) records procedures and evidence limits. The [verification matrix](VERIFICATION.md) maps each finding to its regression or inspection source. The [audit register](AUDIT_REPORT.md) tracks unresolved and resolved findings. For **R10**, use the [interrupted restore checkpoints](VALIDATION.md#v09-recovery-time) to assess recovery time. For **browser support**, match each [native test result](VALIDATION.md#v10-browser-and-device-coverage) to the requested version and device. *A local test cannot establish hosted acceptance.* For a scope change, update the affected journey and criteria here, then reconcile the flow, design, data contracts, configuration and validation evidence in the same change. Record any outstanding acceptance gap in the register.

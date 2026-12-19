@@ -1,10 +1,10 @@
 # AI SYSTEM PROMPTS
 
-<sub><strong>Shark Empti</strong> · v2.2.0</sub>
+<sub><strong>Shark Empti · v2.2.0</strong></sub>
 
 [Product requirements](PRD.md) · [Learning flows](FLOW.md) · [AI request lifecycle](TECHNICAL_DOCUMENTATION.md#ai-request-lifecycle) · [Operation limits](backend.json)
 
-Each of the seven blocks contains the full system message assembled by the [operation registry](../src/ai/operation-registry.ts) and the [OpenRouter adapter](../src/ai/openrouter.ts), including the shared role and the final JSON instruction. The adapter sends the result schema, user payload and any conversation messages separately. The [model settings](../src/ai/config/model.ts) select `openai/gpt-6-luna` with medium reasoning effort.
+Each of the seven blocks contains the **full system message** assembled by the [operation registry](../src/ai/operation-registry.ts) and the [OpenRouter adapter](../src/ai/openrouter.ts), including the shared role and the final JSON instruction. The adapter sends the result schema, user payload and any conversation messages *separately*. The [model settings](../src/ai/config/model.ts) select `openai/gpt-6-luna` with **medium reasoning effort**.
 
 1. [Academic Validation](#academic-validation)
 2. [Generate Questions](#generate-questions)
@@ -187,7 +187,7 @@ For legacy difficulty labels, keep the requested level and vary the reasoning re
 
 ### MIXED COUNTS
 
-Keep the five rows in the order shown in [Generate Questions](#generate-questions). Replace the parenthesized counts with the numbers in the requested row. Zero-count levels remain in the prompt.
+Keep the **five difficulty levels** in the order shown in [Generate Questions](#generate-questions). Replace the parenthesized counts with the numbers in the requested row. Zero-count levels remain in the prompt.
 
 | Questions | Application | Comprehension | Recognition | Advanced Application | Master |
 |---:|---:|---:|---:|---:|---:|
