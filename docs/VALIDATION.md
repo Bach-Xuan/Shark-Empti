@@ -239,9 +239,9 @@ The [project targets](../README.md#browser-compatibility) describe minimum brows
 
 | Browser | Desktop target | Android | iOS and iPadOS |
 |---|---|---|---|
-| **Chrome / Chromium** | 96+ on Windows, macOS and Linux | 96+ | Chrome 96+ |
+| **Chrome / Chromium** | 96+ on Windows, macOS and Linux | 96+ | 96+ |
 | **Safari** | 15.2+ on macOS | — | 15.2+ |
-| **Firefox** | 96+ on Windows, macOS and Linux | 96+ | Firefox 96+ |
+| **Firefox** | 96+ on Windows, macOS and Linux | 96+ | 96+ |
 
 **Apple mobile browsers.** [Chrome for iOS](https://chromereleases.googleblog.com/2021/12/) and [Firefox for iOS](https://support.mozilla.org/en-US/kb/whats-new-firefox-ios-version-96) have independent app versions. On [iOS and iPadOS 15.2+](https://webkit.org/blog/12140/new-webkit-features-in-safari-15-2/), the baseline uses system WebKit for all three apps. See [Chromium’s iOS web layer](https://chromium.googlesource.com/chromium/src/+/main/ios/web/README.md) and [Mozilla’s engine overview](https://blog.mozilla.org/en/mozilla/internet-policy/apple-ios-browser-engine-rules/). The Chrome entry on Apple devices refers to the app. It does not establish Blink support. Likewise, Firefox on these devices does not establish Gecko coverage.
 
