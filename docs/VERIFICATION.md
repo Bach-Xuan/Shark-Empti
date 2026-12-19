@@ -1,6 +1,8 @@
-# Audit verification matrix · Shark Empti **v2.2.0**
+# VERIFICATION MATRIX
 
-Use the [product requirements](PRD.md) to identify the intended behaviour and the [audit register](AUDIT_REPORT.md) for status. This matrix gives the condition to verify and the test, implementation or operational record to inspect for each finding. A source link alone does not certify a test run. The [validation guide](VALIDATION.md) records measured results, prerequisites and coverage limits. The [flow guide](FLOW.md) connects these checks to user journeys.
+<sub><strong>Shark Empti</strong> · v2.2.0</sub>
+
+Find an ID in the [audit report](AUDIT_REPORT.md), then use the corresponding row to identify the expected behaviour and supporting evidence. See [product requirements](PRD.md) for acceptance criteria and [validation](VALIDATION.md) for test conditions and limitations.
 
 | ID | Verification condition | Evidence or inspection target |
 |---|---|---|

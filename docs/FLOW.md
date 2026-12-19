@@ -1,12 +1,22 @@
-# Application and operational flows · Shark Empti **v2.2.0**
+# APPLICATION FLOWS
+
+<sub><strong>Shark Empti</strong> · v2.2.0</sub>
 
 [Product requirements](PRD.md) · [journey acceptance criteria](PRD.md#journeys)
 
-This guide follows a learner, moderator or operator from an entry point to the resulting screen, stored record or recovery action. The same Quiz interface serves two different journeys. A personal quiz writes learning history. An Arena attempt sends answers to the server for scoring and may update a public ranking.
+Follow each action from the interface to its stored result and recovery path. **Personal quizzes** write learning history. **Arena attempts** use the same interface, but the server grades the answers and determines ranking eligibility.
 
 For field definitions, collection paths and component ownership, see the [backend data map](backend.json) and [technical documentation](TECHNICAL_DOCUMENTATION.md). The [system architecture](ARCHITECTURE.md) maps the components behind these flows. The [interface design guide](DESIGN.md) describes how these flows appear to learners.
 
-## Entry, identity and consent
+| On this page | Sections |
+|---|---|
+| **Learning** | [Entry, identity and consent](#entry-identity-and-consent) · [Personal learning](#personal-learning) · [AI requests and recovery](#ai-requests-and-recovery) |
+| **Community** | [Community and moderation](#community-and-moderation) · [Account data, workers and recovery](#account-data-workers-and-recovery) |
+| **Operations** | [HTTP route index](#http-route-index) · [Operator and development workflows](#operator-and-development-workflows) |
+
+---
+
+## ENTRY, IDENTITY AND CONSENT
 
 | Entry point | What happens | Next step or recovery |
 |---|---|---|
@@ -18,16 +28,16 @@ For field definitions, collection paths and component ownership, see the [backen
 
 Language and theme start with the preferences cookie and synchronize between tabs. Language changes affect labels and available bilingual feedback. Learner-authored text stays in its original language. [Route providers](../src/components/route-providers.tsx) · [Auth and bootstrap](../src/firebase/auth-provider.tsx) · [Consent UI](../src/components/service-consent.tsx) · [Preferences](../src/components/app-preferences.tsx)
 
-## Personal learning
+## PERSONAL LEARNING
 
 ```mermaid
 ---
 config:
   look: classic
   flowchart:
-    nodeSpacing: 30
-    rankSpacing: 28
-    curve: monotoneY
+    nodeSpacing: 42
+    rankSpacing: 46
+    curve: basis
 ---
 flowchart TD
     accTitle: Personal quiz and save recovery
@@ -35,10 +45,10 @@ flowchart TD
 
     Setup("Choose quiz settings")
     Validate{"Topic valid?"}
-    Quiz("Take quiz<br/>Request feedback")
+    Quiz("Answer questions<br/>Request AI feedback")
     Save("Save attempt")
-    Retry("Retry same save")
-    Result("Review result")
+    Retry("Retry with the same ID")
+    Result(["Review results"])
     FollowUp("History, Flashcards<br/>or Practice")
 
     Setup --> Validate
@@ -51,14 +61,15 @@ flowchart TD
     Result --> FollowUp
     Result -.->|Retake| Quiz
 
-    classDef learner fill:#dbeafe,stroke:#3b82f6,color:#172554,stroke-width:2px;
-    classDef decision fill:#ede9fe,stroke:#8b5cf6,color:#2e1065,stroke-width:2px;
-    classDef saved fill:#ccfbf1,stroke:#0d9488,color:#134e4a,stroke-width:2px;
-    classDef retry fill:#fef3c7,stroke:#d97706,color:#451a03,stroke-width:2px;
+    classDef learner fill:#E0F2FE,stroke:#0369A1,color:#082F49,stroke-width:2px;
+    classDef decision fill:#EDE9FE,stroke:#6D28D9,color:#2E1065,stroke-width:2px;
+    classDef saved fill:#CCFBF1,stroke:#0F766E,color:#042F2E,stroke-width:2px;
+    classDef retry fill:#FEF3C7,stroke:#B45309,color:#451A03,stroke-width:2px;
     class Setup,Quiz,FollowUp learner;
     class Validate decision;
     class Save,Result saved;
     class Retry retry;
+    linkStyle default stroke:#64748B,stroke-width:1.6px;
 ```
 
 1. **Configure the quiz.** Setup collects the topic, optional subject and grade, question type, difficulty, count, exclusions and optional time limit. It checks the numeric settings, snapshots the form and requests academic validation. A clear interdisciplinary objective is eligible. Grade guides the examples and prerequisite knowledge. Questions supply the necessary data and any prerequisite formula the learner needs. A conflict returns a reason and a genuinely ambiguous topic prompts one clarification in Setup. The [generation instructions](TECHNICAL_DOCUMENTATION.md#ai-request-lifecycle) distinguish the cognitive level from the question format. A new attempt gets a UUID.
@@ -81,7 +92,7 @@ flowchart TD
 
 [History reader](../src/hooks/use-history.ts) · [Dashboard](../src/components/dashboard-view.tsx) · [Playground](../src/components/playground-view.tsx) · [Chat](../src/components/ai-chatbot.tsx) · [Report selection](../src/hooks/use-profile-report.ts) · [Focus session](../src/components/focus-tracker-session.ts)
 
-### Leaving, returning and retrying
+### LEAVING, RETURNING AND RETRYING
 
 | Event | Where the learner resumes |
 |---|---|
@@ -93,7 +104,7 @@ flowchart TD
 
 [Draft storage](../src/lib/draft-storage.ts) · [Draft schemas](../src/lib/learning-drafts.ts) · [Paged reads](../src/hooks/use-paged-collection.ts) · [Feature help](../src/components/feature-help.tsx) · [Error boundary](../src/components/error-boundary.tsx)
 
-## AI requests and recovery
+## AI REQUESTS AND RECOVERY
 
 The [complete system prompts](AI_PROMPTS.md) include the selected difficulty, mixed counts and language variants.
 
@@ -117,11 +128,11 @@ The [complete system prompts](AI_PROMPTS.md) include the selected difficulty, mi
 config:
   sequence:
     diagramMarginX: 18
-    actorMargin: 34
-    width: 112
+    actorMargin: 48
+    width: 142
     height: 46
     mirrorActors: false
-    messageMargin: 28
+    messageMargin: 36
     actorFontSize: 16
     messageFontSize: 15
 ---
@@ -129,20 +140,23 @@ sequenceDiagram
     accTitle: AI generation and recovery after response loss
     accDescr: The browser creates a generation and requests an attempt. The server claims it in Firestore, calls OpenRouter, and persists the result or retry decision. The browser checks the ledger through the API after a lost response.
 
+    autonumber
     participant Browser
     participant API as Generation API
     participant Ledger as Firestore ledger
     participant Model as OpenRouter
 
     rect rgba(59, 130, 246, 0.10)
+        Note over Browser,Ledger: Register the request
         Browser->>API: Create with a stable ID
         API->>Ledger: Create or replay
         API-->>Browser: Generation status
     end
     rect rgba(139, 92, 246, 0.12)
+        Note over API,Model: Run one attempt
         Browser->>API: Request an attempt
         API->>Ledger: Claim and reserve quota
-        API->>Model: Call one model
+        API->>Model: Request structured output
         Model-->>API: Output or failure
         API->>Ledger: Finalize with matching lease
     end
@@ -159,7 +173,7 @@ Production generation creation requires `AI_GENERATION_PROTOCOL_ENABLED=true`. T
 
 [Operation registry](../src/ai/operation-registry.ts) · [Client recovery](../src/ai/client.ts) · [Generation store](../src/ai/generation-store.ts) · [Provider adapter](../src/ai/openrouter.ts)
 
-## Community and moderation
+## COMMUNITY AND MODERATION
 
 | Journey | Execution and outcome |
 |---|---|
@@ -175,7 +189,7 @@ Production generation creation requires `AI_GENERATION_PROTOCOL_ENABLED=true`. T
 
 <a id="account-data-workers-and-recovery"></a>
 
-## Account data, workers and recovery
+## ACCOUNT DATA, WORKERS AND RECOVERY
 
 1. **Request.** The owner opens Account data, reviews job availability and reauthenticates with Google. Export and deletion use a request UUID. Deletion also requires explicit confirmation. The transaction records the job and, for deletion, writes the account lock and deletion journal. The UI offers a deletion receipt to save locally.
 2. **Dispatch.** The server reserves delivery credits and publishes a job ID and environment to QStash. The internal endpoint verifies the signature, destination and environment. A worker claims job and global leases, processes bounded batches and checkpoints its cursor. Quota pressure can move a job to `waiting_quota`. The signed maintenance sweep revisits due work.
@@ -188,7 +202,7 @@ The worker advances a durable job from `queued` to `running`. A partial step che
 
 [Account controls](../src/components/account-data-controls.tsx) · [Receipt](../src/components/account-receipt.tsx) · [Polling](../src/lib/account-polling.ts) · [Job store](../src/lib/jobs/store.ts) · [Account worker](../src/lib/jobs/account-worker.ts)
 
-## HTTP route index
+## HTTP ROUTE INDEX
 
 Paths below are relative to `/api`. Browser reads of public projections and owner learning data also use the Firebase client directly under [Firestore Rules](../firestore.rules).
 
@@ -215,7 +229,7 @@ Paths below are relative to `/api`. Browser reads of public projections and owne
 
 <a id="operator-and-development-workflows"></a>
 
-## Operator and development workflows
+## OPERATOR AND DEVELOPMENT WORKFLOWS
 
 | Workflow | Trigger, work and completion |
 |---|---|

@@ -1,8 +1,12 @@
-# Product requirements · Shark Empti **v2.2.0**
+# PRODUCT REQUIREMENTS
 
-Shark Empti helps learners practise a topic, understand their mistakes and choose what to study next in English or Vietnamese. This document governs product scope and acceptance criteria. The [project overview](../README.md) introduces the product. The [architecture](ARCHITECTURE.md), [technical contracts](TECHNICAL_DOCUMENTATION.md) and [data map](backend.json) describe how it works. Executable schemas, Rules and source determine current behaviour. A requirement here is not evidence that a release has passed it.
+<sub><strong>Shark Empti</strong> · v2.2.0</sub>
 
-## Users and scope
+Shark Empti helps learners practise a topic, review mistakes and choose what to study next in English or Vietnamese. This document defines **product scope**, **acceptance criteria** and **release gates**.
+
+Start with the [project overview](../README.md). For implementation details, see the [architecture](ARCHITECTURE.md), [technical reference](TECHNICAL_DOCUMENTATION.md) and [data map](backend.json). The [validation guide](VALIDATION.md) distinguishes requirements from verified results.
+
+## USERS AND SCOPE
 
 | User | Need | Boundary |
 |---|---|---|
@@ -16,7 +20,7 @@ Shark Empti does not provide accredited assessment, medical attention monitoring
 
 <a id="journeys"></a>
 
-## Journeys and acceptance criteria
+## JOURNEYS AND ACCEPTANCE CRITERIA
 
 Use the [flow guide](FLOW.md) for entry points, HTTP methods and retry transitions. The [design guide](DESIGN.md) defines layout, interaction and recovery patterns.
 
@@ -35,7 +39,7 @@ Use the [flow guide](FLOW.md) for entry points, HTTP methods and retry transitio
 
 <a id="system-contracts"></a>
 
-## System and data requirements
+## SYSTEM AND DATA REQUIREMENTS
 
 - **Identity and persistence.** Firebase Auth identifies the owner. Firestore Rules constrain browser access. Next.js validates protected requests and rechecks authorization inside business transactions. History, practice and flashcards use stable record IDs. Keep private records separate from versioned public projections.
 - **AI.** The server owns the OpenRouter key and fixes all seven operations to `openai/gpt-6-luna` with medium reasoning effort. Use the [system prompts](AI_PROMPTS.md) and validate input and output per operation. Each eligible attempt makes at most one provider call. Bound retries, respect cancellation and recover a lost response from the owner’s ledger before retrying.
@@ -45,7 +49,7 @@ Use the [flow guide](FLOW.md) for entry points, HTTP methods and retry transitio
 
 <a id="release-gates"></a>
 
-## Release and change control
+## RELEASE AND CHANGE CONTROL
 
 | Gate | Required evidence |
 |---|---|

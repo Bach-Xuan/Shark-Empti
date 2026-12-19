@@ -1,10 +1,12 @@
-# Account Jobs and Spark Operations · Shark Empti **v2.2.0**
+# ACCOUNT OPERATIONS
+
+<sub><strong>Shark Empti</strong> · v2.2.0</sub>
 
 [Product requirements](PRD.md) · [account and recovery requirements R09–R10](PRD.md#journeys)
 
-Export/deletion and backup require `ACCOUNT_JOBS_ENABLED=true` and valid server settings; local tests do not establish operational readiness. See [configuration](CONFIGURATION.md) and [validation](VALIDATION.md). The [interface design guide](DESIGN.md) covers learner-facing states and interactions.
+**Prerequisites.** Export, deletion and backup require `ACCOUNT_JOBS_ENABLED=true` and valid [server settings](CONFIGURATION.md). Retention has its own switch. Review the [validation evidence](VALIDATION.md) before enabling jobs and the [interface states](DESIGN.md) when investigating a learner report.
 
-## Provision separate environments
+## PROVISION SEPARATE ENVIRONMENTS
 
 1. Create a separate Firebase Spark staging project with its own Auth, Firestore, Web config and service account; use Google sign-in, restrict domains and review access. Never point Emulator fixtures at real data.
 2. Create an [Upstash account](https://console.upstash.com/), verify email, enable available MFA and select QStash Free. Store its token and current/next signing keys as server secrets.
@@ -17,7 +19,7 @@ Export/deletion and backup require `ACCOUNT_JOBS_ENABLED=true` and valid server 
 9. Create one hourly QStash POST per environment to `https://<matching-origin>/api/internal/jobs`, body `{"jobId":"maintenance","environment":"staging"}` (or production), with three retries. Verify signatures and reject altered bodies, wrong destination/environment and expired signatures.
 10. Enable staging jobs, complete [acceptance checks](#acceptance-gates) and prepare a production canary; an enabled flag does not prove readiness.
 
-## Free-tier budget
+## FREE-TIER BUDGET
 
 [QStash Free](https://upstash.com/pricing/qstash) publishes 1,000 deliveries/day including retries. Four credits per publication cover the initial delivery plus three retries: daily allocations are 500 production, 100 staging and 192 for two hourly schedules, leaving 208 for overhead. Limits are soft, both environments share quota, and delayed retries may cross days; verify recovery bursts and reduce allocations if needed. It is not a hard cap. Queue messages contain only job ID/environment; Firestore checkpoints survive queue failure, and quota rejection becomes `waiting_quota` without upgrading the plan.
 
@@ -27,7 +29,7 @@ Account controls and the public receipt poll active jobs every 12 seconds and qu
 
 When a newly issued receipt is held by the current controls and Auth is rejected, the UI can continue with minimal receipt-only deletion status and disable mutations. The independent public receipt page uses the saved/file credential without initializing a signed-in account. Receipt IDs are checked against returned status, and replacing a file cancels old status work and rejects slower prior file selections. An unavailable/expired receipt is distinguished from a transport failure; a transport failure does not set a job's business status to failed. Receipt identifiers remain out of URLs. These local recovery contracts do not establish provider delivery or production recovery targets.
 
-## API and state contract
+## API AND STATE CONTRACT
 
 The [architecture guide](ARCHITECTURE.md#recovery-boundaries) places account jobs in the application's recovery model. The [account flow](FLOW.md#account-data-workers-and-recovery) traces the owner request through dispatch, processing, status and recovery.
 
@@ -45,20 +47,20 @@ States: `queued`, `running`, `waiting_quota`, `ready`, `completed`, `failed`. Pe
 config:
   look: classic
   flowchart:
-    nodeSpacing: 28
-    rankSpacing: 28
-    curve: monotoneY
+    nodeSpacing: 42
+    rankSpacing: 46
+    curve: basis
 ---
 flowchart TD
     accTitle: Account job delivery and recovery
     accDescr: Account requests create a job and enqueue delivery. The maintenance schedule revisits due work. The worker verifies delivery, claims the lease, processes a batch and saves progress. Owners and deletion receipts read status through the API.
 
     Request("Account request<br/>Recent sign-in")
-    State("Firestore<br/>Job and cursor")
+    State[("Firestore<br/>Job and cursor")]
     Sweep("Signed maintenance")
     Queue("QStash delivery")
-    Work("Worker<br/>Verify and process")
-    Status("Owner or receipt status")
+    Work("Verify delivery<br/>Claim lease and process batch")
+    Status("Check status<br/>Owner or receipt")
 
     Request -->|Create job| State
     Request -->|Enqueue| Queue
@@ -68,19 +70,20 @@ flowchart TD
     Work -.->|Continue if needed| Queue
     State --> Status
 
-    classDef client fill:#dbeafe,stroke:#3b82f6,color:#172554,stroke-width:2px;
-    classDef server fill:#ede9fe,stroke:#8b5cf6,color:#2e1065,stroke-width:2px;
-    classDef data fill:#ccfbf1,stroke:#0d9488,color:#134e4a,stroke-width:2px;
-    classDef delivery fill:#fef3c7,stroke:#d97706,color:#451a03,stroke-width:2px;
+    classDef client fill:#E0F2FE,stroke:#0369A1,color:#082F49,stroke-width:2px;
+    classDef server fill:#EDE9FE,stroke:#6D28D9,color:#2E1065,stroke-width:2px;
+    classDef data fill:#CCFBF1,stroke:#0F766E,color:#042F2E,stroke-width:2px;
+    classDef delivery fill:#FEF3C7,stroke:#B45309,color:#451A03,stroke-width:2px;
     class Request,Status client;
     class Work server;
     class State data;
     class Sweep,Queue delivery;
+    linkStyle default stroke:#64748B,stroke-width:1.6px;
 ```
 
 Authenticated creation/list/status/download calls consume account traffic admission before body or private resource work, including invalid, missing and replayed requests. Owner read controls remain available before consent and under deletion/maintenance barriers; creation retains recent-auth and backup protection. Receipt-only status checks the 43-character base64url HMAC format before database access and uses a separate global token bucket without storing credential identifiers or depending on an Auth user. Its capacity/refill matches the global account-traffic policy; the buckets are distinct. Admission and Auth work still consume resources, so these provisional limits are not an edge abuse-control or spending guarantee. See [traffic contracts](TECHNICAL_DOCUMENTATION.md#forum-moderation-and-account-controls).
 
-## Export and deletion inventory
+## EXPORT AND DELETION INVENTORY
 
 Exports use paged `showMissing` traversal. Deletion queries descendant document names, including those under missing parents. Report exports omit other members’ identifiers. Moderators receive their decision metadata separately from private reporter submissions. Deletion anonymizes `decidedBy` and retains only the queue control needed to reverse an active hide when its reporter is erased. `src/lib/jobs/catalog.ts` inventories attributable Auth identity/claims, profile/private learning, Forum/Arena, answer keys/backups, rankings, AI/sessions, reports/archives, requests, attributable receipts and budgets. Exclude credentials, secrets and others’ private data. Export is paged live reading, not an atomic snapshot. Opaque legacy receipts without `ownerUid` cannot be attributed; reconcile them and rely on bounded expiry before complete self-service acceptance.
 
@@ -100,7 +103,7 @@ Owner reaction views live in `users/{uid}/forumReactions`; private Arena pointer
 
 <a id="retention-on-spark"></a>
 
-## Retention on Spark
+## RETENTION ON SPARK
 
 Set `RETENTION_ENABLED=true` for Firestore-only cleanup with `JOB_ENVIRONMENT`, `JOBS_BASE_URL` and QStash credentials/signing keys. It does not require B2 or enable account jobs/backups. Account jobs also enable retention. Configure the same signed hourly maintenance schedule; AI enablement alone does not schedule cleanup. Expired AI generations are denied even before physical deletion. Cleanup rechecks each expiry transactionally so renewed quota/budget records survive.
 
@@ -110,7 +113,7 @@ AI/session lifetime is 24 hours; request receipts seven days; export processing 
 
 <a id="backup-and-isolated-restore"></a>
 
-## Backup and isolated restore
+## BACKUP AND ISOLATED RESTORE
 
 The scheduler reserves four internal delivery credits per dispatch, covering the first send and up to three retries. The credit transaction and the worker both check the job's processing deadline. The sweep moves overdue backups and exports into terminal cleanup and gives due deletions first access to the five dispatch slots. Unfinished deletions remain eligible after the original deadline. Provider billing is measured separately. Deploy the account-job indexes alongside the scheduler. The expiry query combines two job kinds with three pending states, yielding six of the 30 disjunctions supported in Firestore Standard edition. [Firestore query limits](https://firebase.google.com/docs/firestore/query-data/queries#limits_on_or_queries)
 
@@ -146,7 +149,7 @@ For a stalled deletion, inspect the private job status, last successful cursor a
 
 <a id="acceptance-gates"></a>
 
-## Acceptance gates
+## ACCEPTANCE GATES
 
 Run `npm run test:recovery` separately from other Emulator tasks. The [recovery fixture](../scripts/restore-recovery.ts) uses synthetic encrypted parts in memory, interrupts the second Auth batch, rejects reuse of the partial target and starts again on an empty project. It verifies Google provider identity, custom claims, history timestamps and deletions on both sides of the import. See [local timing and limits](VALIDATION.md#local-release-checks) and [V09](AUDIT_REPORT.md). The separate `npm run test:restore` command exercises the native Emulator export and import format.
 

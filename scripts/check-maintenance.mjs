@@ -109,7 +109,8 @@ const counts = { Open: 0, Resolved: 0 };
 let sectionStatus;
 for (const line of audit.split(/\r?\n/)) {
   if (line.startsWith('## ')) {
-    sectionStatus = line.endsWith('Unresolved Findings') ? 'Open' : line.endsWith('Resolved Findings') ? 'Resolved' : undefined;
+    const heading = line.slice(3).trim().toLowerCase();
+    sectionStatus = heading === 'unresolved findings' ? 'Open' : heading === 'resolved findings' ? 'Resolved' : undefined;
   }
   if (!/^\| [MFDSNPV]\d+ \|/.test(line)) continue;
   const [, id, title, status, date] = line.split('|').map(cell => cell.trim());

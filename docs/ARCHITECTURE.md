@@ -1,19 +1,21 @@
-# System Architecture · Shark Empti **v2.2.0**
+# SYSTEM ARCHITECTURE
+
+<sub><strong>Shark Empti</strong> · v2.2.0</sub>
 
 [Product requirements](PRD.md) · [product architecture requirements](PRD.md#system-contracts)
 
-Shark Empti is a Next.js App Router application with Firebase for identity and persistence, OpenRouter for learning assistance, and optional background services for account data operations. This guide maps the runtime components, the boundaries between them, and the recovery model for work that spans requests.
+The browser runs the learning interface. Next.js handles protected requests, Firebase manages identity and persistence, and OpenRouter provides AI assistance. The diagram shows which services communicate directly and where background work resumes.
 
-## System overview
+## SYSTEM OVERVIEW
 
 ```mermaid
 ---
 config:
   look: classic
   flowchart:
-    nodeSpacing: 30
-    rankSpacing: 42
-    curve: monotoneY
+    nodeSpacing: 42
+    rankSpacing: 46
+    curve: basis
 ---
 flowchart TD
     accTitle: Shark Empti runtime dependencies
@@ -21,10 +23,10 @@ flowchart TD
 
     Browser("Browser<br/>React UI")
     App("Next.js<br/>Pages, APIs and worker")
-    Firebase("Firebase<br/>Auth and Firestore")
+    Firebase[("Firebase<br/>Auth and Firestore")]
     Model("OpenRouter")
     Queue("QStash")
-    Storage("Private Backblaze B2")
+    Storage[("Private B2 storage")]
 
     Browser -->|Pages and API calls| App
     Browser -->|Auth and SDK under Rules| Firebase
@@ -34,14 +36,15 @@ flowchart TD
     Queue -.->|Signed delivery| App
     App -->|Encrypted artifacts| Storage
 
-    classDef client fill:#dbeafe,stroke:#3b82f6,color:#172554,stroke-width:2px;
-    classDef server fill:#ede9fe,stroke:#8b5cf6,color:#2e1065,stroke-width:2px;
-    classDef data fill:#ccfbf1,stroke:#0d9488,color:#134e4a,stroke-width:2px;
-    classDef external fill:#fef3c7,stroke:#d97706,color:#451a03,stroke-width:2px;
+    classDef client fill:#E0F2FE,stroke:#0369A1,color:#082F49,stroke-width:2px;
+    classDef server fill:#EDE9FE,stroke:#6D28D9,color:#2E1065,stroke-width:2px;
+    classDef data fill:#CCFBF1,stroke:#0F766E,color:#042F2E,stroke-width:2px;
+    classDef external fill:#FEF3C7,stroke:#B45309,color:#451A03,stroke-width:2px;
     class Browser client;
     class App server;
     class Firebase,Storage data;
     class Model,Queue external;
+    linkStyle default stroke:#64748B,stroke-width:1.6px;
 ```
 
 The root layout renders the initial theme and language from a preference cookie. The page proxy attaches the resource policy and passes the response nonce to the renderer. The route provider loads Firebase on application routes. Public information pages can render independently of Firebase. Dashboard, Playground, math rendering and Focus Shield load their feature code when needed. Focus Shield uses camera permission and bundled TensorFlow assets for inference in the browser.
@@ -50,7 +53,7 @@ The root layout renders the initial theme and language from a preference cookie.
 
 <a id="data-boundaries"></a>
 
-## Identity, ownership and data boundaries
+## IDENTITY, OWNERSHIP AND DATA BOUNDARIES
 
 Firebase Auth provides the learner identity. The application bootstraps the profile and checks the server-owned service acknowledgement before opening signed-in learning surfaces. Account-data controls have a separate entry point so owners can reach them when learning setup is incomplete. Protected API operations verify Firebase ID tokens and apply the authorization and admission checks for that operation. Server-side Firebase Admin access depends on these route and transaction checks. Browser SDK access depends on Firestore Rules.
 
@@ -66,7 +69,7 @@ Firebase Auth provides the learner identity. The application bootstraps the prof
 
 <a id="recovery-boundaries"></a>
 
-## Work that spans requests
+## WORK THAT SPANS REQUESTS
 
 | Flow | Durable record and recovery |
 |---|---|
@@ -79,7 +82,7 @@ Firebase Auth provides the learner identity. The application bootstraps the prof
 
 <a id="environments-and-evidence"></a>
 
-## Environments and verification
+## ENVIRONMENTS AND VERIFICATION
 
 The [discovery policy](CONFIGURATION.md#public-discovery) shares the same public page inventory across the sitemap and Markdown summary. Page metadata and crawler instructions control discovery. They cannot authorize a read. The [release checks](VALIDATION.md#local-release-checks) cover this boundary and the browser credential boundary separately.
 

@@ -1,16 +1,28 @@
-# Validation and Test Guide · Shark Empti **v2.2.0**
+# VALIDATION GUIDE
+
+<sub><strong>Shark Empti</strong> · v2.2.0</sub>
 
 [Product requirements](PRD.md) · [release evidence requirements](PRD.md#release-gates)
 
-This guide explains how to run the repository's built-in checks and interpret their results. The [architecture overview](ARCHITECTURE.md#environments-and-evidence) identifies the services and environments these checks cover. [Configuration](CONFIGURATION.md) covers setup, [technical documentation](TECHNICAL_DOCUMENTATION.md) describes behavior, [account operations](ACCOUNT_OPERATIONS.md) covers operational drills, and the [audit register](AUDIT_REPORT.md) records outstanding concerns. A local pass applies to the tested source, configuration and environment; it does not establish deployed, live-provider or physical-device behavior. The [interface design guide](DESIGN.md) covers learner-facing states and interactions.
+Use this guide to select checks, run them in the appropriate [environment](ARCHITECTURE.md#environments-and-evidence) and interpret the results. The [verification matrix](VERIFICATION.md) maps each [audit finding](AUDIT_REPORT.md) to its evidence.
+
+**Evidence boundary.** A local pass applies to the tested source and configuration. Deployment, live inference and physical devices require separate checks.
 
 <a id="local-release-checks"></a>
 
-## Local release checks
+| On this page | Sections |
+|---|---|
+| **Preparation** | [Local release checks](#local-release-checks) · [Flow regression coverage](#flow-regression-coverage) · [Prerequisites and isolation](#prerequisites-and-isolation) |
+| **Checks** | [Static, unit and integration checks](#static-unit-and-integration-checks) · [Optimized build and browser matrix](#optimized-build-and-browser-matrix) · [Performance and dependency checks](#performance-and-dependency-checks) |
+| **Review** | [Live and operational verification](#live-and-operational-verification) · [Results and cleanup](#results-and-cleanup) |
+
+---
+
+## LOCAL RELEASE CHECKS
 
 Use the [verification matrix](VERIFICATION.md) to locate the check for each audit ID. Maintenance enforces one linked row per finding, consistent register totals, working local references and links in both directions between [product requirements](PRD.md) and the Markdown guides. A link identifies evidence to inspect. It cannot establish that the corresponding deployment passed.
 
-### Build and credential boundary
+### BUILD AND CREDENTIAL BOUNDARY
 
 1. Run `npm run check:configuration`, `npm run build` and `npm run check:public-build` with the release Web settings. Keep server secrets out of the output. The [scanner](../scripts/scan-public-build.mjs) requires compiled JavaScript, inspects `.next/static`, `public` and any `dist`, `build` or `out` directories, and fails on unexpected key signatures, private keys, privileged or unclassified HS256 tokens and browser SDK overrides. It decodes JWT payloads for classification only.
 2. Use a separate `npm run build:demo` and run the [credential regression](../tests/e2e/credential-boundary.spec.ts) in the optimized desktop Chromium suite. The fresh browser context opens a DevTools Protocol network session. Sign-in, consent, question generation, answer submission, history and contact must all be exercised. Inspect request headers and bodies, cookies and both Web Storage areas. The contact test prevents the external mail client from opening. The application provides a `mailto:` link and has no outbound email API.
@@ -24,13 +36,13 @@ Across the optimized desktop suite, 21 cases passed initially and the CSP blocke
 
 The Emulator session uses learner ID tokens. Firebase manages sign-in persistence. Same-tab recovery can contain readable learner answers in session storage for up to 24 hours. Preferences, roadmap progress and a narrowly scoped deletion-status receipt may persist in the browser. These mechanisms have separate lifetimes and permissions. The credential check does not certify that the browser retains no personal data or inspect every IndexedDB entry.
 
-### Recovery and browser scope
+### RECOVERY AND BROWSER SCOPE
 
 For V09, `npm run test:recovery` uses 111 encrypted parts with 1,000 synthetic identities and 10,000 history records. A local run took **121.398 seconds** from the injected Auth interruption through fresh-target verification and fence release. After two exclusions, 998 identities and 9,980 records remained. The separate native Auth and Firestore Emulator export and import drill also passed. The clock includes rejection of the partial target and reconciliation of a later deletion. It excludes cloud provisioning, B2 transport, staging quotas, DNS cutover and reopening traffic. The [four-hour staging objective](ACCOUNT_OPERATIONS.md#backup-and-isolated-restore) remains unverified.
 
 For V10, all four desktop and touch-viewport scenarios passed on Chromium 96.0.4641.0 and Firefox 96.0.1. Both historical engines also passed the English and Vietnamese print fixtures. A separate synthetic canvas stream produced a score and ended after the user closed Focus Shield in each engine. The [minimum-engine procedure](#optimized-build-and-browser-matrix) separates automated engine coverage from branded releases, native devices, camera hardware and actual printer output. A touch viewport and a changed user agent do not establish Android or iOS support.
 
-### Performance review
+### PERFORMANCE REVIEW
 
 The review prioritized frequently changed quiz, coaching and Arena paths and high-impact identity, recovery and dependency boundaries. The old lock returned 39 advisory entries including 35 blocking entries. The refreshed lock returned zero active entries for 1,410 package instances. A clean install, dependency-tree check and [consumer regressions](../tests/dependency-overrides.test.ts) accompany the update. This is a registry snapshot, not a permanent assurance.
 
@@ -41,7 +53,15 @@ The review prioritized frequently changed quiz, coaching and Arena paths and hig
 | Create | 194.45 / 220.46 | 116.08 / 128.68 |
 | Replay | 167.47 / 182.25 | 90.62 / 101.57 |
 
-The [query comparison](../scripts/query-comparison.mjs) alternates five pairs at each size. Median full reads versus 50-document pages took 32.29 versus 27.86 ms at 100 documents, 93.19 versus 18.90 ms at 1,000 and 447.26 versus 58.75 ms at 10,000. The largest fixture returned 588,891 versus 2,841 serialized bytes. These are local Admin SDK observations. The Arena ranking query orders by score, duration and document ID before taking ten rows. Forum reaction lookups group target hashes into bounded sets. No index change was needed for the revised admission reads by document ID. Only a deployed check can establish index availability.
+The [query comparison](../scripts/query-comparison.mjs) alternates five pairs at each size. The table shows median latency from local Admin SDK runs.
+
+| Documents | Full read (ms) | 50-document page (ms) |
+|---:|---:|---:|
+| 100 | 32.29 | 27.86 |
+| 1,000 | 93.19 | 18.90 |
+| 10,000 | 447.26 | 58.75 |
+
+At 10,000 documents, the full response contained **588,891 bytes** and the page contained **2,841 bytes**. The Arena ranking query orders by score, duration and document ID before taking ten rows. Forum reaction lookups group target hashes into bounded sets. No index change was needed for the revised admission reads by document ID. Only a deployed check can establish index availability.
 
 With dependencies held constant, the route comparison measured Arena entry scripts of 343,305 and 325,037 gzip bytes respectively. Forum changed from 348,585 to 348,583 bytes. Its principal change concerns layout stability and reaction feedback. See [performance procedures](#performance-and-dependency-checks) for comparison controls.
 
@@ -58,7 +78,7 @@ The final demo build, including the later camera scheduling and retake styling c
 
 Forum and Arena shifted less during initialization. Arena transferred less decoded JavaScript but recorded higher LCP in both conditions. Forum’s median input-to-two-frame time rose from 51.0 to 64.3 ms cold and 53.0 to 61.3 ms warm. This includes automation overhead. The one-second observation window and small sequential samples support local comparisons only. Field CLS, INP and device percentiles require separate measurement.
 
-## Flow regression coverage
+## FLOW REGRESSION COVERAGE
 
 The following checks exercise the [application flows](FLOW.md) recorded in the audit.
 
@@ -98,7 +118,7 @@ Firebase Emulator tests exercise local transactions. Hosted provider delivery, d
 
 <a id="prerequisites-and-isolation"></a>
 
-## Prerequisites and isolation
+## PREREQUISITES AND ISOLATION
 
 Run the integration and browser suites in separate Emulator invocations, as the npm scripts do. Integration tests deliberately exhaust shared request budgets. Reusing that database for a browser run can make consent return HTTP 429 before the flow under test starts.
 
@@ -133,7 +153,7 @@ if ($null -eq $previousJavaOptions) { Remove-Item Env:JAVA_TOOL_OPTIONS } else {
 
 This forces the JDK socket fallback for that shell only. Restore any pre-existing `JAVA_TOOL_OPTIONS` after testing. See [local troubleshooting](CONFIGURATION.md#local-troubleshooting).
 
-## Static, unit and integration checks
+## STATIC, UNIT AND INTEGRATION CHECKS
 
 ```powershell
 npm run lint
@@ -168,7 +188,7 @@ The projection inventory must precede cutover. Regression fixtures include unrec
 
 <a id="optimized-build-and-browser-matrix"></a>
 
-## Optimized build and browser matrix
+## OPTIMIZED BUILD AND BROWSER MATRIX
 
 On the local optimized demo, Chromium, Firefox and WebKit reloaded About with a fresh nonce and a no-store response, retained the selected language and accepted another language change after hydration. For hosted verification, request the published page twice at the same URL, compare script nonces with each response policy and inspect the CDN cache result. Check versioned script URLs separately for immutable caching.
 
@@ -244,7 +264,7 @@ Production HTTP smoke checks public HTML, metadata, response headers, API authen
 
 <a id="performance-and-dependency-checks"></a>
 
-## Performance and dependency checks
+## PERFORMANCE AND DEPENDENCY CHECKS
 
 | Command | Purpose and interpretation |
 |---|---|
@@ -258,7 +278,7 @@ Production HTTP smoke checks public HTML, metadata, response headers, API authen
 
 For comparisons, keep Node, dependency graph, fixture data, viewport, cache state and sampling method consistent. Report sample count, font transfer and regressions. Small-sample p95 can be the largest sample; navigation load is not LCP, and CDP node counts alone do not prove a memory leak. Refresh dependency data before making current advisory claims.
 
-### Authentication, history, Forum and camera measurements
+### AUTHENTICATION, HISTORY, FORUM AND CAMERA MEASUREMENTS
 
 Optimized demo builds on Windows used Chromium 151, local Auth and Firestore Emulators, the same lockfile and five fresh browser contexts per build. The baseline at `ddd489e` used 120 sessions split evenly between original ISO strings and native timestamps. The updated fixture represents those 120 sessions after conversion. The builds were measured in separate runs. Differences in small-sample wall-clock times also reflect local scheduling.
 
@@ -301,7 +321,7 @@ The installed dependency graph passed `npm ls --all` on Node 24.22.3. TypeScript
 
 <a id="live-and-operational-verification"></a>
 
-## Live and operational verification
+## LIVE AND OPERATIONAL VERIFICATION
 
 The configured Firestore project's learning-date inventory contained 58 convertible records. The backfill converted all 58, and an independent scan found 58 native timestamps, zero legacy values and zero invalid dates. Each stored instant matched its original value in the encrypted, field-only recovery snapshot. Other projects require their own inventory.
 
@@ -313,6 +333,6 @@ For educational evaluation, sample Vietnamese and English items by subject, diff
 
 <a id="results-and-cleanup"></a>
 
-## Results and cleanup
+## RESULTS AND CLEANUP
 
 Record command, source/build fingerprint, environment, test counts, skips, failure/retry details and relevant limitations in the appropriate official release record. Exclude credentials, private data and raw provider responses. Follow [maintenance and generated artifacts](CONFIGURATION.md#maintenance-and-generated-artifacts): preview cleanup with `-- --dry-run`, retain useful evidence before removal, and remove temporary builds, results, coverage, reports, traces, screenshots and logs after review. Keep official tests, licenses, installed runtimes and credentials. Never follow linked directories when cleaning.

@@ -1,4 +1,6 @@
-# Shark Empti system prompts
+# AI SYSTEM PROMPTS
+
+<sub><strong>Shark Empti</strong> · v2.2.0</sub>
 
 [Product requirements](PRD.md) · [Learning flows](FLOW.md) · [AI request lifecycle](TECHNICAL_DOCUMENTATION.md#ai-request-lifecycle) · [Operation limits](backend.json)
 
@@ -12,7 +14,7 @@ Each of the seven blocks contains the full system message assembled by the [oper
 6. [Personalized Quiz Feedback](#personalized-quiz-feedback)
 7. [AI Coaching Chatbot](#ai-coaching-chatbot)
 
-## Academic Validation
+## ACADEMIC VALIDATION
 
 [`academic-validation`](../src/ai/flows/academic-validation-flow.ts)
 
@@ -29,7 +31,7 @@ For a non-academic topic or clear subject conflict, return isValid=false and a b
 Return only a JSON object matching the requested result. Do not use Markdown fences or add prose.
 ```
 
-## Generate Questions
+## GENERATE QUESTIONS
 
 [`generate-questions`](../src/ai/flows/generate-questions-flow.ts) · Mixed, 10 questions · [Other levels and counts](#question-variants)
 
@@ -56,7 +58,7 @@ Use these item counts exactly. Label each item with its actual level, never Mixe
 Return only a JSON object matching the requested result. Do not use Markdown fences or add prose.
 ```
 
-## Generate Flashcards
+## GENERATE FLASHCARDS
 
 [`generate-flashcards`](../src/ai/flows/generate-flashcards-flow.ts)
 
@@ -71,7 +73,7 @@ Use $...$ inline or $$...$$ for displayed notation. Escape backslashes in JSON.
 Return only a JSON object matching the requested result. Do not use Markdown fences or add prose.
 ```
 
-## Generate Practice
+## GENERATE PRACTICE
 
 [`generate-practice`](../src/ai/flows/generate-practice-flow.ts)
 
@@ -90,7 +92,7 @@ For each item, solve it independently, rule out alternatives and check the expla
 Return only a JSON object matching the requested result. Do not use Markdown fences or add prose.
 ```
 
-## Short Answer Analysis
+## SHORT ANSWER ANALYSIS
 
 [`short-answer-analysis`](../src/ai/flows/short-answer-analysis-flow.ts) · Compatibility operation for explanations. Interactive grading uses the [numeric comparator](../src/lib/arena-scoring.ts).
 
@@ -104,7 +106,7 @@ Use the supplied isCorrect. Confidence measures certainty in the explanation. If
 Return only a JSON object matching the requested result. Do not use Markdown fences or add prose.
 ```
 
-## Personalized Quiz Feedback
+## PERSONALIZED QUIZ FEEDBACK
 
 [`personalized-quiz-feedback`](../src/ai/flows/personalized-quiz-feedback-flow.ts)
 
@@ -125,7 +127,7 @@ Only label strengths or weaknesses for groups with at least 8 relevant answers. 
 Return only a JSON object matching the requested result. Do not use Markdown fences or add prose.
 ```
 
-## AI Coaching Chatbot
+## AI COACHING CHATBOT
 
 [`ai-coaching-chatbot`](../src/ai/flows/ai-coaching-chatbot-flow.ts) · Vietnamese · [English](#chat-language)
 
@@ -143,47 +145,47 @@ Requested language: vi.
 Return only a JSON object matching the requested result. Do not use Markdown fences or add prose.
 ```
 
-## Question variants
+## QUESTION VARIANTS
 
 The [question generator](../src/ai/flows/generate-questions-flow.ts) changes the text after `Cognitive level:` and before the blank line preceding the final JSON instruction. The main block uses the default setup of ten Mixed questions. For a single level, replace the entire allocation paragraph and five rows with the corresponding line below.
 
-### Recognition
+### RECOGNITION
 
 ```text
 Use Recognition for every item and its difficulty field. Recall a fact, term or rule directly.
 ```
 
-### Comprehension
+### COMPREHENSION
 
 ```text
 Use Comprehension for every item and its difficulty field. Interpret an example, explain a relationship or distinguish related ideas.
 ```
 
-### Application
+### APPLICATION
 
 ```text
 Use Application for every item and its difficulty field. Use a familiar method in a concrete situation.
 ```
 
-### Advanced Application
+### ADVANCED APPLICATION
 
 ```text
 Use Advanced Application for every item and its difficulty field. Choose and combine steps to solve an unfamiliar problem.
 ```
 
-### Master
+### MASTER
 
 ```text
 Use Master for every item and its difficulty field. Synthesize ideas, evaluate competing approaches or test a boundary case within the grade and topic.
 ```
 
-### Legacy labels
+### LEGACY LABELS
 
 ```text
 For legacy difficulty labels, keep the requested level and vary the reasoning required within it.
 ```
 
-### Mixed counts
+### MIXED COUNTS
 
 Keep the five rows in the order shown in [Generate Questions](#generate-questions). Replace the parenthesized counts with the numbers in the requested row. Zero-count levels remain in the prompt.
 
@@ -240,7 +242,7 @@ Keep the five rows in the order shown in [Generate Questions](#generate-question
 | 49 | 17 | 13 | 8 | 8 | 3 |
 | 50 | 18 | 13 | 8 | 8 | 3 |
 
-## Chat language
+## CHAT LANGUAGE
 
 For English, replace only `Requested language: vi.` in the [chatbot prompt](#ai-coaching-chatbot) with the following line.
 
