@@ -1,6 +1,6 @@
 # VALIDATION GUIDE
 
-<sub><strong>Shark Empti · v2.2.0</strong></sub>
+<strong>SHARK EMPTI · V2.2.0</strong>
 
 [Product requirements](PRD.md) · [release evidence requirements](PRD.md#release-gates)
 

@@ -1,6 +1,6 @@
 # ACCOUNT OPERATIONS
 
-<sub><strong>Shark Empti · v2.2.0</strong></sub>
+<strong>SHARK EMPTI · V2.2.0</strong>
 
 [Product requirements](PRD.md) · [account and recovery requirements R09–R10](PRD.md#journeys)
 

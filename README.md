@@ -1,6 +1,6 @@
-# SHARK EMPTI · V2.2.0
+# SHARK EMPTI <sub> · V2.2.0</sub>
 
-<strong>PROJECT OVERVIEW</strong>
+## PROJECT OVERVIEW
 
 [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/Bach-Xuan/badge.svg)](https://hub.xerj.org/contributors/Bach-Xuan)
 
@@ -81,8 +81,8 @@ The interface supports Vietnamese and English; preferences persist between pages
 
 | Browser | Desktop target | Mobile target |
 |---|---|---|
-| Chrome / Chromium | Chrome Stable 96.0.4664.110 on Windows, macOS and Linux. Chrome Extended Stable 96.0.4664.174 on Windows and macOS. | Chrome 96.0.4664.104 for Android |
-| Safari | Safari 15.2 (build 17612.3.6 on macOS 12.1) | Safari on iOS 15.2.1 and iPadOS 15.2.1 |
-| Firefox | Firefox 96.0.3 | Firefox 96.3.1 for Android |
+| Chrome / Chromium | Chrome / Chromium 96+ on Windows, macOS and Linux. | Chrome / Chromium 96+ for Android |
+| Safari | Safari 15.2+ | Safari 15.2+ iOS and iPadOS |
+| Firefox | Firefox 96+ | Firefox 96+ for Android |
 
 The table lists the final releases in the minimum series for each channel and platform. Later browser series are also targets. [Browser release sources and test evidence](docs/VALIDATION.md#optimized-build-and-browser-matrix) identify the builds and environments verified for Shark Empti.

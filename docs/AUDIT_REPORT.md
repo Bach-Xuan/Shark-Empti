@@ -1,6 +1,6 @@
 # AUDIT REPORT
 
-<sub><strong>Shark Empti · v2.2.0</strong></sub>
+<strong>SHARK EMPTI · V2.2.0</strong>
 
 This register covers **108 findings**. **106 are resolved and 2 remain open.**
 

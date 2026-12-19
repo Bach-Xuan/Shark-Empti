@@ -1,6 +1,6 @@
 # INTERFACE DESIGN
 
-<sub><strong>Shark Empti · v2.2.0</strong></sub>
+<strong>SHARK EMPTI · V2.2.0</strong>
 
 [Product requirements](PRD.md) · [learner journeys and acceptance criteria](PRD.md#journeys)
 

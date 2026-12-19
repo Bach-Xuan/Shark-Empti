@@ -1,6 +1,6 @@
 # PRODUCT REQUIREMENTS
 
-<sub><strong>Shark Empti · v2.2.0</strong></sub>
+<strong>SHARK EMPTI · V2.2.0</strong>
 
 Shark Empti helps learners practise a topic, review mistakes and choose what to study next in **English or Vietnamese**. This document defines **product scope**, **acceptance criteria** and **release gates**.
 

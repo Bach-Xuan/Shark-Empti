@@ -1,6 +1,6 @@
 # TECHNICAL REFERENCE
 
-<sub><strong>Shark Empti · v2.2.0</strong></sub>
+<strong>SHARK EMPTI · V2.2.0</strong>
 
 [Product requirements](PRD.md) · [system and data requirements](PRD.md#system-contracts)
 

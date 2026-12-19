@@ -1,6 +1,6 @@
 # VERIFICATION MATRIX
 
-<sub><strong>Shark Empti · v2.2.0</strong></sub>
+<strong>SHARK EMPTI · V2.2.0</strong>
 
 Find an ID in the [audit report](AUDIT_REPORT.md), then use the corresponding row to identify the **expected behaviour** and **supporting evidence**. See [product requirements](PRD.md) for acceptance criteria and [validation](VALIDATION.md) for test conditions and limitations.
 

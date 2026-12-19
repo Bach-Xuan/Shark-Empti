@@ -1,6 +1,6 @@
 # AI SYSTEM PROMPTS
 
-<sub><strong>Shark Empti · v2.2.0</strong></sub>
+<strong>SHARK EMPTI · V2.2.0</strong>
 
 [Product requirements](PRD.md) · [Learning flows](FLOW.md) · [AI request lifecycle](TECHNICAL_DOCUMENTATION.md#ai-request-lifecycle) · [Operation limits](backend.json)
 

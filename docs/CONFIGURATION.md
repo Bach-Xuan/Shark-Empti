@@ -1,6 +1,6 @@
 # CONFIGURATION
 
-<sub><strong>Shark Empti · v2.2.0</strong></sub>
+<strong>SHARK EMPTI · V2.2.0</strong>
 
 [Product requirements](PRD.md) · [product release gates](PRD.md#release-gates)
 
