@@ -81,8 +81,8 @@ The interface supports Vietnamese and English; preferences persist between pages
 
 | Browser | Desktop | Android | iOS and iPadOS |
 |---|---|---|---|
-| **Chrome / Chromium** | 96+ on Windows, macOS and Linux | 96+ | Chrome 96+ |
+| **Chrome / Chromium** | 96+ on Windows, macOS and Linux | 96+ | 96+ |
 | **Safari** | 15.2+ on macOS | — | 15.2+ |
-| **Firefox** | 96+ on Windows, macOS and Linux | 96+ | Firefox 96+ |
+| **Firefox** | 96+ on Windows, macOS and Linux | 96+ | 96+ |
 
 **iPhone and iPad.** The targets assume iOS 15.2+ or iPadOS 15.2+. Chrome and Firefox use the system WebKit engine at this baseline. Their version numbers refer to the browser apps. *These are compatibility targets.* See the [test results and remaining device checks](docs/VALIDATION.md#optimized-build-and-browser-matrix).
