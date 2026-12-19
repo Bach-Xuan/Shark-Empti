@@ -1,8 +1,8 @@
-# SHARK EMPTI <sub> · V2.2.0</sub>
-
-## PROJECT OVERVIEW
+# SHARK EMPTI · V2.2.0
 
 [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/Bach-Xuan/badge.svg)](https://hub.xerj.org/contributors/Bach-Xuan)
+
+## PROJECT OVERVIEW
 
 **Shark Empti** is a **bilingual learning platform** for quizzes, guided feedback, focused practice and peer discussion. Learners can review previous attempts and choose what to practise next. *AI feedback is an estimate and should be checked independently.*
 
