@@ -1,15 +1,23 @@
-import { expect, test } from '@playwright/test';
+import { devices, expect, test } from '@playwright/test';
 import { launchMinimumBrowser } from './installation';
 import { allowedVerificationRequest } from '../e2e/network-policy';
 import { serviceMessages } from '../../src/lib/i18n/service';
 import { translations } from '../../src/lib/translations';
 
 const origin = 'http://127.0.0.1:9002';
-const mobileUserAgents = {
-  chromium: 'Mozilla/5.0 (Linux; Android 12; Pixel 5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/96.0.0.0 Mobile Safari/537.36',
-  firefox: 'Mozilla/5.0 (Android 12; Mobile; rv:96.0) Gecko/96.0 Firefox/96.0',
-  webkit: 'Mozilla/5.0 (iPhone; CPU iPhone OS 15_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.2 Mobile/15E148 Safari/604.1',
-};
+// Derive the product version from the checked binary, not a pinned build.
+function mobileUserAgent(engine: 'chromium' | 'firefox' | 'webkit', version: string) {
+  const series = version.split('.').slice(0, 2).join('.');
+  if (engine === 'firefox') {
+    return `Mozilla/5.0 (Android 12; Mobile; rv:${series}) Gecko/${series} Firefox/${series}`;
+  }
+  if (engine === 'chromium') {
+    return devices['Pixel 5'].userAgent.replace(/Android [\d.]+/, 'Android 12').replace(/Chrome\/[\d.]+/, `Chrome/${version}`);
+  }
+  return devices['iPhone 13'].userAgent
+    .replace(/iPhone OS [\d_]+/, `iPhone OS ${series.replace('.', '_')}`)
+    .replace(/Version\/[\d.]+/, `Version/${series}`);
+}
 
 for (const engine of ['chromium', 'firefox', 'webkit'] as const) {
   for (const mobile of [false, true]) {
@@ -18,10 +26,11 @@ for (const engine of ['chromium', 'firefox', 'webkit'] as const) {
       const browser = await launchMinimumBrowser(engine);
       try {
         info.annotations.push({ type: 'engine', description: browser.version() });
+        const userAgent = mobile ? mobileUserAgent(engine, browser.version()) : undefined;
         const context = await browser.newContext({
           viewport: mobile ? { width: 393, height: 851 } : { width: 1280, height: 900 },
           colorScheme: 'light', hasTouch: mobile, ...(engine !== 'firefox' ? { isMobile: mobile } : {}),
-          ...(mobile ? { userAgent: mobileUserAgents[engine] } : {}),
+          ...(mobile ? { userAgent } : {}),
         });
         context.setDefaultTimeout(25_000);
         await context.route('**/*', route => {
@@ -32,7 +41,7 @@ for (const engine of ['chromium', 'firefox', 'webkit'] as const) {
         const page = await context.newPage();
         page.on('pageerror', error => { errors.push(error.message); console.error('Browser page error:', error.message); });
         await page.goto(origin + '/contact');
-        if (mobile) expect(await page.evaluate(() => navigator.userAgent)).toBe(mobileUserAgents[engine]);
+        if (mobile) expect(await page.evaluate(() => navigator.userAgent)).toBe(userAgent);
         await page.locator('select').selectOption('vi');
         await expect.poll(() => page.locator('h1').textContent()).toBe(serviceMessages.vi.contact.title);
         await page.locator('select').selectOption('en');

@@ -55,11 +55,11 @@ The [recovery fixture](../scripts/restore-recovery.ts) runs with `npm run test:r
 
 #### V10 BROWSER AND DEVICE COVERAGE
 
-All four desktop and touch-viewport scenarios passed on `Chromium 96.0.4641.0` and `Firefox 96.0.1`. Both engines passed the English and Vietnamese print fixtures. A synthetic canvas stream produced a Focus Shield score and its video track ended on close.
+All four desktop and touch-viewport scenarios passed at the lower bounds of **Chromium 96+** and **Firefox 96+**. Both engines passed the English and Vietnamese print fixtures. A synthetic canvas stream produced a Focus Shield score and its video track ended on close.
 
 | Checkpoint | Evidence to record for each [target version](#optimized-build-and-browser-matrix) |
 |---|---|
-| **Environment** | Record the browser build, release channel, operating system, device and application build. Distinguish physical hardware from an emulated viewport. |
+| **Environment** | Record the browser family, target range, operating system and device. Test Chrome, Firefox and Safari separately on iPhone and iPad. Distinguish physical hardware from an emulated viewport. |
 | **Learning history** | Sign in, complete a quiz and reopen the saved attempt in Profile. Confirm that the report contains the selected session. |
 | **Print** | Record whether the print control becomes available, whether preview opens and whether the output preserves tables and page breaks. Identify PDF and physical output separately. |
 | **Camera** | Record permission handling, the first score after permission is granted and whether closing Focus Shield releases the camera. Identify synthetic streams explicitly. |
@@ -89,7 +89,7 @@ At 10,000 documents, the full response contained **588,891 bytes** and the page 
 
 With dependencies held constant, the route comparison measured Arena entry scripts of 343,305 and 325,037 gzip bytes respectively. Forum changed from 348,585 to 348,583 bytes. Its principal change concerns layout stability and reaction feedback. See [performance procedures](#performance-and-dependency-checks) for comparison controls.
 
-The final demo build, including the later camera scheduling and retake styling changes, measured **325,058** gzip bytes for Arena and **348,601** for Forum. The paired browser samples below isolate the preceding route changes. The baseline used application sources from `ada81f3` with the same installed dependencies as the candidate. The [comparison runner](../scripts/performance-comparison.mjs) exercised 60 guest navigations with empty demo data on Windows and Chromium 151 at 1280 × 800. Each route had five fresh contexts per build, each with one cold and one warm navigation. Entries show earlier → updated medians.
+The final demo build, including the later camera scheduling and retake styling changes, measured **325,058** gzip bytes for Arena and **348,601** for Forum. The paired browser samples below isolate the preceding route changes. The baseline used application sources from `ada81f3` with the same installed dependencies as the candidate. The [comparison runner](../scripts/performance-comparison.mjs) exercised 60 guest navigations with empty demo data on Windows and Chromium at 1280 × 800. Each route had five fresh contexts per build, each with one cold and one warm navigation. Entries show earlier → updated medians.
 
 | Route | Cache | TTFB (ms) | LCP (ms) | Layout shift sum | Decoded script bytes |
 |---|---|---:|---:|---:|---:|
@@ -235,30 +235,35 @@ Authenticated fixtures that inspect private records look up the exact generated 
 
 The ordinary E2E command uses the development server; production mode requires `build:demo`. Its build ID records demo configuration and a source/assets/lock/configuration fingerprint. A missing, stale, non-demo or unverified artifact is rejected. Public Firebase variables are embedded at build time, so a runtime override cannot turn a production build into an isolated demo build. Rebuild after input changes.
 
-The default Playwright matrix includes desktop Chromium, Firefox and WebKit and a touch viewport for each engine. The [desktop and mobile targets](../README.md#browser-compatibility) use the final stable releases in each minimum series. Record the full browser version, channel and platform when checking those targets. These targets are below the [Next.js baseline](https://nextjs.org/docs/architecture/supported-browsers). Touch-sized tests use Windows engines and exercise layout and trusted touch events. Native Apple and Android browsers require separate device evidence.
+The [project targets](../README.md#browser-compatibility) describe minimum browser families. The default Playwright matrix covers Chromium, Firefox and WebKit in desktop and touch layouts. *A viewport change exercises layout and touch events only.*
 
-| Browser | Desktop release | Mobile release | Release sources |
+| Browser | Desktop target | Android | iOS and iPadOS |
 |---|---|---|---|
-| **Chrome / Chromium** | Chrome Stable 96.0.4664.110 on Windows, macOS and Linux. Chrome Extended Stable 96.0.4664.174 on Windows and macOS. | Chrome 96.0.4664.104 for Android | [Chrome Stable](https://chromereleases.googleblog.com/2021/12/) · [Chrome Extended Stable](https://chromereleases.googleblog.com/2022/01/extended-stable-channel-update-for_19.html) |
-| **Safari** | Safari 15.2 (build 17612.3.6 on macOS 12.1) | Safari on iOS 15.2.1 and iPadOS 15.2.1 | [Safari 15.2](https://developer.apple.com/documentation/safari-release-notes/safari-15_2-release-notes) · [iOS and iPadOS 15.2.1](https://support.apple.com/en-us/103171) |
-| **Firefox** | Firefox 96.0.3 | Firefox 96.3.1 for Android | [Firefox 96.0.3](https://www.firefox.com/en-US/firefox/96.0.3/releasenotes/) · [Firefox for Android 96.3.1](https://github.com/mozilla-mobile/fenix/releases/tag/v96.3.1) |
+| **Chrome / Chromium** | 96+ on Windows, macOS and Linux | 96+ | Chrome 96+ |
+| **Safari** | 15.2+ on macOS | — | 15.2+ |
+| **Firefox** | 96+ on Windows, macOS and Linux | 96+ | Firefox 96+ |
 
-On the earlier optimized single-query build, 106 of the 144 E2E cases passed on the first run. The remaining 38 timed out while waiting for the Google sign-in popup during a network interruption. All 38 passed when rerun on the same build. The six historical flows at Chromium 100, Firefox 102 and Windows WebKit 15.4, 510 unit/component tests and 188 Rules/integration cases also passed locally.
+**Apple mobile browsers.** [Chrome for iOS](https://chromereleases.googleblog.com/2021/12/) and [Firefox for iOS](https://support.mozilla.org/en-US/kb/whats-new-firefox-ios-version-96) have independent app versions. On [iOS and iPadOS 15.2+](https://webkit.org/blog/12140/new-webkit-features-in-safari-15-2/), the baseline uses system WebKit for all three apps. See [Chromium’s iOS web layer](https://chromium.googlesource.com/chromium/src/+/main/ios/web/README.md) and [Mozilla’s engine overview](https://blog.mozilla.org/en/mozilla/internet-policy/apple-ios-browser-engine-rules/). The Chrome entry on Apple devices refers to the app. It does not establish Blink support. Likewise, Firefox on these devices does not establish Gecko coverage.
 
-For the historical matrix, install trusted matching binaries and Playwright drivers outside the application dependency graph. Supply a UTF-8 JSON object with keys `chromium`, `firefox` and `webkit` for the engines you intend to test. Each entry contains an absolute `driver` path to the playwright-core package and an absolute `executable` path. Use `--grep` to select cases when only some engines are configured. The runner checks the configured binary for Chromium 96.0, Firefox 96.0 or WebKit 15.2 before exercising language, theme, layout, sign-in, a persisted quiz and its on-demand Profile report through print readiness.
+**Native acceptance.** Repeat the [V10 checks](#v10-browser-and-device-coverage) in each app on both iPhone and iPad. Check the sign-in return path, persisted quiz, report preview, printing, camera permission and track release. Test iPad desktop browsing as well as the mobile layout. Desktop Chrome, Apple devices and Android browsers remain open in the [audit register](AUDIT_REPORT.md#unresolved-findings).
 
-| Windows engine | Historical installation | Matching driver |
-|---|---|---|
-| **Chromium 96.0.4641.0** | Chromium revision 920619, executable `chrome-win/chrome.exe` | [playwright-core 1.15.1](https://www.npmjs.com/package/playwright-core/v/1.15.1) |
-| **Firefox 96.0.1 with Playwright automation** | Firefox revision 1316, executable `firefox/firefox.exe` | [playwright-core 1.19.1](https://www.npmjs.com/package/playwright-core/v/1.19.1) |
+### RECORDED LOCAL RESULTS
 
-On the optimized demo build at the lower targets, all four desktop and touch-viewport scenarios passed on Chromium 96.0.4641.0 and Firefox 96.0.1. The bilingual print fixtures passed on both engines. Both engines also produced a Focus Shield score with a simulated camera and released its video track on close. The supporting Windows WebKit 15.4 probe passed both quiz-to-report scenarios with `crypto.randomUUID`, `Object.hasOwn` and `Array.prototype.at` disabled. This probe covers the application fallback paths. Desktop Chrome, native Safari and Android acceptance remain open under [V10](AUDIT_REPORT.md#unresolved-findings).
+| Environment | Observed coverage |
+|---|---|
+| **Chromium and Firefox** | All four minimum-engine desktop and touch cases passed. Both engines passed bilingual print fixtures, produced a simulated Focus Shield score and released the video track on close. |
+| **Windows WebKit** | Both quiz-to-report scenarios passed with `crypto.randomUUID`, `Object.hasOwn` and `Array.prototype.at` disabled. This exercises fallback paths only. |
+| **Firefox on Windows** | WebDriver covered language switching, Emulator sign-in, quiz persistence, Profile reports, PDF generation and simulated camera release. |
+| **Chromium in Electron** | Both renderer probes passed language and theme changes, Emulator sign-in, quiz persistence, report generation, print layout and simulated camera checks. Desktop Chrome requires a separate run. |
+| **Current Chromium** | Two scenarios covered personal learning, account isolation and Forum and Arena mutations. |
 
-Windows WebDriver probes on native Mozilla Firefox 96.0 and the final desktop patch, Firefox 96.0.3, completed language switching, Emulator sign-in, a persisted quiz and Profile report generation. Firefox 96.0.3 also produced a PDF through WebDriver, generated a Focus Shield score using a simulated camera and released the video track on close. Two regression scenarios on current Chromium covered personal learning and account isolation, and the Forum and Arena mutation flows.
+On the earlier optimized single-query build, 106 of 144 E2E cases passed initially. The other 38 timed out at the Google sign-in popup during a network interruption and passed on retry. Six historical browser scenarios, 510 unit and component tests and 188 Rules and integration cases also passed locally.
 
-Windows probes also exercised the exact Chromium engine builds 96.0.4664.110 and 96.0.4664.174 in Electron 16.0.8 and 16.2.8, respectively. Both passed language and theme changes, Firebase Emulator sign-in, quiz persistence, Profile report generation and print-media layout. Separate simulated camera probes produced a Focus Shield score and confirmed track release on both builds. These results cover the Chromium renderer inside Electron. The Google Chrome desktop applications, Safari on Apple platforms and the Android releases still require their own checks. [Electron 16.0.8](https://releases.electronjs.org/release/v16.0.8) · [Electron 16.2.8](https://releases.electronjs.org/release/v16.2.8)
+### MINIMUM ENGINE SETUP
 
-Install each historical driver with its dependencies in an isolated directory. Run its browser install command using `PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.playwright.dev/dbazure/download/playwright` in the installation shell if its original download host is unavailable. Safari 15.2 requires native testing on a compatible Apple device. Exercise the same sign-in, saved quiz, report and print flow there, and check the camera permission prompt and track release. A Windows WebKit port can exercise shared behavior and intentional API fallbacks. The Apple browser and device checks remain a separate acceptance gate. [Safari 15.2 availability](https://webkit.org/blog/12140/new-webkit-features-in-safari-15-2/)
+Install trusted browser binaries and matching Playwright drivers in isolated directories outside the application dependency graph. If the original download host is unavailable, set `PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.playwright.dev/dbazure/download/playwright` in the installation shell.
+
+Provide a private UTF-8 JSON file with a `chromium`, `firefox` or `webkit` entry for each installed engine. Each entry needs absolute paths to the `playwright-core` package (`driver`) and browser binary (`executable`). Select installed engines with `--grep`. The [launcher](../tests/browser-floors/installation.ts) requires the **minimum series** so a newer engine cannot silently stand in for the lower bound. The [test](../tests/browser-floors/minimum.spec.ts) checks language, theme, layout, sign-in, quiz persistence and report readiness.
 
 ```powershell
 npm run build:demo
@@ -268,9 +273,9 @@ try {
 } finally { Remove-Item Env:BROWSER_FLOOR_CONFIG }
 ```
 
-The historical flow opens Profile using the application's navigation button and selects the quiz it just saved. A separate hard-navigation probe on Windows WebKit 15.4 recorded a cancelled emulator watch and an inspector access-control diagnostic as the outgoing document unloaded. The destination opened successfully both with and without request interception. The instrumented page received no window error or unhandled rejection event. The browser test retains its page-error assertions on the in-app flow.
+The historical flow opens Profile using the application's navigation button and selects the quiz it just saved. A separate hard-navigation probe on Windows WebKit recorded a cancelled emulator watch and an inspector access-control diagnostic as the outgoing document unloaded. The destination opened successfully both with and without request interception. The instrumented page received no window error or unhandled rejection event. The browser test retains its page-error assertions on the in-app flow.
 
-Keep the machine-specific installation file in a private local directory. Windows WebKit, Chromium and Gecko results cover those engine builds. Native iOS Safari, Android browsers, permissions and camera hardware require separate device evidence. Inspect pass/fail/skip counts and traces for the exact run; a retry or isolated pass is not a stable repeated-matrix result. Current engines do not prove the exact documented minimum browser versions, physical devices, screen readers or camera permission behavior. Confirm locale/theme, responsive layouts, keyboard/focus, accessible names, reduced motion, loading/error/retry and print where relevant. Axe supplements manual accessibility review; a passing sample is not a full WCAG certification.
+Keep the machine-specific installation file in a private local directory. Windows WebKit, Chromium and Gecko results cover those engine builds. Native iOS, iPadOS and Android browsers, permissions and camera hardware require separate device evidence. Inspect pass/fail/skip counts and traces for the exact run; a retry or isolated pass is not a stable repeated-matrix result. Current engines do not prove the exact documented minimum browser versions, physical devices, screen readers or camera permission behavior. Confirm locale/theme, responsive layouts, keyboard/focus, accessible names, reduced motion, loading/error/retry and print where relevant. Axe supplements manual accessibility review; a passing sample is not a full WCAG certification.
 
 For a physical-camera check, open Arena on the local demo, select **Focus Shield** and enable **Tracking Mode**. Confirm that the video plays and a focus measurement appears. Keep a reference to the active video track in browser developer tools, then use **Stop camera and close** and confirm its `readyState` is `ended`. Record the browser, device, frame dimensions and track states. Run with local model assets, recording disabled and external requests blocked. On Windows, Chrome acquired the HP Wide Vision camera at 640 × 480 and released the track after local inference. Native Apple and Android devices, permission revocation and sustained use still require device testing.
 
@@ -304,7 +309,7 @@ For comparisons, keep Node, dependency graph, fixture data, viewport, cache stat
 
 ### AUTHENTICATION, HISTORY, FORUM AND CAMERA MEASUREMENTS
 
-Optimized demo builds on Windows used Chromium 151, local Auth and Firestore Emulators, the same lockfile and five fresh browser contexts per build. The baseline at `ddd489e` used 120 sessions split evenly between original ISO strings and native timestamps. The updated fixture represents those 120 sessions after conversion. The builds were measured in separate runs. Differences in small-sample wall-clock times also reflect local scheduling.
+Optimized demo builds on Windows used Chromium, local Auth and Firestore Emulators, the same lockfile and five fresh browser contexts per build. The baseline at `ddd489e` used 120 sessions split evenly between original ISO strings and native timestamps. The updated fixture represents those 120 sessions after conversion. The builds were measured in separate runs. Differences in small-sample wall-clock times also reflect local scheduling.
 
 Each run signs in through the local Google popup, confirms consent, opens Setup and restores the saved Auth session in another fresh context. It watches an idle Profile for one second, opens the report and records the first selectable row. Separate navigation opens a populated Dashboard and a selectable Playground topic. The network trace counts unique delivered history documents and distinct watch targets.
 

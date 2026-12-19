@@ -79,10 +79,10 @@ The interface supports Vietnamese and English; preferences persist between pages
 
 ## BROWSER COMPATIBILITY
 
-| Browser | Desktop target | Mobile target |
-|---|---|---|
-| Chrome / Chromium | Chrome / Chromium 96+ on Windows, macOS and Linux. | Chrome / Chromium 96+ for Android |
-| Safari | Safari 15.2+ | Safari 15.2+ iOS and iPadOS |
-| Firefox | Firefox 96+ | Firefox 96+ for Android |
+| Browser | Desktop | Android | iOS and iPadOS |
+|---|---|---|---|
+| **Chrome / Chromium** | 96+ on Windows, macOS and Linux | 96+ | Chrome 96+ |
+| **Safari** | 15.2+ on macOS | — | 15.2+ |
+| **Firefox** | 96+ on Windows, macOS and Linux | 96+ | Firefox 96+ |
 
-The table lists the final releases in the minimum series for each channel and platform. Later browser series are also targets. [Browser release sources and test evidence](docs/VALIDATION.md#optimized-build-and-browser-matrix) identify the builds and environments verified for Shark Empti.
+**iPhone and iPad.** The targets assume iOS 15.2+ or iPadOS 15.2+. Chrome and Firefox use the system WebKit engine at this baseline. Their version numbers refer to the browser apps. *These are compatibility targets.* See the [test results and remaining device checks](docs/VALIDATION.md#optimized-build-and-browser-matrix).

@@ -25,7 +25,7 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | ID | Finding | Status | Last Updated |
 |---|---|---|---|
 | V09 | **Recovery after an interrupted Auth import** has not been timed at staging scale from interruption through fresh provisioning, reimport, deletion reconciliation and verification. The [four-hour recovery objective](ACCOUNT_OPERATIONS.md#backup-and-isolated-restore) remains *unverified under staging quotas* | Open | 17 December 2026 |
-| V10 | **Browser compatibility** still lacks exact-version evidence for Chrome Stable and Extended Stable on desktop, Safari on macOS, iOS and iPadOS, and Chrome and Firefox on Android. Acceptance of the [minimum versions](VALIDATION.md#optimized-build-and-browser-matrix) depends on sign-in, saved quizzes, printing and camera release | Open | 17 December 2026 |
+| V10 | **Browser compatibility** still requires [native verification](VALIDATION.md#v10-browser-and-device-coverage) for desktop Chrome, Safari on macOS, Chrome and Firefox on Android, and Safari, Chrome and Firefox on both iOS and iPadOS. Sign-in, saved quizzes, printing and camera release remain unconfirmed across these targets | Open | 17 December 2026 |
 
 ## RESOLVED FINDINGS
 

@@ -45,7 +45,7 @@ The validated essential `shark_preferences` cookie aligns SSR/client language an
 
 Browser-generated request IDs use native `crypto.randomUUID()` where available and the same UUID v4 format from `crypto.getRandomValues()` otherwise. This preserves request identity and API validation on Safari releases that lack the native UUID method. The paginated reader and profile bootstrap use indexed access and prototype-safe own-property checks supported at the [desktop and mobile browser targets](../README.md#browser-compatibility).
 
-WebKit uses supported Firestore forced long polling with auto-detection disabled and a five-second hanging GET; other engines use SDK defaults. More frequent empty requests may affect bandwidth. Shared document/paged readers use 15-second deadlines, safe errors and retry; deployment and exact minimum browser acceptance remain separate.
+**WebKit transport.** The [Firestore selector](../src/firebase/firestore-transport.ts) enables forced long polling with auto-detection disabled and a five-second hanging GET for WebKit user agents. This includes Chrome (`CriOS`) and Firefox (`FxiOS`) at the iOS and iPadOS baseline. Other engines use SDK defaults. The [transport tests](../tests/firestore-transport.test.ts) check user-agent matching. [Device acceptance](VALIDATION.md#v10-browser-and-device-coverage) also requires a persisted learning session. More frequent empty requests may affect bandwidth. Shared document/paged readers use 15-second deadlines, safe errors and retry; deployment and exact minimum browser acceptance remain separate.
 
 ## DATA AND STORAGE
 
