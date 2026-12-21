@@ -1,5 +1,5 @@
 import { LEARNING_LIMITS } from '@/lib/data-limits';
-import { calculateArenaScore, answersMatch, validSubmittedAnswer } from '@/lib/arena-scoring';
+import { calculateArenaScore, answersMatch, isArenaTimeout, validQuestionAnswer } from '@/lib/arena-scoring';
 import { ARENA_SESSION_TTL_MS,arenaFingerprint,arenaSessionId } from '@/lib/arena-session';
 import { readArenaExam } from '@/lib/public-firestore-schema';
 import { requireDocumentId } from '@/lib/forum-deletion';
@@ -17,14 +17,14 @@ import { admitTraffic, prepareRequestBudget } from '@/lib/request-budget';
 
 export const runtime = 'nodejs';
 
-const SubmitSchema = z.object({ answers: z.array(z.string().max(LEARNING_LIMITS.answer)).max(50), requestId: z.string().uuid() });
+const SubmitSchema = z.object({ answers: z.array(z.string().max(LEARNING_LIMITS.answer)).max(LEARNING_LIMITS.items), requestId: z.string().uuid() });
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ examId: string }> }) {
   try {
     const uid = await admitTraffic(request, 'community-traffic');
     const adminAuth = getAdminAuth();
     const adminDb = getAdminDb();
-    const payload = SubmitSchema.parse(await readLimitedJson(request, 128_000));
+    const payload = SubmitSchema.parse(await readLimitedJson(request, LEARNING_LIMITS.arenaSubmissionBytes));
     const receivedAt = Date.now();
     const publicId = randomUUID();
     const { examId } = await params;
@@ -57,8 +57,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       }
       const duration = Math.max(1, Math.ceil((receivedAt - timing.startedAtMs) / 1000));
       const expired = !!parsed.config.timeLimit && receivedAt - timing.startedAtMs >= Number(parsed.config.timeLimit) * 60_000;
-      if (questions.some((q, i) => !validSubmittedAnswer(q.type, payload.answers[i], expired))) {
-        throw new ApiError('APP-INVALID-INPUT', 400, 'Use up to four characters, a minus only at the start and digits on both sides of a decimal point or comma.');
+      if (questions.some((q, i) => !validQuestionAnswer(q, payload.answers[i], expired))) {
+        throw new ApiError('APP-INVALID-INPUT', 400, 'Select a listed option or submit a valid numeric short answer.');
       }
 
       const score = calculateArenaScore(questions, payload.answers as string[]);
@@ -99,7 +99,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const questions = readArenaKey(key.data(), key.get('authorId'), payload.answers.length);
     // The receipt/session stores only the compact result, not a duplicate answer bank.
     if (!Array.isArray(questions) || questions.length !== payload.answers.length) throw new ApiError('ARENA-REVIEW-UNAVAILABLE', 503, 'Your result was saved; retry the same submission to recover review.');
-    const reviewResults = questions.map((question, index) => ({ ...question, userAnswer: payload.answers[index], isCorrect: answersMatch(question, payload.answers[index]), timeTakenSeconds: 0, errorCategory: null, aiFeedback: null }));
+    const reviewResults = questions.map((question, index) => {
+      const answer = payload.answers[index];
+      const timedOut = isArenaTimeout(question, answer);
+      return { ...question, userAnswer: timedOut ? '-' : answer, isCorrect: answersMatch(question, answer),
+        timeTakenSeconds: 0, errorCategory: timedOut ? 'Time Expired' : null, aiFeedback: null };
+    });
     return NextResponse.json({ ...result, reviewResults });
   } catch (error) {
     return apiFailure(error);

@@ -93,6 +93,26 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | D59 | **Same attempt.** Recover missing quiz feedback while a reply is pending. Preserve the transcript and append the reply when it arrives. | [coaching-chat](../tests/coaching-chat.test.tsx) · [result-feedback-recovery](../tests/result-feedback-recovery.test.tsx) |
 | D60 | **New attempt.** Clear the transcript and composer on retake. Ignore a late reply from the previous attempt and do not resend its question. | [coaching-chat](../tests/coaching-chat.test.tsx) |
 | D61 | **Content Security Policy.** Check production script sources, Firebase connections and the Auth frame. Inspect browser requests for credential exposure. | [content-security-policy](../tests/content-security-policy.test.ts) · [credential-boundary](../tests/e2e/credential-boundary.spec.ts) |
+| D62 | Check indexed labels, derived totals and timeouts. Do not infer a category from legacy counts. | [learning-contracts.test.ts](../tests/learning-contracts.test.ts) · [mistakes.ts](../src/lib/mistakes.ts) |
+| D63 | Reject a wrong fixed level or a section over 200 characters. Check Mixed distribution separately. | [ai-flows.test.ts](../tests/ai-flows.test.ts) · [question-schema.ts](../src/ai/question-schema.ts) |
+| D64 | Reject invalid choices, reversed verdicts and inconsistent practice scores. | [learning-contracts.test.ts](../tests/learning-contracts.test.ts) · [learning-records.ts](../src/lib/learning-records.ts) |
+| D65 | Reject unsupported labels and inconsistent observation or reduction counts. | [learning-contracts.test.ts](../tests/learning-contracts.test.ts) · [analysis-schema.ts](../src/lib/analysis-schema.ts) |
+| D66 | Interrupt a write and remount in the same tab. Retry the original ID and payload without regenerating. | [playground.test.tsx](../tests/playground.test.tsx) · [flashcard-game.tsx](../src/components/playground/flashcard-game.tsx) |
+| D67 | Check history without analysis, original labels and known subject fallbacks. | [playground.test.tsx](../tests/playground.test.tsx) · [learning-contracts.test.ts](../tests/learning-contracts.test.ts) |
+| D68 | Reverse input order and repeat a label across attempts. Keep the newest distinct insights. | [learning-contracts.test.ts](../tests/learning-contracts.test.ts) · [stats-utils.ts](../src/lib/stats-utils.ts) |
+| D69 | Withhold snapshots, token and body reads. Retry and ignore callbacks from the previous subscription. | [arena-detail.test.tsx](../tests/arena-detail.test.tsx) · [learning-contracts.test.ts](../tests/learning-contracts.test.ts) |
+| D70 | Recover a lost start, isolate exams and verify elapsed time from the server. Replay a lost submission unchanged. | [arena-detail.test.tsx](../tests/arena-detail.test.tsx) · [quiz-view.tsx](../src/components/quiz-view.tsx) |
+| D71 | Force quota exhaustion and worker failure. Release only the barrier owned by the failing backup. | [account-jobs.test.ts](../tests/integration/account-jobs.test.ts) · [store.ts](../src/lib/jobs/store.ts) |
+| D72 | Compare decomposed accents, spacing and unaccented input. Check pagination after an empty match. | [learning-contracts.test.ts](../tests/learning-contracts.test.ts) · [page.tsx](../src/app/forum/page.tsx) |
+| D73 | Compare both languages with the public projections and owner access rules. | [firebase.rules.test.ts](../tests/firebase.rules.test.ts) · [service.ts](../src/lib/i18n/service.ts) |
+| D74 | Submit 50 long multilingual choices. Reject an unlisted choice or premature expiry marker without consuming the attempt. | [Arena submission](../tests/integration/api.test.ts) · [grading](../src/lib/arena-scoring.ts) |
+| D75 | Save the attempt once without oversized analysis. Keep the feedback visible in the current review and clear the notice on retake. | [draft recovery](../tests/learning-drafts.test.tsx) · [session persistence](../src/hooks/use-learning-session.ts) |
+| D76 | Select a listed `-`, let another question expire and replay the submission. Verify separate verdicts, one reward and an unchanged review. | [Arena UI](../tests/arena-detail.test.tsx) · [submission API](../tests/integration/api.test.ts) · [Practice evidence](../tests/learning-contracts.test.ts) |
+| D77 | Vary case and surrounding whitespace in the key. Verify that both a correct selection and a missed answer reveal the same correct option. | [Quiz](../tests/quiz-lifecycle.test.tsx) · [Practice](../tests/playground.test.tsx) |
+| D78 | Select a non-default topic, change language and generate a deck. Change language again before retrying the save and compare the record ID and body. | [Playground](../tests/playground.test.tsx) · [Flashcards](../src/components/playground/flashcard-game.tsx) |
+| D79 | Submit only `0` for zero. Keep `-0` editable for `-0,5`. Reject invalid keys, completed drafts and writes without consuming the attempt. | [Input](../tests/numeric-answer.test.tsx) · [AI](../tests/ai-flows.test.ts) · [drafts](../tests/learning-drafts.test.tsx) · [writes](../tests/integration/learning-writes.test.ts) · [Arena](../tests/integration/api.test.ts) |
+| D80 | Check every score for 1–50 questions. Resume Practice at 23/40 and confirm that both the archive and result show 58%. Replay an older Arena receipt at its original score. | [Scoring](../tests/arena-scoring.test.ts) · [Practice](../tests/playground.test.tsx) · [review](../tests/result-feedback-recovery.test.tsx) |
+| D81 | Expand an attempt, prepend a newer row and refresh the original object. Verify that the same ID remains expanded and that removing it leaves other rows closed. | [Dashboard](../tests/dashboard-roadmap.test.tsx) · [history view](../src/components/dashboard-view.tsx) |
 
 ## CODE QUALITY
 
@@ -108,6 +128,9 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | S05 | Gate learning on acknowledgement while keeping account controls accessible. | [service-consent](../tests/service-consent.test.tsx) · [account-controls](../tests/e2e/account-controls.spec.ts) |
 | S06 | Enforce write budgets and page open moderation work independently. | [community](../tests/integration/community.test.ts) · [moderation-queue](../tests/moderation-queue.test.tsx) |
 | S07 | Inspect action revision pins and the runner contract. Hosted execution remains separate. | [ci.yml](../.github/workflows/ci.yml) |
+| S08 | Check caption sizing, chart labels and keyboard card controls in narrow layouts. | [playground.test.tsx](../tests/playground.test.tsx) · [tailwind.config.mts](../tailwind.config.mts) |
+| S09 | Check both commands under the same workflow condition. Verify fresh target and deletion counts separately. | [restore-recovery.ts](../scripts/restore-recovery.ts) · [ci.yml](../.github/workflows/ci.yml) |
+| S10 | Compare the report digest and policy with current inputs before relying on an advisory result. | [maintenance.test.ts](../tests/maintenance.test.ts) · [check-maintenance.mjs](../scripts/check-maintenance.mjs) |
 
 ## PERFORMANCE
 
@@ -125,6 +148,9 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | P10 | Reuse listeners after reordering and roll back a rejected optimistic reaction. | [forum-reactions](../tests/forum-reactions.test.tsx) · [forum-reaction-button](../tests/forum-reaction-button.test.tsx) |
 | P11 | Bound readiness polling between inference samples and stop work on teardown. | [focus-tracker-session](../tests/focus-tracker-session.test.ts) |
 | P12 | Verify ordered pagination locally. The earlier project inventory is recorded separately. | [learning-times](../tests/integration/learning-times.test.ts) · [VALIDATION.md](../docs/VALIDATION.md) |
+| P13 | Fit 50 multilingual rows in the byte budget. Preserve verdicts and flag shortened evidence. | [learning-contracts.test.ts](../tests/learning-contracts.test.ts) · [learning-payload.ts](../src/lib/learning-payload.ts) |
+| P14 | Read compact and unversioned answers, restore feedback and reject a stale verdict. | [learning-contracts.test.ts](../tests/learning-contracts.test.ts) · [learning-drafts.ts](../src/lib/learning-drafts.ts) |
+| P15 | Pack small pages, drain pending paths and restore the correct parent token after processing children. | [backup-inventory.test.ts](../tests/backup-inventory.test.ts) · [backup.ts](../src/lib/jobs/backup.ts) |
 
 ## VALIDATION GAPS
 

@@ -16,6 +16,21 @@ export async function verifyJobSignature(body: string, signature: string | null)
   } catch { throw new ApiError('AUTH-FORBIDDEN', 403, 'Job authorization is invalid.'); }
 }
 
+async function deferOrStop(transaction: import('firebase-admin/firestore').Transaction,
+  ref: import('firebase-admin/firestore').DocumentReference, job: ReturnType<typeof readJob>, nextRunAtMs: number) {
+  let interrupted = job.kind === 'backup' && job.cursor.phase > 0;
+  if (job.kind === 'backup') {
+    const maintenance = getAdminDb().collection('_serviceState').doc('maintenance');
+    const state = await transaction.get(maintenance);
+    if (state.get('jobId') === ref.id) {
+      interrupted = true;
+      transaction.update(maintenance, { active: false, jobId: FieldValue.delete() });
+    }
+  }
+  transaction.update(ref, { status: interrupted ? 'failed' : 'waiting_quota', nextRunAtMs,
+    updatedAtMs: Date.now(), errorCode: 'ACCOUNT-JOBS-QUOTA' });
+}
+
 /** Reserve all possible deliveries before publish; ambiguous failures keep credit spent. */
 export async function enqueueJob(jobId: string): Promise<boolean> {
   const config = requireJobs();
@@ -33,7 +48,7 @@ export async function enqueueJob(jobId: string): Promise<boolean> {
     const reserved = budget.get('reserved') ?? 0;
     if (!Number.isSafeInteger(reserved) || reserved + JOB_LIMITS.retries + 1 > config.deliveryBudget) {
       const tomorrow = Date.parse(day + 'T00:00:00Z') + 86_400_000;
-      transaction.update(jobRef, { status: 'waiting_quota', nextRunAtMs: tomorrow, updatedAtMs: now, errorCode: 'ACCOUNT-JOBS-QUOTA' });
+      await deferOrStop(transaction, jobRef, job, tomorrow);
       return null;
     }
     transaction.set(budgetRef, { reserved: reserved + JOB_LIMITS.retries + 1, expiresAt: new Date(now + JOB_LIMITS.backupLifetimeMs) });
@@ -56,8 +71,9 @@ export async function enqueueJob(jobId: string): Promise<boolean> {
   } catch (error) {
     if (error instanceof QstashError && error.status === 429) await db.runTransaction(async transaction => {
       const current = await transaction.get(jobRef);
-      if (['queued', 'waiting_quota'].includes(current.get('status')) && (current.get('lease.expiresAtMs') ?? 0) <= Date.now()) {
-        transaction.update(jobRef, { status: 'waiting_quota', nextRunAtMs: Date.now() + 3_600_000, updatedAtMs: Date.now(), errorCode: 'ACCOUNT-JOBS-QUOTA' });
+      if (current.exists && current.get('status') === 'queued' && !current.get('lease')
+        && current.get('nextRunAtMs') === reservedAt + JOB_LIMITS.leaseMs) {
+        await deferOrStop(transaction, jobRef, readJob(current.data()), Date.now() + 3_600_000);
       }
     });
     // Durable Firestore state remains discoverable by the signed hourly sweep.

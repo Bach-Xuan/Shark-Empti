@@ -66,9 +66,9 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
             <div className="min-w-0 flex flex-col">
               <div className="flex items-baseline gap-1.5 md:gap-2">
                 <span className="font-headline font-black text-base sm:text-lg md:text-2xl leading-none text-primary tracking-tight uppercase">SHARK EMPTI</span>
-                <span className="hidden sm:inline text-[8px] md:text-[10px] font-black text-muted-foreground tracking-widest normal-case ml-1">v2.2.0</span>
+                <span className="hidden sm:inline text-xs font-black text-muted-foreground tracking-wide normal-case ml-1">v2.2.0</span>
               </div>
-              <span className="text-[7px] md:text-[9px] font-black text-muted-foreground uppercase tracking-[0.15em] leading-tight whitespace-normal break-words">
+              <span className="text-xs font-black text-muted-foreground uppercase tracking-[0.15em] leading-tight whitespace-normal break-words">
                 {t.appTagline}
               </span>
             </div>
@@ -111,7 +111,7 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
             <h1 className="text-3xl md:text-4xl font-headline font-black text-primary uppercase tracking-tight">
               {uiMessage(lang, register ? "auth.join_us" : "auth.welcome_back")}
             </h1>
-            <p className="text-muted-foreground font-black text-[10px] md:text-xs uppercase tracking-[0.2em]">
+            <p className="text-muted-foreground font-black text-xs uppercase tracking-wide">
               {uiMessage(lang, register ? "auth.create_your_academy_profile" : "auth.sign_in_to_your_learning_journey")}
             </p>
           </div>

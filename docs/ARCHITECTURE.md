@@ -71,6 +71,8 @@ Firebase Auth provides the learner identity. The application bootstraps the prof
 
 ## WORK THAT SPANS REQUESTS
 
+**Learning records.** [Shared question constraints](../src/ai/question-schema.ts) feed generation, drafts and persistence. [Feedback projection](../src/lib/learning-payload.ts) budgets the request independently of the stored history. Indexed mistakes and local verdicts remain tied to their original question positions. [Practice V2](TECHNICAL_DOCUMENTATION.md#data-and-storage) stores a single question list and compact answers. The tab retains the identity needed to retry an unsaved deck or resume a particular Arena exam.
+
 | Flow | Durable record and recovery |
 |---|---|
 | **Learning writes** | A stable record ID and fingerprint let the client retry the same completed result after losing the response. A separate feedback update can attach analysis to a saved quiz. |

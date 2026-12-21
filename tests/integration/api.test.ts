@@ -36,6 +36,63 @@ beforeEach(async () => {
   await db.doc('_arenaAnswerKeys/exam').set({ schemaVersion: 2, authorId: 'other-author', questions: [question] });
   await db.doc('posts/post').set({ title: 'Post', content: 'Body', subject: 'math', commentsCount: 0, likesCount: 0, likedBy: [], authorId: uid });
 });
+it('accepts long UTF-8 choices, rejects unlisted choices and keeps the original Arena attempt usable', async () => {
+  const requestId = crypto.randomUUID();
+  const correct = 'ộ'.repeat(2000);
+  const choices = Array.from({ length: 50 }, (_, i) => ({
+    ...question, question: 'Question ' + i, type: 'Multiple Choice', options: [correct, 'a', 'b', 'c'], correct,
+  }));
+  const db = getAdminDb();
+  await db.doc('arenaExams/exam').update({ questionCount: choices.length, 'config.numQuestions': '50' });
+  await db.doc('_arenaAnswerKeys/exam').update({ questions: choices });
+  expect((await startAttempt(request({ requestId }), params)).status).toBe(200);
+  const answers = choices.map(item => item.correct);
+  expect(Buffer.byteLength(JSON.stringify(answers))).toBeGreaterThan(128_000);
+  for (const value of ['other', '-']) {
+    const invalid = [value, ...answers.slice(1)];
+    expect((await submit(request({ requestId, answers: invalid }), params)).status).toBe(400);
+  }
+  const response = await submit(request({ requestId, answers }), params);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ score: 100 });
+});
+
+it('scores a listed minus independently from expiry and replays the same review and reward', async () => {
+  const requestId = crypto.randomUUID();
+  const db = getAdminDb();
+  const item = { ...question, type: 'Multiple Choice', options: ['-', '+', '*', '/'], correct: '-' };
+  await db.doc('arenaExams/exam').update({ questionCount: 2, 'config.numQuestions': '2', 'config.timeLimit': '1' });
+  await db.doc('_arenaAnswerKeys/exam').update({ questions: [item, { ...item, question: 'Operator?' }] });
+  expect((await startAttempt(request({ requestId }), params)).status).toBe(200);
+  const body = { requestId, answers: ['-', ''] };
+  expect((await submit(request(body), params)).status).toBe(400);
+  await db.doc(`_arenaSessions/${arenaSessionId(uid, 'exam', requestId)}`).update({ startedAtMs: Date.now() - 60_100 });
+  const response = await submit(request(body), params);
+  expect(response.status).toBe(200);
+  const result = await response.json();
+  expect(result).toMatchObject({ score: 50, reviewResults: [
+    { isCorrect: true, userAnswer: '-', errorCategory: null },
+    { isCorrect: false, userAnswer: '-', errorCategory: 'Time Expired' },
+  ] });
+  expect(await (await submit(request(body), params)).json()).toEqual(result);
+  expect((await db.doc('arenaExams/exam').get()).get('totalAttempts')).toBe(1);
+  expect((await db.doc(`users/${uid}`).get()).get('sharkCoins') ?? 0).toBe(result.coinsAwarded);
+});
+
+it('rejects negative zero without consuming the Arena attempt, then accepts a single zero', async () => {
+  const requestId = crypto.randomUUID();
+  const db = getAdminDb();
+  await db.doc('_arenaAnswerKeys/exam').update({ questions: [{ ...question, question: '1-1?', correct: '0' }] });
+  expect((await startAttempt(request({ requestId }), params)).status).toBe(200);
+  for (const value of ['-0', '-0,0', '0.0', '00']) {
+    expect((await submit(request({ requestId, answers: [value] }), params)).status).toBe(400);
+  }
+  expect((await db.doc('arenaExams/exam').get()).get('totalAttempts')).toBe(0);
+  const result = await submit(request({ requestId, answers: ['0'] }), params);
+  expect(result.status).toBe(200);
+  expect(await result.json()).toMatchObject({ score: 100, reviewResults: [{ userAnswer: '0', isCorrect: true }] });
+});
+
 it('rejects text and fake timeout markers before accepting a numeric Arena submission', async () => {
   const requestId = crypto.randomUUID();
   expect((await startAttempt(request({ requestId }), params)).status).toBe(200);

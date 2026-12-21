@@ -285,7 +285,7 @@ export default function PostDetailPage() {
       <main className="flex-1 w-full max-w-4xl mx-auto p-3 md:p-8 pt-24 md:pt-36 space-y-6 md:space-y-10 animate-in fade-in duration-700">
       <PageControls lang={lang} {...commentPage} />
       <ReactionStatus lang={lang} {...reactions} />
-        <Button variant="ghost" onClick={() => router.push('/forum')} className="btn-duo h-9 md:h-12 rounded-xl md:rounded-2xl border-[3px] border-transparent hover:border-border font-black uppercase text-[10px] md:text-xs tracking-widest gap-2">
+        <Button variant="ghost" onClick={() => router.push('/forum')} className="btn-duo h-9 md:h-12 rounded-xl md:rounded-2xl border-[3px] border-transparent hover:border-border font-black uppercase text-xs tracking-wide gap-2">
           <ArrowLeft className="w-4 h-4 md:w-5 md:h-5" /> {t.back}
         </Button>
 
@@ -299,11 +299,11 @@ export default function PostDetailPage() {
               <div className="flex flex-col min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-sm md:text-lg font-black text-primary uppercase tracking-wider truncate">{publicAuthorName(lang, post.authorId, post.authorName)}</span>
-                  <Badge variant="outline" className={cn("font-black uppercase text-[7px] md:text-[9px] tracking-widest border-2", subjectBadgeClassName(post.subject))}>
+                  <Badge variant="outline" className={cn("font-black uppercase text-xs tracking-wide border-2", subjectBadgeClassName(post.subject))}>
                     {getSubjectLabel(post.subject)}
                   </Badge>
                 </div>
-                <span className="text-[8px] md:text-xs font-black text-muted-foreground uppercase tracking-widest flex items-center gap-1.5">
+                <span className="text-xs font-black text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
                   <Clock className="w-2.5 h-2.5 md:w-3 md:h-3" /> {formatForumDate(post, lang, t.edited)}
                 </span>
               </div>
@@ -372,8 +372,8 @@ export default function PostDetailPage() {
                   <div className="flex-1 space-y-2 md:space-y-3 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex flex-col">
-                        <span className="text-[10px] md:text-sm font-black text-primary uppercase tracking-widest truncate">{publicAuthorName(lang, comment.authorId, comment.authorName)}</span>
-                        <span className="text-[8px] md:text-[10px] font-black text-muted-foreground uppercase tracking-widest flex items-center gap-1"><Clock className="w-2.5 h-2.5 md:w-3 md:h-3" /> {formatForumDate(comment, lang, t.edited)}</span>
+                        <span className="text-xs md:text-sm font-black text-primary uppercase tracking-wide truncate">{publicAuthorName(lang, comment.authorId, comment.authorName)}</span>
+                        <span className="text-xs font-black text-muted-foreground uppercase tracking-wide flex items-center gap-1"><Clock className="w-2.5 h-2.5 md:w-3 md:h-3" /> {formatForumDate(comment, lang, t.edited)}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         {user?.uid === comment.authorId && (
@@ -392,7 +392,7 @@ export default function PostDetailPage() {
                                     setTempContent(comment.content);
                                   }, 10);
                                 }}
-                                className="font-black uppercase text-[10px] gap-2 p-2.5 rounded-lg cursor-pointer"
+                                className="font-black uppercase text-xs gap-2 p-2.5 rounded-lg cursor-pointer"
                               >
                                 <Pencil className="w-3.5 h-3.5" /> {t.edit}
                               </DropdownMenuItem>
@@ -401,7 +401,7 @@ export default function PostDetailPage() {
                                   e.preventDefault();
                                   setTimeout(() => setCommentToDelete(comment), 10);
                                 }}
-                                className="font-black uppercase text-[10px] gap-2 p-2.5 rounded-lg cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+                                className="font-black uppercase text-xs gap-2 p-2.5 rounded-lg cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
                               >
                                 <Trash2 className="w-3.5 h-3.5" /> {t.delete}
                               </DropdownMenuItem>
@@ -427,12 +427,12 @@ export default function PostDetailPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-2 md:gap-3">
                   <Avatar className="w-8 h-8 md:w-10 md:h-10 rounded-lg md:rounded-xl border-2 border-border"><AvatarImage src={user?.photoURL || ''} alt="" /><AvatarFallback className="bg-primary/10 text-primary font-black"><User className="w-3 h-3 md:w-4 md:h-4" /></AvatarFallback></Avatar>
-                  <span className="text-[9px] md:text-[10px] font-black uppercase text-muted-foreground tracking-widest">{user ? t.addComment : t.mustLoginToInteract}</span>
+                  <span className="text-xs font-black uppercase text-muted-foreground tracking-wide">{user ? t.addComment : t.mustLoginToInteract}</span>
                 </div>
                 {user && (
                   <div className="flex flex-wrap gap-1.5 md:gap-2">
-                    <Button variant="ghost" size="sm" onClick={() => insertLatexToComment('inline')} className="h-7 md:h-8 px-2 md:px-3 text-[9px] md:text-[10px] font-black bg-muted/50 rounded-lg md:rounded-xl hover:bg-primary/10 transition-all"><UiText id="inlineMath" /></Button>
-                    <Button variant="ghost" size="sm" onClick={() => insertLatexToComment('block')} className="h-7 md:h-8 px-2 md:px-3 text-[9px] md:text-[10px] font-black bg-muted/50 rounded-lg md:rounded-xl hover:bg-primary/10 transition-all"><UiText id="blockMath" /></Button>
+                    <Button variant="ghost" size="sm" onClick={() => insertLatexToComment('inline')} className="h-7 md:h-8 px-2 md:px-3 text-xs font-black bg-muted/50 rounded-lg md:rounded-xl hover:bg-primary/10 transition-all"><UiText id="inlineMath" /></Button>
+                    <Button variant="ghost" size="sm" onClick={() => insertLatexToComment('block')} className="h-7 md:h-8 px-2 md:px-3 text-xs font-black bg-muted/50 rounded-lg md:rounded-xl hover:bg-primary/10 transition-all"><UiText id="blockMath" /></Button>
                   </div>
                 )}
               </div>
@@ -450,14 +450,14 @@ export default function PostDetailPage() {
 
                 {newComment.includes('$') && (
                   <div className="p-4 md:p-6 bg-muted/5 rounded-xl md:rounded-2xl border-2 border-dashed border-border/50 animate-in fade-in duration-300">
-                    <span className="text-[8px] md:text-[9px] font-black uppercase text-primary block mb-2 md:mb-3">{t.latexPreview}</span>
+                    <span className="text-xs font-black uppercase text-primary block mb-2 md:mb-3">{t.latexPreview}</span>
                     <div className="text-sm md:text-base font-bold leading-relaxed"><LatexText text={newComment} /></div>
                   </div>
                 )}
 
                 {user && (
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <p className="text-[8px] md:text-[9px] font-black text-muted-foreground uppercase tracking-widest flex items-center gap-1.5 md:gap-2">
+                    <p className="text-xs font-black text-muted-foreground uppercase tracking-wide flex items-center gap-1.5 md:gap-2">
                       <Sigma className="w-2.5 h-2.5 md:w-3 md:h-3" /> {t.latexHelp}
                     </p>
                     <Button onClick={handleAddComment} disabled={!user || !newComment.trim()} className="btn-duo h-11 md:h-14 rounded-xl md:rounded-2xl bg-primary text-primary-foreground font-black uppercase tracking-widest flex items-center gap-2 md:gap-3 border-[3px] md:border-4 border-primary/20 w-full md:w-fit md:px-12"><Send className="w-4 h-4 md:w-5 md:h-5" /> {t.send}</Button>
@@ -476,11 +476,11 @@ export default function PostDetailPage() {
           <div className="space-y-4 pt-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase text-muted-foreground">{t.postTitle}</label>
+                <label className="text-xs font-black uppercase text-muted-foreground">{t.postTitle}</label>
                 <Input className="h-12 border-[3px] font-black" value={tempTitle} onChange={(e) => setTempTitle(e.target.value)} />
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase text-muted-foreground">{t.subjectTag}</label>
+                <label className="text-xs font-black uppercase text-muted-foreground">{t.subjectTag}</label>
                 <Select value={tempSubject} onValueChange={setTempSubject}>
                   <SelectTrigger className="h-12 border-[3px] font-black">
                     <SelectValue placeholder={t.selectSubject} />
@@ -497,10 +497,10 @@ export default function PostDetailPage() {
             </div>
             <div className="space-y-4">
               <div className="flex justify-between items-center">
-                <label className="text-[10px] font-black uppercase text-muted-foreground">{t.postContent}</label>
+                <label className="text-xs font-black uppercase text-muted-foreground">{t.postContent}</label>
                 <div className="flex flex-wrap gap-1.5">
-                  <Button variant="ghost" size="sm" onClick={() => insertLatexToEdit('inline')} className="h-6 text-[8px] font-black"><UiText id="inlineMath" /></Button>
-                  <Button variant="ghost" size="sm" onClick={() => insertLatexToEdit('block')} className="h-6 text-[8px] font-black"><UiText id="blockMath" /></Button>
+                  <Button variant="ghost" size="sm" onClick={() => insertLatexToEdit('inline')} className="h-6 text-xs font-black"><UiText id="inlineMath" /></Button>
+                  <Button variant="ghost" size="sm" onClick={() => insertLatexToEdit('block')} className="h-6 text-xs font-black"><UiText id="blockMath" /></Button>
                 </div>
               </div>
 
@@ -523,10 +523,10 @@ export default function PostDetailPage() {
           <div className="space-y-4 pt-4">
             <div className="space-y-4">
               <div className="flex justify-between items-center">
-                <label className="text-[10px] font-black uppercase text-muted-foreground">{t.comments}</label>
+                <label className="text-xs font-black uppercase text-muted-foreground">{t.comments}</label>
                 <div className="flex flex-wrap gap-1.5">
-                  <Button variant="ghost" size="sm" onClick={() => insertLatexToEdit('inline')} className="h-6 text-[8px] font-black"><UiText id="inlineMath" /></Button>
-                  <Button variant="ghost" size="sm" onClick={() => insertLatexToEdit('block')} className="h-6 text-[8px] font-black"><UiText id="blockMath" /></Button>
+                  <Button variant="ghost" size="sm" onClick={() => insertLatexToEdit('inline')} className="h-6 text-xs font-black"><UiText id="inlineMath" /></Button>
+                  <Button variant="ghost" size="sm" onClick={() => insertLatexToEdit('block')} className="h-6 text-xs font-black"><UiText id="blockMath" /></Button>
                 </div>
               </div>
 

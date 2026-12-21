@@ -58,7 +58,7 @@ export default function FeatureHelp({ title, items, helpTitle, storageKey }: Fea
               </Button>
             </DialogTrigger>
           </TooltipTrigger>
-          <TooltipContent className="font-black text-[9px] uppercase tracking-widest bg-card border-2">
+          <TooltipContent className="font-black text-xs uppercase tracking-wide bg-card border-2">
             {helpTitle}
           </TooltipContent>
         </Tooltip>
@@ -74,7 +74,7 @@ export default function FeatureHelp({ title, items, helpTitle, storageKey }: Fea
               {helpTitle}
             </DialogTitle>
           </div>
-          <p className="text-[10px] md:text-xs font-black uppercase tracking-[0.2em] text-muted-foreground text-left">
+          <p className="text-xs font-black uppercase tracking-wide text-muted-foreground text-left">
             {title}
           </p>
         </DialogHeader>
@@ -86,10 +86,10 @@ export default function FeatureHelp({ title, items, helpTitle, storageKey }: Fea
               className="flex gap-4 p-4 rounded-2xl border-2 border-border/50 bg-muted/5 hover:bg-muted/10 transition-colors group animate-in slide-in-from-left-4 duration-500"
               style={{ animationDelay: `${idx * 100}ms` }}
             >
-              <div className="w-6 h-6 md:w-8 md:h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-black text-[10px] md:text-xs shrink-0 shadow-duo group-hover:scale-110 transition-transform">
+              <div className="w-6 h-6 md:w-8 md:h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-black text-xs shrink-0 shadow-duo group-hover:scale-110 transition-transform">
                 {idx + 1}
               </div>
-              <p className="text-[11px] md:text-sm font-bold text-foreground leading-relaxed flex-1">
+              <p className="text-xs md:text-sm font-bold text-foreground leading-relaxed flex-1">
                 {item}
               </p>
             </div>

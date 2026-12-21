@@ -17,6 +17,7 @@ export function errorCategoryLabel(value: string | null | undefined, t: Translat
     case 'Reasoning Error': return t.reasoningError;
     case 'Misinterpretation': return t.misinterpretation;
     case 'Time Expired': return uiMessage(lang, 'quiz.time_expired');
-    default: return t.conceptError;
+    case 'Concept Error': return t.conceptError;
+    default: return lang === 'vi' ? 'Chưa phân loại' : 'Unclassified';
   }
 }

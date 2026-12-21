@@ -1,4 +1,5 @@
 import 'server-only';
+import { fitsLearningRecord } from '@/lib/learning-payload';
 
 /**
  * @fileOverview AI flow to generate practice questions based on past mistakes.
@@ -10,7 +11,7 @@ import { mistakeContextSchema } from '@/lib/practice-context';
 import { z } from 'zod';
 
 export const GeneratePracticeInputSchema = z.object({
-  concept: z.string().trim().min(1),
+  concept: z.string().trim().min(1).max(200),
   numQuestions: generationCount,
   language: z.enum(['en', 'vi']),
   mistakeContext: mistakeContextSchema.optional(),
@@ -37,6 +38,6 @@ export function buildGeneratePracticeRequest(input: GeneratePracticeInput) {
   return {
     system: SYSTEM_PROMPT,
     prompt: JSON.stringify(data),
-    schema: GeneratePracticeOutputSchema.extend({ questions: z.array(PracticeQuestionSchema).length(data.numQuestions) }),
+    schema: GeneratePracticeOutputSchema.extend({ questions: z.array(PracticeQuestionSchema).length(data.numQuestions).refine(items => fitsLearningRecord(items)) }),
   };
 }

@@ -22,11 +22,11 @@ export type AiOperationDefinition = {
 
 const registry = {
   'academic-validation': { inputSchema: AcademicValidationInputSchema, outputSchema: AcademicValidationOutputSchema, buildRequest: buildAcademicValidationRequest, costWeight: 1, inputLimits: { maxSerializedBytes: 8_192 } },
-  'generate-questions': { inputSchema: GenerateQuestionsInputSchema, outputSchema: GenerateQuestionsOutputSchema, buildRequest: buildGenerateQuestionsRequest, costWeight: 3, inputLimits: { maxSerializedBytes: 32_768 } },
+  'generate-questions': { inputSchema: GenerateQuestionsInputSchema, outputSchema: GenerateQuestionsOutputSchema, buildRequest: buildGenerateQuestionsRequest, costWeight: 3, inputLimits: { maxSerializedBytes: AI_IO_LIMITS.questionInputBytes } },
   'generate-flashcards': { inputSchema: GenerateFlashcardsInputSchema, outputSchema: GenerateFlashcardsOutputSchema, buildRequest: buildGenerateFlashcardsRequest, costWeight: 2, inputLimits: { maxSerializedBytes: 16_384 } },
   'generate-practice': { inputSchema: GeneratePracticeInputSchema, outputSchema: GeneratePracticeOutputSchema, buildRequest: buildGeneratePracticeRequest, costWeight: 2, inputLimits: { maxSerializedBytes: 16_384 } },
   'short-answer-analysis': { inputSchema: ShortAnswerAnalysisInputSchema, outputSchema: ShortAnswerAnalysisOutputSchema, buildRequest: buildShortAnswerAnalysisRequest, costWeight: 1, inputLimits: { maxSerializedBytes: 16_384 } },
-  'personalized-quiz-feedback': { inputSchema: PersonalizedQuizFeedbackInputSchema, outputSchema: PersonalizedQuizFeedbackOutputSchema, buildRequest: buildPersonalizedQuizFeedbackRequest, costWeight: 4, inputLimits: { maxSerializedBytes: 131_072 } },
+  'personalized-quiz-feedback': { inputSchema: PersonalizedQuizFeedbackInputSchema, outputSchema: PersonalizedQuizFeedbackOutputSchema, buildRequest: buildPersonalizedQuizFeedbackRequest, costWeight: 4, inputLimits: { maxSerializedBytes: AI_IO_LIMITS.feedbackInputBytes } },
   'ai-coaching-chatbot': { inputSchema: AiCoachingChatbotInputSchema, outputSchema: AiCoachingChatbotOutputSchema, buildRequest: buildAiCoachingChatbotRequest, costWeight: 3, inputLimits: { maxSerializedBytes: AI_IO_LIMITS.coachingInputBytes } },
 } satisfies Record<AiOperation, AiOperationDefinition>;
 

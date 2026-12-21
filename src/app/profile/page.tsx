@@ -319,7 +319,7 @@ if (!authLoading && !user) {
 
                 <div className="flex items-center gap-2 bg-card px-4 py-2 rounded-2xl border-4 border-border shadow-duo group transition-all hover:border-primary/50 active:translate-y-1 active:shadow-none">
                   <Fingerprint className="w-4 h-4 text-primary opacity-70" />
-                  <span className="text-[10px] md:text-xs font-black text-muted-foreground tracking-widest uppercase truncate max-w-[150px] md:max-w-none">
+                  <span className="text-xs font-black text-muted-foreground tracking-wide uppercase truncate max-w-[150px] md:max-w-none">
                     UID: {user.uid}
                   </span>
                   <Button
@@ -339,7 +339,7 @@ if (!authLoading && !user) {
           <CardContent className="p-8 md:p-12 space-y-10">
             <div className="space-y-6">
               <div className="space-y-4">
-                <label className="text-[10px] md:text-xs font-black uppercase text-muted-foreground flex items-center gap-2">
+                <label className="text-xs font-black uppercase text-muted-foreground flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-primary" />
                   {uiMessage(lang, "profile.my_bio_notes")}
                 </label>
@@ -377,7 +377,7 @@ if (!authLoading && !user) {
 
         <Card className="card-duo p-6 md:p-8 bg-card hover:translate-y-[-4px]">
           <div className="space-y-4">
-            <label className="text-[10px] md:text-xs font-black uppercase text-muted-foreground flex items-center gap-3 tracking-[0.2em]">
+            <label className="text-xs font-black uppercase text-muted-foreground flex items-center gap-3 tracking-wide">
               <Search className="w-5 h-5 text-primary" />
               {uiMessage(lang, "profile.search_learner_by_uid")}
             </label>
@@ -440,12 +440,12 @@ if (!authLoading && !user) {
               <div className="flex items-center gap-3">
                 <Filter className="w-4 h-4 text-primary shrink-0" />
                 <Select value={reportSortOrder} onValueChange={value => { if (value === 'recent' || value === 'alphabetical') setReportSortOrder(value); }}>
-                  <SelectTrigger className="h-12 rounded-xl border-2 border-border font-black text-[10px] md:text-xs uppercase tracking-widest bg-muted/10">
+                  <SelectTrigger className="h-12 rounded-xl border-2 border-border font-black text-xs uppercase tracking-wide bg-muted/10">
                     <SelectValue placeholder={t.sortBy} />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-2 shadow-2xl">
-                    <SelectItem value="recent" className="font-black uppercase text-[10px]">{t.recent?.toUpperCase()}</SelectItem>
-                    <SelectItem value="alphabetical" className="font-black uppercase text-[10px]">{t.alphabetical?.toUpperCase()}</SelectItem>
+                    <SelectItem value="recent" className="font-black uppercase text-xs">{t.recent?.toUpperCase()}</SelectItem>
+                    <SelectItem value="alphabetical" className="font-black uppercase text-xs">{t.alphabetical?.toUpperCase()}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -474,11 +474,11 @@ if (!authLoading && !user) {
                           <LatexText text={topic} />
                         </span>
                         <div className="flex items-center gap-3 text-muted-foreground">
-                           <div className="flex items-center gap-1.5 text-[8px] md:text-[10px] font-black uppercase tracking-widest">
+                           <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wide">
                              <Clock className="w-3 h-3" />
                              {date}
                            </div>
-                           <div className="flex items-center gap-1.5 text-[8px] md:text-[10px] font-black uppercase tracking-widest text-primary">
+                           <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-primary">
                              <CheckCircle2 className="w-3 h-3" />
                              {item.quizResults.filter(r => r.isCorrect).length}/{item.quizResults.length}
                            </div>
@@ -498,7 +498,7 @@ if (!authLoading && !user) {
             </ScrollArea>
 
             <div className="flex flex-col sm:flex-row gap-4 pt-4 shrink-0">
-              <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground px-2 flex-1">
+              <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-muted-foreground px-2 flex-1">
                 {selectedCount} {uiMessage(lang, "profile.items_selected")}
               </div>
               <div className="flex flex-wrap gap-2 sm:gap-4">
@@ -545,11 +545,11 @@ if (!authLoading && !user) {
                 <h2 className="text-3xl md:text-5xl font-headline font-black text-primary uppercase tracking-tighter">{t.academicReport}</h2>
                 <div className="flex flex-col md:flex-row items-center justify-center gap-4 md:gap-12">
                   <div className="flex flex-col items-center">
-                    <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">{t.reportFor}</span>
+                    <span className="text-xs font-black uppercase text-muted-foreground tracking-wide">{t.reportFor}</span>
                     <span className="text-xl font-bold">{user.displayName}</span>
                   </div>
                   <div className="flex flex-col items-center">
-                    <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">{uiMessage(lang, "profile.date_issued")}</span>
+                    <span className="text-xs font-black uppercase text-muted-foreground tracking-wide">{uiMessage(lang, "profile.date_issued")}</span>
                     <span className="text-xl font-bold">{new Date().toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
                   </div>
                 </div>
@@ -604,7 +604,7 @@ if (!authLoading && !user) {
 
                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                          <div className="space-y-3">
-                            <span className="text-[10px] font-black uppercase text-green-600 tracking-widest px-2">{t.completedTasks}</span>
+                            <span className="text-xs font-black uppercase text-green-600 tracking-wide px-2">{t.completedTasks}</span>
                             {completedRecs.length > 0 ? completedRecs.map(r => (
                               <div key={r.id} className="flex items-start gap-3 p-4 rounded-xl bg-muted/10 border-2 border-green-500/20 opacity-70">
                                 <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400 stroke-[3.5px] shrink-0 mt-0.5" />
@@ -614,7 +614,7 @@ if (!authLoading && !user) {
                          </div>
 
                          <div className="space-y-3">
-                            <span className="text-[10px] font-black uppercase text-orange-600 tracking-widest px-2">{t.pendingTasks}</span>
+                            <span className="text-xs font-black uppercase text-orange-600 tracking-wide px-2">{t.pendingTasks}</span>
                             {pendingRecs.length > 0 ? pendingRecs.map(r => (
                               <div key={r.id} className="flex items-start gap-3 p-4 rounded-xl bg-card border-2 border-orange-500/10 shadow-xs">
                                 <Circle className="w-5 h-5 text-orange-500 shrink-0 mt-0.5" />
@@ -659,12 +659,12 @@ if (!authLoading && !user) {
                   {searchResult?.displayName || uiMessage(lang, 'profile.learner')}
                 </h3>
                 <div className="flex flex-col items-center gap-2">
-                  <p className="text-[10px] md:text-xs font-black text-muted-foreground uppercase tracking-widest">
+                  <p className="text-xs font-black text-muted-foreground uppercase tracking-wide">
                     {uiMessage(lang, "profile.learner")}
                   </p>
                   <div className="flex items-center gap-2 bg-muted/40 px-3 py-1 rounded-full border border-border/50">
                     <CalendarDays className="w-3 h-3 text-primary" />
-                    <span className="text-[9px] md:text-[10px] font-bold text-muted-foreground">
+                    <span className="text-xs font-bold text-muted-foreground">
                       {t.memberSince}: {searchMemberSince}
                     </span>
                   </div>
@@ -672,7 +672,7 @@ if (!authLoading && !user) {
               </div>
 
               <div className="w-full space-y-4">
-                <div className="flex items-center gap-3 text-[10px] md:text-xs font-black uppercase text-muted-foreground tracking-widest px-2">
+                <div className="flex items-center gap-3 text-xs font-black uppercase text-muted-foreground tracking-wide px-2">
                   <Sparkles className="w-5 h-5 text-primary" />
                   {uiMessage(lang, "profile.learner_bio")}
                 </div>

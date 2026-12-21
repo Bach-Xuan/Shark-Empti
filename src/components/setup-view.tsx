@@ -1,5 +1,7 @@
 
 "use client";
+import { jsonBytes } from '@/lib/learning-payload';
+import { AI_IO_LIMITS } from '@/ai/config/limits';
 import { uiMessage } from '@/lib/i18n';
 import { LEARNING_LIMITS } from '@/lib/data-limits';
 import { subjectOptions } from '@/lib/subjects';
@@ -41,16 +43,17 @@ import React,{ useCallback,useLayoutEffect,useRef,useState } from 'react';
 import FeatureHelp from './feature-help';
 
 const RequiredLabel = ({ children, icon, htmlFor }: { children: React.ReactNode, icon?: React.ReactNode, htmlFor?: string }) => (
-    <Label htmlFor={htmlFor} className="text-[10px] md:text-xs font-black uppercase text-muted-foreground flex items-center gap-2 select-none tracking-[0.2em] mb-3 group-hover:text-primary transition-colors">
+    <Label htmlFor={htmlFor} className="text-xs font-black uppercase text-muted-foreground flex items-center gap-2 select-none tracking-wide mb-3 group-hover:text-primary transition-colors">
       {icon} {children} <span aria-hidden="true" className="text-destructive font-bold ml-1">*</span>
     </Label>
   );
 
 interface SetupViewProps extends BaseViewProps {
+  arenaMode?: boolean;
   onStart: (config: QuizConfig) => void;
 }
 
-export default function SetupView({ t, lang, onStart }: SetupViewProps) {
+export default function SetupView({ t, lang, onStart, arenaMode }: SetupViewProps) {
   const aiRequest = useAiRequestScope();
   const { toast } = useToast();
   const [isValidating, setIsValidating] = useState(false);
@@ -132,7 +135,7 @@ export default function SetupView({ t, lang, onStart }: SetupViewProps) {
     }
     const num = parseInt(config.numQuestions);
 
-    if (!config.topic || !config.type || !config.difficulty || isNaN(num) || num < 1 || num > 50) {
+    if (!config.topic.trim() || !config.type || !config.difficulty || isNaN(num) || num < 1 || num > 50) {
       toast({
         variant: "destructive",
         title: t.requiredFields.toUpperCase(),
@@ -141,14 +144,27 @@ export default function SetupView({ t, lang, onStart }: SetupViewProps) {
       return;
     }
 
+    const generation = {
+      topic: config.topic.trim(), type: config.type, difficulty: config.difficulty,
+      grade: config.grade === 'none' ? undefined : config.grade,
+      subject: config.subject === 'none' ? undefined : config.subject,
+      excludeNotes: config.excludeNotes, language: lang, numQuestions: num,
+      arenaMode,
+    };
+    if (jsonBytes(generation) > AI_IO_LIMITS.questionInputBytes) {
+      toast({ variant: 'destructive', title: lang === 'vi'
+        ? 'Nội dung quá dài. Hãy rút gọn phần loại trừ.'
+        : 'The request is too large. Shorten the exclusions.' });
+      return;
+    }
     const version = ++validationVersion.current;
-    const snapshot = { ...config };
+    const snapshot = { ...config, topic: generation.topic };
     pending.current = true;
     setIsValidating(true);
     try {
       const result = await validateAcademicTopic({
         topic: config.topic,
-        subject: config.subject === 'none' ? undefined : subjects.find(s => s.id === config.subject)?.label,
+        subject: config.subject === 'none' ? undefined : subjects.find(s => s.id === config.subject)?.label ?? config.subject,
         grade: config.grade === 'none' ? undefined : config.grade,
         language: lang as 'en' | 'vi'
       }, { signal: aiRequest.start() });
@@ -179,7 +195,7 @@ export default function SetupView({ t, lang, onStart }: SetupViewProps) {
     }
 
     if (version === validationVersion.current) onStart(snapshot);
-  }, [config, lang, onStart, t, subjects, toast, aiRequest]);
+  }, [config, lang, onStart, t, subjects, toast, aiRequest, arenaMode]);
 
 
   return (
@@ -197,7 +213,7 @@ export default function SetupView({ t, lang, onStart }: SetupViewProps) {
                 storageKey="shark_help_setup_seen"
               />
             </CardTitle>
-            <CardDescription className="text-muted-foreground text-[10px] md:text-xl font-black uppercase tracking-[0.2em] leading-relaxed max-w-4xl mx-auto">
+            <CardDescription className="text-muted-foreground text-xs md:text-xl font-black uppercase tracking-wide leading-relaxed max-w-4xl mx-auto">
               {t.setupDesc}
             </CardDescription>
           </div>
@@ -207,7 +223,7 @@ export default function SetupView({ t, lang, onStart }: SetupViewProps) {
           <form onSubmit={handleSubmit} className="space-y-12 md:space-y-20">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-16">
               <div className="space-y-4 group">
-                <Label htmlFor="setup-subject" className="text-[10px] md:text-xs font-black uppercase text-muted-foreground flex items-center gap-3 select-none tracking-[0.2em] group-hover:text-primary transition-colors">
+                <Label htmlFor="setup-subject" className="text-xs font-black uppercase text-muted-foreground flex items-center gap-3 select-none tracking-wide group-hover:text-primary transition-colors">
                   <BookOpen className="w-5 h-5 text-primary transition-transform group-hover:-translate-y-1" /> {t.subjectOptional}
                 </Label>
                 <Select value={config.subject} onValueChange={(v) => setConfig({ ...config, subject: v })}>
@@ -222,7 +238,7 @@ export default function SetupView({ t, lang, onStart }: SetupViewProps) {
               </div>
 
               <div className="space-y-4 group">
-                <Label htmlFor="setup-grade" className="text-[10px] md:text-xs font-black uppercase text-muted-foreground flex items-center gap-3 select-none tracking-[0.2em] group-hover:text-primary transition-colors">
+                <Label htmlFor="setup-grade" className="text-xs font-black uppercase text-muted-foreground flex items-center gap-3 select-none tracking-wide group-hover:text-primary transition-colors">
                   <GraduationCap className="w-5 h-5 text-primary transition-transform group-hover:-translate-y-1" /> {t.gradeOptional}
                 </Label>
                 <Select value={config.grade} onValueChange={(v) => setConfig({ ...config, grade: v })}>
@@ -257,7 +273,7 @@ export default function SetupView({ t, lang, onStart }: SetupViewProps) {
               </div>
 
               <div className="space-y-4 md:col-span-2 group">
-                <Label htmlFor="setup-exclude" className="text-[10px] md:text-xs font-black uppercase text-muted-foreground flex items-center gap-3 select-none tracking-[0.2em] group-hover:text-primary transition-colors">
+                <Label htmlFor="setup-exclude" className="text-xs font-black uppercase text-muted-foreground flex items-center gap-3 select-none tracking-wide group-hover:text-primary transition-colors">
                   <XCircle className="w-5 h-5 text-primary transition-transform group-hover:-translate-y-1" /> {t.excludeOptional}
                 </Label>
                 <Textarea
@@ -285,7 +301,7 @@ export default function SetupView({ t, lang, onStart }: SetupViewProps) {
                       <RadioGroupItem value={type.id} id={type.id} className="peer sr-only" />
                       <Label
                         htmlFor={type.id}
-                        className="flex items-center justify-center p-4 h-full min-h-[80px] md:min-h-[100px] rounded-[1.5rem] md:rounded-3xl border-4 border-border cursor-pointer transition-all peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-primary peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:text-primary peer-data-[state=checked]:translate-y-[-4px] peer-data-[state=checked]:shadow-[0_8px_0_0_var(--duo-shadow)] font-black text-center text-[10px] md:text-sm select-none tracking-normal md:tracking-[0.1em] uppercase hover:bg-primary/5 shadow-duo active:translate-y-1 active:shadow-none whitespace-normal leading-tight"
+                        className="flex items-center justify-center p-4 h-full min-h-[80px] md:min-h-[100px] rounded-[1.5rem] md:rounded-3xl border-4 border-border cursor-pointer transition-all peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-primary peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/10 peer-data-[state=checked]:text-primary peer-data-[state=checked]:translate-y-[-4px] peer-data-[state=checked]:shadow-[0_8px_0_0_var(--duo-shadow)] font-black text-center text-xs md:text-sm select-none tracking-normal md:tracking-[0.1em] uppercase hover:bg-primary/5 shadow-duo active:translate-y-1 active:shadow-none whitespace-normal leading-tight"
                       >
                         {type.label}
                       </Label>
@@ -308,7 +324,7 @@ export default function SetupView({ t, lang, onStart }: SetupViewProps) {
                       aria-pressed={config.difficulty === diff.id}
                       variant={config.difficulty === diff.id ? "default" : "outline"}
                       className={cn(
-                        "h-16 md:h-20 rounded-[1.5rem] md:rounded-3xl border-4 font-black text-[10px] md:text-sm select-none tracking-normal md:tracking-[0.05em] uppercase transition-all btn-duo px-4 whitespace-normal leading-tight",
+                        "h-16 md:h-20 rounded-[1.5rem] md:rounded-3xl border-4 font-black text-xs md:text-sm select-none tracking-normal md:tracking-[0.05em] uppercase transition-all btn-duo px-4 whitespace-normal leading-tight",
                         config.difficulty === diff.id
                           ? 'border-primary bg-primary text-primary-foreground translate-y-[-4px]'
                           : 'border-border hover:bg-primary/5 hover:border-primary/50 shadow-duo'
@@ -342,7 +358,7 @@ export default function SetupView({ t, lang, onStart }: SetupViewProps) {
                 </div>
 
                 <div className="space-y-4 group">
-                  <Label htmlFor="setup-minutes" className="text-[10px] md:text-xs font-black uppercase text-muted-foreground flex items-center gap-3 select-none tracking-[0.2em] group-hover:text-primary transition-colors">
+                  <Label htmlFor="setup-minutes" className="text-xs font-black uppercase text-muted-foreground flex items-center gap-3 select-none tracking-wide group-hover:text-primary transition-colors">
                     <Clock className="w-5 h-5 text-primary transition-transform group-hover:-translate-y-1" /> {t.timeLimitOptional}
                   </Label>
                   <div className="flex items-center gap-6">

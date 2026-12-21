@@ -1,6 +1,6 @@
 import { quizTypeSchema } from '@/lib/quiz-config';
 import { z } from 'zod';
-import { questionContentSchema } from '@/ai/question-schema';
+import { questionContentSchema, questionMetadata } from '@/ai/question-schema';
 import { readTimeMillis } from './time';
 import type { ArenaAttempt, ArenaExam, ArenaRanking } from './types';
 import { QUIZ_LIMITS } from './quiz-config';
@@ -50,7 +50,7 @@ export const arenaConfigSchema = z.object({
 export const arenaQuestionSchema = questionContentSchema.safeExtend({
   question: text(20000), explanation: text(20000),
   options: z.array(text(2000)).max(4).optional(),
-  difficulty: text(100).default('Mixed'), section: text(200).optional(),
+  difficulty: questionMetadata.difficulty.default('Mixed'), section: questionMetadata.section.optional(),
 });
 export const arenaExamSchema = z.object({
   ...author, title: text(200), config: arenaConfigSchema,
@@ -60,7 +60,7 @@ export const arenaExamSchema = z.object({
 
 export const arenaPromptSchema = z.object({
   question: text(20000), type: z.enum(['Multiple Choice', 'True/False', 'Short Answer']),
-  options: z.array(text(2000)).max(4).optional(), difficulty: text(100).default('Mixed'), section: text(200).optional(),
+  options: z.array(text(2000)).max(4).optional(), difficulty: questionMetadata.difficulty.default('Mixed'), section: questionMetadata.section.optional(),
 });
 const publicArenaSchema = z.object({
   ...author, title: text(200), config: arenaConfigSchema, totalAttempts: count.default(0),

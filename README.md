@@ -47,6 +47,7 @@ Open [localhost:9002](http://localhost:9002). `npm ci` may replace `node_modules
 | `npm run check:configuration` | Offline Firebase Web/Admin configuration preflight; no credential output or service-readiness claim |
 | `npm test`, `npm run test:coverage` | Unit/component tests and optional V8 coverage |
 | `npm run test:rules`, `npm run test:integration` | Firebase Emulator Rules and API checks |
+| `npm run test:restore`, `npm run test:recovery` | Local Emulator export and import, followed by a separate interrupted-import [recovery drill](docs/VALIDATION.md#v09-recovery-time) |
 | `npm run build:demo`, `npm run test:e2e`, `npm run test:production` | Verified demo build, browser matrix and production HTTP smoke |
 | `npm run test:e2e:chromium` | Desktop Chromium checks for pushes and pull requests. Dispatch the full workflow for each release candidate. |
 | `npm run report:bundle`, `npm run report:performance`, `npm run report:browser`, `npm run report:queries`, `npm run report:comparison` | Bundle and controlled performance reports |

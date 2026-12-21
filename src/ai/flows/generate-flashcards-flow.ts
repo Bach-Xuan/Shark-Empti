@@ -1,4 +1,5 @@
 import 'server-only';
+import { jsonBytes } from '@/lib/learning-payload';
 
 /**
  * @fileOverview AI flow to generate conceptual flashcards.
@@ -11,7 +12,7 @@ import { z } from 'zod';
 import { LEARNING_LIMITS } from '@/lib/data-limits';
 
 export const GenerateFlashcardsInputSchema = z.object({
-  topic: z.string().trim().min(1),
+  topic: z.string().trim().min(1).max(LEARNING_LIMITS.label),
   numCards: generationCount,
   language: z.enum(['en', 'vi']),
 });
@@ -64,6 +65,6 @@ export function buildGenerateFlashcardsRequest(input: GenerateFlashcardsInput) {
   return {
     system: SYSTEM_PROMPT,
     prompt: JSON.stringify(data),
-    schema: GenerateFlashcardsOutputSchema.extend({ cards: z.array(ProviderCard).length(data.numCards).transform(prepareDeck) }),
+    schema: GenerateFlashcardsOutputSchema.extend({ cards: z.array(ProviderCard).length(data.numCards).transform(prepareDeck).refine(cards => jsonBytes({ cards, sourceType: "weak_point", sourceValue: data.topic }) <= LEARNING_LIMITS.recordBytes) }),
   };
 }

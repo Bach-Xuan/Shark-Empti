@@ -2,6 +2,7 @@
 import { browserUuid } from '@/lib/browser-uuid';
 import Link from 'next/link';
 import { useLanguageState,useThemeState } from '@/components/app-preferences';
+import { forumSearchKey } from '@/lib/forum-search';
 import { PageControls } from '@/components/page-controls';
 import { ReportContent } from '@/components/report-content';
 import { UiText } from "@/components/ui-text";
@@ -147,11 +148,11 @@ export default function ForumPage() {
       result = result.filter(post => post.subject === filterSubject);
     }
 
-    if (searchQuery.trim()) {
-      const lowerQuery = searchQuery.toLowerCase();
+    const lowerQuery = forumSearchKey(searchQuery);
+    if (lowerQuery) {
       result = result.filter(post =>
-        post.title.toLowerCase().includes(lowerQuery) ||
-        post.content.toLowerCase().includes(lowerQuery)
+        forumSearchKey(post.title).includes(lowerQuery) ||
+        forumSearchKey(post.content).includes(lowerQuery)
       );
     }
 
@@ -295,7 +296,6 @@ export default function ForumPage() {
       </div>
 
       <main className="flex-1 main-container pt-24 md:pt-36 space-y-6 md:space-y-10 pb-20 px-2 sm:px-4">
-      <PageControls lang={lang} {...page} inlineLoading />
       <ReactionStatus lang={lang} {...reactions} />
       {deletions.items.length > 0 && <Card className="p-4 space-y-3" role="status">
         <p>{lang === 'vi' ? 'Bài viết đã được ẩn. Hãy thử lại để hoàn tất xóa dữ liệu còn lại.' : 'Your posts are hidden. Retry to finish deleting the remaining data.'}</p>
@@ -315,7 +315,7 @@ export default function ForumPage() {
                 storageKey="shark_help_forum_seen"
               />
             </h1>
-            <p className="text-[8px] md:text-sm font-black text-muted-foreground uppercase tracking-[0.15em] md:tracking-[0.2em] ">
+            <p className="text-xs md:text-sm font-black text-muted-foreground uppercase tracking-[0.15em] md:tracking-wide ">
               {uiMessage(lang, "forum.shark_empti_learning_community")}
             </p>
           </div>
@@ -323,17 +323,17 @@ export default function ForumPage() {
           <div className="flex items-center gap-1.5 md:gap-3 flex-wrap justify-end">
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="btn-duo h-9 md:h-12 rounded-xl md:rounded-2xl border-[2px] md:border-[3px] font-black uppercase text-[9px] md:text-xs tracking-widest gap-1.5 bg-card">
+                <Button variant="outline" className="btn-duo h-9 md:h-12 rounded-xl md:rounded-2xl border-[2px] md:border-[3px] font-black uppercase text-xs tracking-wide gap-1.5 bg-card">
                   <Filter className="w-3 h-3 md:w-4 md:h-4" />
                   {filterSubject === 'all' ? t.allSubjects : getSubjectLabel(filterSubject)}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="rounded-xl md:rounded-[1.5rem] border-[3px] p-1.5 shadow-2xl animate-in slide-in-from-top-2">
-                <DropdownMenuItem onClick={() => setFilterSubject('all')} className="font-black uppercase text-[9px] md:text-[10px] p-2 md:p-3 rounded-lg md:rounded-xl cursor-pointer">
+                <DropdownMenuItem onClick={() => setFilterSubject('all')} className="font-black uppercase text-xs p-2 md:p-3 rounded-lg md:rounded-xl cursor-pointer">
                   {t.allSubjects}
                 </DropdownMenuItem>
                 {subjectsList.map(s => (
-                  <DropdownMenuItem key={s.id} onClick={() => setFilterSubject(s.id)} className="font-black uppercase text-[9px] md:text-[10px] p-2 md:p-3 rounded-lg md:rounded-xl cursor-pointer">
+                  <DropdownMenuItem key={s.id} onClick={() => setFilterSubject(s.id)} className="font-black uppercase text-xs p-2 md:p-3 rounded-lg md:rounded-xl cursor-pointer">
                     {s.label}
                   </DropdownMenuItem>
                 ))}
@@ -342,26 +342,26 @@ export default function ForumPage() {
 
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="btn-duo h-9 md:h-12 rounded-xl md:rounded-2xl border-[2px] md:border-[3px] font-black uppercase text-[9px] md:text-xs tracking-widest gap-1.5 bg-card">
+                <Button variant="outline" className="btn-duo h-9 md:h-12 rounded-xl md:rounded-2xl border-[2px] md:border-[3px] font-black uppercase text-xs tracking-wide gap-1.5 bg-card">
                   {sortType === 'newest' ? <ChevronDown className="w-3 h-3 md:w-4 md:h-4" /> : <ChevronUp className="w-3 h-3 md:w-4 md:h-4" />}
                   {getSortLabel()}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="rounded-xl md:rounded-[1.5rem] border-[3px] p-1.5 shadow-2xl animate-in slide-in-from-top-2">
-                <DropdownMenuItem onClick={() => setSortType('newest')} className="font-black uppercase text-[9px] md:text-[10px] p-2 md:p-3 rounded-lg md:rounded-xl cursor-pointer">
+                <DropdownMenuItem onClick={() => setSortType('newest')} className="font-black uppercase text-xs p-2 md:p-3 rounded-lg md:rounded-xl cursor-pointer">
                   {t.newest}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setSortType('oldest')} className="font-black uppercase text-[9px] md:text-[10px] p-2 md:p-3 rounded-lg md:rounded-xl cursor-pointer">
+                <DropdownMenuItem onClick={() => setSortType('oldest')} className="font-black uppercase text-xs p-2 md:p-3 rounded-lg md:rounded-xl cursor-pointer">
                   {t.oldest}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setSortType('mostLiked')} className="font-black uppercase text-[9px] md:text-[10px] p-2 md:p-3 rounded-lg md:rounded-xl cursor-pointer flex items-center gap-2">
+                <DropdownMenuItem onClick={() => setSortType('mostLiked')} className="font-black uppercase text-xs p-2 md:p-3 rounded-lg md:rounded-xl cursor-pointer flex items-center gap-2">
                   <Star className="w-3 h-3 fill-current" /> {t.mostLiked}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
 
             <Dialog open={!authLoading && isCreateDialogOpen} onOpenChange={open => { if (!publishing.current && !authLoading) setIsCreateDialogOpen(open); }}>
-              <Button disabled={authLoading} onClick={() => setIsCreateDialogOpen(true)} className="btn-duo h-9 md:h-12 px-3 md:px-6 rounded-xl md:rounded-2xl bg-primary text-primary-foreground border-[2px] md:border-[3px] border-primary/20 font-black uppercase text-[9px] md:text-xs tracking-widest gap-1.5">
+              <Button disabled={authLoading} onClick={() => setIsCreateDialogOpen(true)} className="btn-duo h-9 md:h-12 px-3 md:px-6 rounded-xl md:rounded-2xl bg-primary text-primary-foreground border-[2px] md:border-[3px] border-primary/20 font-black uppercase text-xs tracking-wide gap-1.5">
                 <Plus className="w-3.5 h-3.5 md:w-5 md:h-5" /> {t.createPost}
               </Button>
               <DialogContent className="max-w-4xl w-[95vw] max-h-[90vh] overflow-y-auto rounded-[1.5rem] md:rounded-[2.5rem] border-[3px] md:border-[4px] border-border shadow-2xl p-5 md:p-8 bg-card animate-in zoom-in-95 duration-300 custom-scrollbar"><fieldset disabled={mutation.pending} className="contents">
@@ -374,10 +374,10 @@ export default function ForumPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <label className="text-[9px] md:text-[10px] font-black uppercase text-muted-foreground tracking-widest">{t.postTitle}</label>
+                        <label className="text-xs font-black uppercase text-muted-foreground tracking-wide">{t.postTitle}</label>
                         <div className="flex flex-wrap gap-1.5">
-                          <Button variant="ghost" size="sm" onClick={() => insertLatex('title', 'inline')} className="h-7 px-2 text-[9px] font-black bg-muted/50 rounded-lg hover:bg-primary/10 transition-all"><UiText id="inlineMath" /></Button>
-                          <Button variant="ghost" size="sm" onClick={() => insertLatex('title', 'block')} className="h-7 px-2 text-[9px] font-black bg-muted/50 rounded-lg hover:bg-primary/10 transition-all"><UiText id="blockMath" /></Button>
+                          <Button variant="ghost" size="sm" onClick={() => insertLatex('title', 'inline')} className="h-7 px-2 text-xs font-black bg-muted/50 rounded-lg hover:bg-primary/10 transition-all"><UiText id="inlineMath" /></Button>
+                          <Button variant="ghost" size="sm" onClick={() => insertLatex('title', 'block')} className="h-7 px-2 text-xs font-black bg-muted/50 rounded-lg hover:bg-primary/10 transition-all"><UiText id="blockMath" /></Button>
                         </div>
                       </div>
                       <Input
@@ -389,7 +389,7 @@ export default function ForumPage() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-[9px] md:text-[10px] font-black uppercase text-muted-foreground tracking-widest flex items-center gap-2">
+                      <label className="text-xs font-black uppercase text-muted-foreground tracking-wide flex items-center gap-2">
                         <BookOpen className="w-3 h-3" /> {t.subjectTag}
                       </label>
                       <Select value={newSubject} onValueChange={setNewSubject}>
@@ -398,7 +398,7 @@ export default function ForumPage() {
                         </SelectTrigger>
                         <SelectContent className="rounded-xl border-[3px]">
                           {subjectsList.map(s => (
-                            <SelectItem key={s.id} value={s.id} className="font-black uppercase text-[10px] md:text-xs">
+                            <SelectItem key={s.id} value={s.id} className="font-black uppercase text-xs">
                               {s.label}
                             </SelectItem>
                           ))}
@@ -409,10 +409,10 @@ export default function ForumPage() {
 
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
-                      <label className="text-[9px] md:text-[10px] font-black uppercase text-muted-foreground tracking-widest">{t.postContent}</label>
+                      <label className="text-xs font-black uppercase text-muted-foreground tracking-wide">{t.postContent}</label>
                       <div className="flex flex-wrap gap-1.5">
-                        <Button variant="ghost" size="sm" onClick={() => insertLatex('content', 'inline')} className="h-7 px-2 text-[9px] font-black bg-muted/50 rounded-lg hover:bg-primary/10 transition-all"><UiText id="inlineMath" /></Button>
-                        <Button variant="ghost" size="sm" onClick={() => insertLatex('content', 'block')} className="h-7 px-2 text-[9px] font-black bg-muted/50 rounded-lg hover:bg-primary/10 transition-all"><UiText id="blockMath" /></Button>
+                        <Button variant="ghost" size="sm" onClick={() => insertLatex('content', 'inline')} className="h-7 px-2 text-xs font-black bg-muted/50 rounded-lg hover:bg-primary/10 transition-all"><UiText id="inlineMath" /></Button>
+                        <Button variant="ghost" size="sm" onClick={() => insertLatex('content', 'block')} className="h-7 px-2 text-xs font-black bg-muted/50 rounded-lg hover:bg-primary/10 transition-all"><UiText id="blockMath" /></Button>
                       </div>
                     </div>
 
@@ -446,6 +446,7 @@ export default function ForumPage() {
             <Search className="w-4 h-4 md:w-5 md:h-5 text-muted-foreground group-focus-within:text-primary transition-colors" />
           </div>
           <Input
+            aria-label={t.searchPlaceholder}
             placeholder={t.searchPlaceholder}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -453,6 +454,7 @@ export default function ForumPage() {
           />
         </div>
 
+        <PageControls lang={lang} {...page} inlineLoading />
         {loading ? (
           <div className="grid grid-cols-1 gap-4 md:gap-6">
             {[1, 2, 3].map(i => (
@@ -462,8 +464,10 @@ export default function ForumPage() {
         ) : page.error ? null : filteredPosts.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 md:py-24 text-center space-y-4 px-4">
             <Search className="w-12 h-12 md:w-20 md:h-20 text-muted-foreground" />
-            <p className="font-black uppercase tracking-widest text-[10px] md:text-lg max-w-xs md:max-w-md">
-              {searchQuery ? (lang === 'vi' ? `Không tìm thấy cho "${searchQuery}"` : `No results for "${searchQuery}"`) : t.noPosts}
+            <p className="font-black uppercase tracking-wide text-xs md:text-lg max-w-xs md:max-w-md">
+              {page.hasMore && (searchQuery.trim() || filterSubject !== 'all')
+                ? (lang === 'vi' ? 'Chưa có kết quả trong các bài đã tải. Tải thêm để tìm tiếp.' : 'No matches in loaded posts. Load more to continue searching.')
+                : searchQuery.trim() ? (lang === 'vi' ? `Không tìm thấy cho "${searchQuery}"` : `No results for "${searchQuery}"`) : t.noPosts}
             </p>
           </div>
         ) : (
@@ -477,13 +481,13 @@ export default function ForumPage() {
                 <div className="flex gap-3 md:gap-6">
                   <Avatar className="w-9 h-9 md:w-16 md:h-16 rounded-xl md:rounded-2xl border-2 md:border-4 border-border shadow-duo group-hover:border-primary/30 transition-colors shrink-0">
                     <AvatarImage src={post.authorPhoto} alt="" />
-                    <AvatarFallback className="bg-primary/10 text-primary font-black text-[10px] md:text-lg">{publicAuthorName(lang, post.authorId, post.authorName)[0]}</AvatarFallback>
+                    <AvatarFallback className="bg-primary/10 text-primary font-black text-xs md:text-lg">{publicAuthorName(lang, post.authorId, post.authorName)[0]}</AvatarFallback>
                   </Avatar>
 
                   <div className="flex-1 space-y-2 md:space-y-4 min-w-0">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex flex-col gap-2 min-w-0 flex-1">
-                        <Badge variant="outline" className={cn("w-fit font-black uppercase text-[7px] md:text-[9px] tracking-widest border-2 py-0.5 md:py-1", subjectBadgeClassName(post.subject))}>
+                        <Badge variant="outline" className={cn("w-fit font-black uppercase text-xs tracking-wide border-2 py-0.5 md:py-1", subjectBadgeClassName(post.subject))}>
                           {getSubjectLabel(post.subject)}
                         </Badge>
                         <h2 className="text-[13px] sm:text-lg md:text-2xl font-headline font-black text-foreground uppercase tracking-tight truncate group-hover:text-primary transition-colors leading-tight">
@@ -495,7 +499,7 @@ export default function ForumPage() {
                         className="flex items-center gap-1.5 md:gap-2 shrink-0"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <span className="text-[6px] md:text-[10px] font-black text-muted-foreground uppercase tracking-widest flex items-center gap-0.5 md:gap-1">
+                        <span className="text-xs font-black text-muted-foreground uppercase tracking-wide flex items-center gap-0.5 md:gap-1">
                           <Clock className="w-2 md:w-3 h-2 md:h-3" /> {formatForumDate(post, lang, t.edited)}
                         </span>
                         {user?.uid === post.authorId && (
@@ -516,7 +520,7 @@ export default function ForumPage() {
                                     setNewSubject(post.subject || 'other');
                                   }, 10);
                                 }}
-                                className="font-black uppercase text-[10px] gap-2 p-2.5 rounded-lg cursor-pointer"
+                                className="font-black uppercase text-xs gap-2 p-2.5 rounded-lg cursor-pointer"
                               >
                                 <Pencil className="w-3.5 h-3.5" /> {t.edit}
                               </DropdownMenuItem>
@@ -525,7 +529,7 @@ export default function ForumPage() {
                                   e.preventDefault();
                                   setTimeout(() => setPostToDelete(post), 10);
                                 }}
-                                className="font-black uppercase text-[10px] gap-2 p-2.5 rounded-lg cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+                                className="font-black uppercase text-xs gap-2 p-2.5 rounded-lg cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
                               >
                                 <Trash2 className="w-3.5 h-3.5" /> {t.delete}
                               </DropdownMenuItem>
@@ -535,19 +539,19 @@ export default function ForumPage() {
                       </div>
                     </div>
 
-                    <p className="text-[10px] md:text-base font-bold text-muted-foreground line-clamp-2 leading-relaxed max-w-full">
+                    <p className="text-xs md:text-base font-bold text-muted-foreground line-clamp-2 leading-relaxed max-w-full">
                       <LatexText text={post.content} />
                     </p>
 
                     <div className="flex items-center justify-between pt-2 md:pt-4 border-t-2 border-border/30">
-                      <span className="text-[7px] md:text-[10px] font-black text-primary uppercase tracking-widest truncate max-w-[80px] md:max-w-[150px]">{publicAuthorName(lang, post.authorId, post.authorName)}</span>
+                      <span className="text-xs font-black text-primary uppercase tracking-wide truncate max-w-[80px] md:max-w-[150px]">{publicAuthorName(lang, post.authorId, post.authorName)}</span>
                       <div className="flex items-center gap-2 md:gap-6">
                         <ReportContent target={{ kind: 'post', id: post.id }} lang={lang} />
                         <ForumReactionButton user={user} lang={lang} postId={post.id} count={post.likesCount}
                           liked={reactions.isLiked({ postId: post.id })} unavailable={reactions.loading || reactions.error} />
                         <div className="flex items-center gap-1 md:gap-2 text-muted-foreground">
                           <MessageSquare className="w-3.5 h-3.5 md:w-5 md:h-5" />
-                          <span className="text-[9px] md:text-xs font-black">{post.commentsCount}</span>
+                          <span className="text-xs font-black">{post.commentsCount}</span>
                         </div>
                       </div>
                     </div>
@@ -571,10 +575,10 @@ export default function ForumPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-[9px] md:text-[10px] font-black uppercase text-muted-foreground tracking-widest">{t.postTitle}</label>
+                  <label className="text-xs font-black uppercase text-muted-foreground tracking-wide">{t.postTitle}</label>
                   <div className="flex flex-wrap gap-1.5">
-                    <Button variant="ghost" size="sm" onClick={() => insertLatex('title', 'inline')} className="h-6 px-1.5 text-[8px] font-black bg-muted/50 rounded-md hover:bg-primary/10 transition-all"><UiText id="inlineMath" /></Button>
-                    <Button variant="ghost" size="sm" onClick={() => insertLatex('title', 'block')} className="h-6 px-1.5 text-[8px] font-black bg-muted/50 rounded-md hover:bg-primary/10 transition-all"><UiText id="blockMath" /></Button>
+                    <Button variant="ghost" size="sm" onClick={() => insertLatex('title', 'inline')} className="h-6 px-1.5 text-xs font-black bg-muted/50 rounded-md hover:bg-primary/10 transition-all"><UiText id="inlineMath" /></Button>
+                    <Button variant="ghost" size="sm" onClick={() => insertLatex('title', 'block')} className="h-6 px-1.5 text-xs font-black bg-muted/50 rounded-md hover:bg-primary/10 transition-all"><UiText id="blockMath" /></Button>
                   </div>
                 </div>
                 <Input
@@ -584,7 +588,7 @@ export default function ForumPage() {
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-[9px] md:text-[10px] font-black uppercase text-muted-foreground tracking-widest flex items-center gap-2">
+                <label className="text-xs font-black uppercase text-muted-foreground tracking-wide flex items-center gap-2">
                   <BookOpen className="w-3 h-3" /> {t.subjectTag}
                 </label>
                 <Select value={newSubject} onValueChange={setNewSubject}>
@@ -593,7 +597,7 @@ export default function ForumPage() {
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-[3px]">
                     {subjectsList.map(s => (
-                      <SelectItem key={s.id} value={s.id} className="font-black uppercase text-[10px] md:text-xs">
+                      <SelectItem key={s.id} value={s.id} className="font-black uppercase text-xs">
                         {s.label}
                       </SelectItem>
                     ))}
@@ -604,10 +608,10 @@ export default function ForumPage() {
 
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <label className="text-[9px] md:text-[10px] font-black uppercase text-muted-foreground tracking-widest">{t.postContent}</label>
+                <label className="text-xs font-black uppercase text-muted-foreground tracking-wide">{t.postContent}</label>
                 <div className="flex flex-wrap gap-1.5">
-                  <Button variant="ghost" size="sm" onClick={() => insertLatex('content', 'inline')} className="h-6 px-1.5 text-[8px] font-black bg-muted/50 rounded-md hover:bg-primary/10 transition-all"><UiText id="inlineMath" /></Button>
-                  <Button variant="ghost" size="sm" onClick={() => insertLatex('content', 'block')} className="h-6 px-1.5 text-[8px] font-black bg-muted/50 rounded-md hover:bg-primary/10 transition-all"><UiText id="blockMath" /></Button>
+                  <Button variant="ghost" size="sm" onClick={() => insertLatex('content', 'inline')} className="h-6 px-1.5 text-xs font-black bg-muted/50 rounded-md hover:bg-primary/10 transition-all"><UiText id="inlineMath" /></Button>
+                  <Button variant="ghost" size="sm" onClick={() => insertLatex('content', 'block')} className="h-6 px-1.5 text-xs font-black bg-muted/50 rounded-md hover:bg-primary/10 transition-all"><UiText id="blockMath" /></Button>
                 </div>
               </div>
 
@@ -621,8 +625,8 @@ export default function ForumPage() {
             </div>
 
             <div className="flex gap-3 pt-4">
-              <Button variant="ghost" onClick={() => setEditingPost(null)} className="btn-duo flex-1 h-12 md:h-14 rounded-xl font-black uppercase text-[10px] md:text-xs tracking-widest bg-card">{t.cancel}</Button>
-              <Button disabled={mutation.pending} onClick={handleUpdatePost} className="btn-duo flex-1 h-12 md:h-14 rounded-xl bg-primary text-primary-foreground font-black uppercase text-[10px] md:text-xs tracking-widest border-2 md:border-[3px] border-primary/20">{t.update}</Button>
+              <Button variant="ghost" onClick={() => setEditingPost(null)} className="btn-duo flex-1 h-12 md:h-14 rounded-xl font-black uppercase text-xs tracking-wide bg-card">{t.cancel}</Button>
+              <Button disabled={mutation.pending} onClick={handleUpdatePost} className="btn-duo flex-1 h-12 md:h-14 rounded-xl bg-primary text-primary-foreground font-black uppercase text-xs tracking-wide border-2 md:border-[3px] border-primary/20">{t.update}</Button>
             </div>
           </div>
         </fieldset></DialogContent>
@@ -636,8 +640,8 @@ export default function ForumPage() {
             <AlertDialogDescription className="text-xs md:text-sm font-bold text-muted-foreground leading-relaxed">{t.confirmDelete}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="mt-6 md:mt-8 flex flex-row gap-3">
-            <AlertDialogCancel className="btn-duo flex-1 h-11 md:h-12 rounded-xl font-black uppercase text-[10px] md:text-xs tracking-widest m-0 bg-card">{t.cancel}</AlertDialogCancel>
-            <AlertDialogAction disabled={mutation.pending} onClick={handleDeletePost} className="btn-duo flex-1 h-11 md:h-12 rounded-xl bg-destructive text-destructive-foreground font-black uppercase text-[10px] md:text-xs tracking-widest border-2 md:border-[3px] border-destructive/20 m-0 min-w-[80px] flex items-center justify-center px-4 md:px-8">
+            <AlertDialogCancel className="btn-duo flex-1 h-11 md:h-12 rounded-xl font-black uppercase text-xs tracking-wide m-0 bg-card">{t.cancel}</AlertDialogCancel>
+            <AlertDialogAction disabled={mutation.pending} onClick={handleDeletePost} className="btn-duo flex-1 h-11 md:h-12 rounded-xl bg-destructive text-destructive-foreground font-black uppercase text-xs tracking-wide border-2 md:border-[3px] border-destructive/20 m-0 min-w-[80px] flex items-center justify-center px-4 md:px-8">
               {t.delete.toUpperCase()}
             </AlertDialogAction>
           </AlertDialogFooter>

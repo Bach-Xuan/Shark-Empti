@@ -42,7 +42,7 @@ The [verification matrix](VERIFICATION.md#validation-gaps) separates **repeatabl
 
 #### V09 RECOVERY TIME
 
-The [recovery fixture](../scripts/restore-recovery.ts) runs with `npm run test:recovery`. It starts with **111 encrypted parts**, **1,000 synthetic identities** and **10,000 history records**. The recorded local run took **121.398 seconds** from the injected failure through release of the deletion fence.
+The [recovery fixture](../scripts/restore-recovery.ts) runs with `npm run test:recovery`. It starts with **111 encrypted parts**, **1,000 synthetic identities** and **10,000 history records**. The recorded local run took **60.974 seconds** from the injected failure through release of the deletion fence.
 
 | Checkpoint | Expected result |
 |---|---|
@@ -104,6 +104,12 @@ Forum and Arena shifted less during initialization. Arena transferred less decod
 
 ## FLOW REGRESSION COVERAGE
 
+**Learning contracts.** Run [learning-contracts](../tests/learning-contracts.test.ts), [AI flows](../tests/ai-flows.test.ts) and [Playground](../tests/playground.test.tsx) together. Check large multilingual inputs, indexed errors, evidence limits, ordering of repeated insights and compact or legacy answers. Restore an unsaved deck in the same tab and verify that retry repeats the original ID and body without another model call.
+
+**Arena and backup.** Exercise delayed token and body reads, missing snapshots and a lost response. Confirm that the previous listener cannot affect a new subscription. Use the [inventory checks](../tests/backup-inventory.test.ts) and [job integration suite](../tests/integration/account-jobs.test.ts) to distinguish a suspended parent from its children and verify barrier ownership on failure. The restore scope in [CI](../.github/workflows/ci.yml) runs both `test:restore` and `test:recovery` sequentially. Hosted execution and staging timing require separate evidence.
+
+**Dependency evidence.** A local advisory report can outlive its inputs. `check:maintenance` warns on a mismatched lockfile digest or audit policy. A matching digest alone says nothing about newer advisories. Run `audit:dependencies` before making a current registry claim.
+
 The following checks exercise the [application flows](FLOW.md) recorded in the audit.
 
 | Finding | Regression checked | Local evidence |
@@ -159,7 +165,7 @@ Integration/browser tests use Firebase Auth and Firestore Emulators under `demo-
 | Pull request changing API handlers, AI, Firebase client code, Rules tests or integration tests | Add the Rules/API integration suite. Changes to shared libraries, AI, API handlers, Firestore or Firebase configuration, scripts, workflow files, shared fixtures, dependency manifests or compiler/runtime configuration select both integration and restore. The [selector](../scripts/pr-validation.mjs) compares the test merge with its base and considers both paths of a rename. |
 | Manual dispatch or push of a `v*` tag | Unit coverage, Firefox/WebKit print, Firestore Rules and API integration tests, Emulator restore drill, and the development and optimized E2E matrices |
 
-A green PR records the checks selected for that event. For a Rules or transaction change, the targeted local evidence comes from `npm run test:integration`. For recovery changes, use `npm run test:restore`. For browser-sensitive changes, exercise the affected engines on the optimized demo. Dispatch the full workflow for release candidates. Hosted configuration, live identity providers and staging recovery timing require their own evidence.
+A green PR records the checks selected for that event. For a Rules or transaction change, the targeted local evidence comes from `npm run test:integration`. For recovery changes, run `npm run test:restore` and then `npm run test:recovery`. For browser-sensitive changes, exercise the affected engines on the optimized demo. Dispatch the full workflow for release candidates. Hosted configuration, live identity providers and staging recovery timing require their own evidence.
 
 Local selector checks cover documentation/UI changes, Firebase client code and shared backend inputs. Git fixtures also exercised a documentation-only merge and a Rules file renamed out of its original path. New shared inputs should be added to the selector when their consumers change.
 
@@ -195,6 +201,8 @@ Lint checks project code and typecheck validates the TypeScript program. Mainten
 The configuration preflight expects a deliberately configured Web/Admin environment. It checks structure offline and is independent of demo-only tests/builds, which do not need real Admin secrets. Passing it does not verify IAM, credential validity at the provider or deployed service readiness.
 
 Integration includes expiry-denial, renewed-quota cleanup and Firestore-only retention cases. Timestamp regressions cover canonical API writes, direct SDK write denial, three-page single-query history pagination after mixed ISO/Timestamp migration, including tied dates, retry-stable completion dates, and repeatable migration across missing parents and multiple pages. Migration tests verify dry-run isolation, preservation of original instants/content and refusal during deletion or backup barriers. Rules and integration commands start demo Emulators. Check the first failing assertion and emulator log before retrying; fixture and Emulator results are not proof that deployed Rules, indexes, IAM or production data match. See [timestamp migration](CONFIGURATION.md#timestamp-migration) before converting a remote dataset.
+
+**Grading and recovery.** [Quiz](../tests/quiz-lifecycle.test.tsx) and [Practice](../tests/playground.test.tsx) compare visible choice feedback with normalized answer keys. The Flashcards check switches languages before generation and again before retrying the archive. [Arena](../tests/integration/api.test.ts) submits a selected minus and an expired item together, checks the verdicts and replays the receipt. The [component check](../tests/arena-detail.test.tsx) verifies the same submission survives a reload.
 
 Learning-write regressions cover all three nested payloads, unknown fields, count/score/answer mismatches, body/record limits, concurrent replay and changed-payload conflicts, stable server timestamps, private ownership, final-token contention and consent/lock changes after admission. Feedback tests preserve history dates, answers, fingerprints and unknown legacy configuration keys. Rules test documented profile/notes/activity shapes, field boundaries, real leap dates, append-only day updates, growth limits, unknown-path denial and owner legacy reads/deletion. Component checks retain drafts after errors, bound transport retries and preserve long legacy notes/analysis for reading. Optimized browser recovery checks include two lost responses after a real commit, a locale change and reload without regeneration, plus biography writes that retain coins/creation/legacy fields. HTTP smoke verifies unauthenticated PUT/PATCH denial. These checks do not accept deployed Rules or old-tab rollout.
 
@@ -248,6 +256,23 @@ The [project targets](../README.md#browser-compatibility) describe minimum brows
 **Native acceptance.** Repeat the [V10 checks](#v10-browser-and-device-coverage) in each app on both iPhone and iPad. Check the sign-in return path, persisted quiz, report preview, printing, camera permission and track release. Test iPad desktop browsing as well as the mobile layout. Desktop Chrome, Apple devices and Android browsers remain open in the [audit register](AUDIT_REPORT.md#unresolved-findings).
 
 ### RECORDED LOCAL RESULTS
+
+**Zero, rounding and live history.** [D79–D81](VERIFICATION.md#defects) cover every string of zero to four characters over the 13 permitted input characters (**30,941 cases**) and every possible correct count for attempts of one to 50 questions (**1,325 cases**). Separate checks exercise editing, stale drafts, server rejection, archive recovery and a live history reorder. The isolated input passed typed-entry checks in English and Vietnamese on Chromium, Firefox and WebKit on Windows. This leaves native mobile keyboards and device behavior within [V10](#v10-browser-and-device-coverage).
+
+**Learning and recovery review.** The run covering [D76–D78](VERIFICATION.md#defects) passed **624 unit and component cases** and **214 Rules and integration cases**. The two opt-in Chromium print cases passed separately in English and Vietnamese, each in both themes. The [public artifact scan](../scripts/scan-public-build.mjs) found no violations in 152 demo files, including 76 scripts.
+
+The [optimized demo check](../scripts/production-smoke.mjs) sums the gzip sizes of the unique script URLs in each route’s initial HTML. All six routes stayed within their [configured limits](../config/bundle-budgets.json). *These sizes exclude later downloads and do not measure hydration or interaction time.*
+
+| Route | Initial scripts (gzip bytes) | Limit (gzip bytes) |
+|---|---:|---:|
+| `/` | 395,639 | 436,224 |
+| `/login` | 283,055 | 311,296 |
+| `/register` | 283,055 | 311,296 |
+| `/forum` | 521,521 | 572,416 |
+| `/arena` | 498,690 | 568,320 |
+| `/profile` | 519,680 | 569,344 |
+
+**Separate browser runs.** The following observations apply to the environments and scenarios tested in each run.
 
 | Environment | Observed coverage |
 |---|---|

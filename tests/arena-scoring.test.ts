@@ -8,7 +8,34 @@ describe('Arena numeric scoring', () => {
     }
     expect(parseNumericAnswer('-999')).toBe(-999);
     expect(parseNumericAnswer('9999')).toBe(9999);
-    expect(parseNumericAnswer('0000')).toBe(0);
+    expect(parseNumericAnswer('0')).toBe(0);
+  });
+
+  it('reserves the single digit 0 for zero across the entire four-slot alphabet', () => {
+    const mismatches: string[] = [];
+    function visit(value: string) {
+      const digits = value.replace(/^-/, '').split(/[.,]/);
+      const complete = digits.length <= 2 && digits.every(part => /^[0-9]+$/.test(part));
+      const expected = complete && (value === '0' || /[1-9]/.test(value)) ? Number(value.replace(',', '.')) : null;
+      if (!Object.is(parseNumericAnswer(value), expected)) mismatches.push(value);
+      if (value.length < 4) for (const next of '0123456789-.,') visit(value + next);
+    }
+    visit('');
+    expect(mismatches).toEqual([]);
+  });
+
+  it('rounds all supported attempt sizes at the exact half-percent boundary', () => {
+    const question = { question: 'Zero?', type: 'Short Answer', correct: '0' };
+    const errors: string[] = [];
+    for (let total = 1; total <= 50; total++) {
+      const bank = Array.from({ length: total }, () => question);
+      for (let count = 0; count <= total; count++) {
+        const answers = bank.map((_, index) => index < count ? '0' : '1');
+        const exact = Math.floor((count * 200 + total) / (2 * total));
+        if (calculateArenaScore(bank, answers) !== exact) errors.push(`${count}/${total}`);
+      }
+    }
+    expect(errors).toEqual([]);
   });
 
   it('compares exact numeric values only after validating both strings', () => {

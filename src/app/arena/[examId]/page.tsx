@@ -1,4 +1,5 @@
 "use client";
+import { arenaRequest } from '@/lib/arena-request';
 import { browserUuid } from '@/lib/browser-uuid';
 import { useLanguageState,useThemeState } from '@/components/app-preferences';
 import { showErrorToast } from '@/lib/error-toast';
@@ -62,7 +63,7 @@ export default function ArenaDetailPage() {
 type PendingSubmission = ArenaSessionDraft & { submission: NonNullable<ArenaSessionDraft['submission']> };
 
 function captureSubmission(examId: string, requestId: string, results: Omit<QuizHistoryItem, 'date' | 'lang'>, lang: QuizHistoryItem['lang']): PendingSubmission {
-  const answers = results.quizResults.map(result => result.userAnswer);
+  const answers = results.quizResults.map(result => result.errorCategory === 'Time Expired' ? '' : result.userAnswer);
   return { examId, requestId, submission: { answers, date: Date.now(), lang } };
 }
 
@@ -85,10 +86,12 @@ function ArenaDetailSession({ examId }: { examId: string }) {
   const [view, setView] = useState<'details' | 'quiz' | 'result'>('details');
   const [activeQuestions, setActiveQuestions] = useState<QuizQuestion[]>([]);
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
+  const sessionKey = 'arena-session:' + examId;
+  const progressKey = 'arena-progress:' + examId;
   const [serverStartedAt, setServerStartedAt] = useState<number>();
   const [resumable, setResumable] = useState(false);
   const [draftAvailable, setDraftAvailable] = useState(true);
-  const [lastResults, setLastResults] = useState<QuizHistoryItem | null>(null);
+  const [lastResults, setLastResults] = useState<(QuizHistoryItem & { arenaScore: number }) | null>(null);
   const [earnedCoins, setEarnedCoins] = useState(0);
   const pendingSubmission = useRef<PendingSubmission | null>(null);
   const submitting = useRef(false);
@@ -115,8 +118,14 @@ function ArenaDetailSession({ examId }: { examId: string }) {
       return;
     }
     let active = true;
+    const timer = setTimeout(() => {
+      if (!active) return;
+      setExamError(createAppError('APP-TIMEOUT', ''));
+      setLoading(false);
+    }, 15_000);
     const examRef = doc(db, 'arenaExams', examId);
     const unsubExam = onSnapshot(examRef, (snapshot) => {
+      clearTimeout(timer);
       if (!active) return;
       if (snapshot.exists()) {
         const parsed = readArenaExam(snapshot.id, snapshot.data());
@@ -128,42 +137,59 @@ function ArenaDetailSession({ examId }: { examId: string }) {
       }
       setLoading(false);
     }, (error) => {
+      clearTimeout(timer);
       if (!active) return;
       setExamError(arenaSubscriptionError(error));
       setLoading(false);
     });
-    return () => { active = false; unsubExam(); };
+    return () => { active = false; clearTimeout(timer); unsubExam(); };
   }, [db, examId, examRetry]);
 
   useEffect(() => {
     if (!isDocumentId(examId) || !db) return;
     let active = true;
+    const timer = setTimeout(() => {
+      if (active) setLeaderboardError(createAppError('APP-TIMEOUT', ''));
+    }, 15_000);
     const q = arenaLeaderboardQuery(db, examId);
     const unsubLeaderboard = onSnapshot(q, (snapshot) => {
+      clearTimeout(timer);
       if (!active) return;
       const parsed = snapshot.docs.map(item => readPublicArenaRanking(item.id, item.data()));
       const data = parsed.filter((item): item is ArenaRanking => item !== null);
       setLeaderboardError(data.length !== parsed.length ? createAppError('ARENA-DATA-INVALID', '') : null);
       setLeaderboard(data);
     }, (error) => {
+      clearTimeout(timer);
       if (!active) return;
       setLeaderboard([]);
       setLeaderboardError(arenaSubscriptionError(error));
     });
 
-    return () => { active = false; unsubLeaderboard(); };
+    return () => { active = false; clearTimeout(timer); unsubLeaderboard(); };
   }, [db, examId, leaderboardRetry]);
 
   const t: TranslationSet = translations[lang];
   useEffect(() => {
     if (!user) return;
-    const saved = readDraft(user.uid, 'arena-session', parseWith(arenaSessionDraftSchema));
+    let saved = readDraft(user.uid, sessionKey, parseWith(arenaSessionDraftSchema));
+    if (!saved) {
+      const legacy = readDraft(user.uid, 'arena-session', parseWith(arenaSessionDraftSchema));
+      if (legacy?.examId === examId) {
+        saved = legacy;
+        const progress = readDraft(user.uid, 'arena-progress', value => value);
+        if ((!progress || writeDraft(user.uid, progressKey, progress)) && writeDraft(user.uid, sessionKey, legacy)) {
+          removeDraft(user.uid, 'arena-session');
+          removeDraft(user.uid, 'arena-progress');
+        }
+      }
+    }
     if (saved?.examId === examId) {
       pendingStart.current = saved.requestId;
       if (saved.submission) pendingSubmission.current = { ...saved, submission: saved.submission };
       setResumable(true);
     }
-  }, [user, examId]);
+  }, [user, examId, sessionKey, progressKey]);
   const copy = arenaDetailMessages[lang];
   const startAttempt = async () => {
     if (authLoading) return;
@@ -181,16 +207,13 @@ function ArenaDetailSession({ examId }: { examId: string }) {
     const controller = new AbortController();
     requestController.current = controller;
     try {
-      const token = await user.getIdToken();
-      if (!mounted.current || controller.signal.aborted) return;
-      const response = await fetch(`/api/arena/${encodeURIComponent(examId)}/start`, {
-        method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ requestId }), signal: controller.signal,
-      });
-      const body: unknown = await response.json().catch(() => null);
+      setDraftAvailable(writeDraft(user.uid, sessionKey, { examId, requestId }));
+      setResumable(true);
+      const { response, payload: body } = await arenaRequest(controller, () => user.getIdToken(),
+        `/api/arena/${encodeURIComponent(examId)}/start`, { requestId });
       if (!mounted.current || controller.signal.aborted) return;
       if (!response.ok) {
-        if (arenaResponseError(body, response.status).code === 'APP-REQUEST-CONFLICT') { pendingStart.current = null; setResumable(false); removeDraft(user.uid, 'arena-session'); removeDraft(user.uid, 'arena-progress'); }
+        if (arenaResponseError(body, response.status).code === 'APP-REQUEST-CONFLICT') { pendingStart.current = null; setResumable(false); removeDraft(user.uid, sessionKey); removeDraft(user.uid, progressKey); }
         showErrorToast(arenaResponseError(body, response.status), currentLanguage.current);
         return;
       }
@@ -205,15 +228,16 @@ function ArenaDetailSession({ examId }: { examId: string }) {
       }
       setActiveQuestions(prompts);
       activeAttempt.current = requestId;
-      setActiveRequestId(requestId); setServerStartedAt(body.startedAtMs); setResumable(false);
-      setDraftAvailable(writeDraft(user.uid, 'arena-session', { examId, requestId }));
+      setActiveRequestId(requestId); setServerStartedAt('serverNowMs' in body && typeof body.serverNowMs === 'number'
+        ? Date.now() - Math.max(0, body.serverNowMs - body.startedAtMs) : body.startedAtMs); setResumable(false);
+      setDraftAvailable(writeDraft(user.uid, sessionKey, { examId, requestId }));
       pendingStart.current = null;
       pendingSubmission.current = null;
       setLastResults(null);
       setEarnedCoins(0);
       setView('quiz');
     } catch {
-      if (mounted.current && !controller.signal.aborted) showErrorToast(createAppError('APP-NETWORK', ''), currentLanguage.current);
+      if (mounted.current) showErrorToast(createAppError(controller.signal.aborted ? 'APP-TIMEOUT' : 'APP-NETWORK', ''), currentLanguage.current);
     } finally {
       starting.current = false;
       if (mounted.current) setIsStarting(false);
@@ -223,7 +247,7 @@ function ArenaDetailSession({ examId }: { examId: string }) {
   const handleFinishQuiz = async (results: Omit<QuizHistoryItem, 'date' | 'lang'>) => {
     if (!user || !activeAttempt.current) return false;
     const pending = pendingSubmission.current ??= captureSubmission(examId, activeAttempt.current, results, lang);
-    setDraftAvailable(writeDraft(user.uid, 'arena-session', pending));
+    setDraftAvailable(writeDraft(user.uid, sessionKey, pending));
     return submitPending(pending);
   };
 
@@ -234,21 +258,17 @@ function ArenaDetailSession({ examId }: { examId: string }) {
     requestController.current = controller;
 
     try {
-      const token = await user.getIdToken();
-      if (!mounted.current || controller.signal.aborted) return false;
-      const response = await fetch(`/api/arena/${encodeURIComponent(examId)}/submit`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ answers: pending.submission.answers, requestId: pending.requestId }),
-        signal: controller.signal,
-      });
-      const submission: unknown = await response.json().catch(() => null);
+      const { response, payload: submission } = await arenaRequest(controller, () => user.getIdToken(),
+        `/api/arena/${encodeURIComponent(examId)}/submit`,
+        { answers: pending.submission.answers, requestId: pending.requestId });
       if (!mounted.current || controller.signal.aborted) return false;
       if (!response.ok) {
         showErrorToast(arenaResponseError(submission, response.status), currentLanguage.current);
         return false;
       }
       if (!submission || typeof submission !== 'object' || !('coinsAwarded' in submission)
+        || !('score' in submission) || typeof submission.score !== 'number' || !Number.isInteger(submission.score)
+        || submission.score < 0 || submission.score > 100
         || typeof submission.coinsAwarded !== 'number' || !Number.isFinite(submission.coinsAwarded)
         || submission.coinsAwarded < 0 || !('isFirstAttempt' in submission) || typeof submission.isFirstAttempt !== 'boolean') {
         showErrorToast(createAppError('APP-DATA-INVALID', ''), currentLanguage.current);
@@ -264,17 +284,17 @@ function ArenaDetailSession({ examId }: { examId: string }) {
       }
       setEarnedCoins(submission.coinsAwarded);
       if (submission.isFirstAttempt) toast({ title: t.firstAttemptBonus.toUpperCase() });
-      setLastResults(canonical);
+      setLastResults({ ...canonical, arenaScore: submission.score });
       pendingSubmission.current = null;
       pendingStart.current = null;
       setResumable(false);
-      removeDraft(user.uid, 'arena-session'); removeDraft(user.uid, 'arena-progress');
+      removeDraft(user.uid, sessionKey); removeDraft(user.uid, progressKey);
       setView('result');
       return true;
     } catch (error) {
       const code = error && typeof error === 'object' && 'code' in error ? error.code : null;
       const authenticationFailure = typeof code === 'string' && code.startsWith('auth/') && code !== 'auth/network-request-failed';
-      if (mounted.current && !controller.signal.aborted) showErrorToast(createAppError(authenticationFailure ? 'AUTH-INVALID' : 'APP-NETWORK', ''), currentLanguage.current);
+      if (mounted.current) showErrorToast(createAppError(controller.signal.aborted ? 'APP-TIMEOUT' : authenticationFailure ? 'AUTH-INVALID' : 'APP-NETWORK', ''), currentLanguage.current);
       return false;
     } finally {
       submitting.current = false;
@@ -307,7 +327,7 @@ function ArenaDetailSession({ examId }: { examId: string }) {
           <p role="status">{lang === 'vi' ? 'Tiếp tục lượt đã lưu để làm tiếp hoặc nhận lại kết quả đã nộp.' : 'Resume the saved attempt to continue or recover a submitted result.'}</p>
           <Button variant="outline" disabled={isStarting} onClick={() => {
             if (!user) return;
-            removeDraft(user.uid, 'arena-session'); removeDraft(user.uid, 'arena-progress');
+            removeDraft(user.uid, sessionKey); removeDraft(user.uid, progressKey);
             pendingSubmission.current = null; pendingStart.current = null; setResumable(false);
           }}>{lang === 'vi' ? 'Bỏ bản nháp của lượt này' : 'Discard this attempt draft'}</Button>
         </div>}
@@ -364,7 +384,7 @@ function ArenaDetailSession({ examId }: { examId: string }) {
                     </div>
                     <div className="flex flex-col">
                        <h3 className="font-headline font-black text-xl md:text-3xl text-primary uppercase tracking-tight">{t.rewards}</h3>
-                       <p className="text-[10px] md:text-xs font-black uppercase text-muted-foreground tracking-widest">{t.earnedCoins}</p>
+                       <p className="text-xs font-black uppercase text-muted-foreground tracking-wide">{t.earnedCoins}</p>
                     </div>
                  </div>
                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -391,7 +411,7 @@ function ArenaDetailSession({ examId }: { examId: string }) {
                  {leaderboardError && <SubscriptionError error={leaderboardError} label={copy.leaderboard} lang={lang} onRetry={() => setLeaderboardRetry(value => value + 1)} />}
                  {user && <ReactionStatus kind="ranking" lang={lang} loading={ownRank.loading} error={!!ownRank.error || (!!ownRankValue && !ownRankValue.success)} retry={ownRank.retry} />}
                  <div className="p-6 border-b-4 border-border/30 bg-muted/20">
-                    <div className="grid grid-cols-12 text-[10px] font-black text-muted-foreground uppercase tracking-widest">
+                    <div className="grid grid-cols-12 text-xs font-black text-muted-foreground uppercase tracking-wide">
                        <div className="col-span-2">{t.rank}</div>
                        <div className="col-span-6">{t.player}</div>
                        <div className="col-span-2 text-right">{t.score}</div>
@@ -421,10 +441,10 @@ function ArenaDetailSession({ examId }: { examId: string }) {
                                <AvatarImage src={item.userPhoto} alt="" />
                                <AvatarFallback>{publicAuthorName(lang, item.formerMember ? '__deleted__' : '', item.userName)[0]}</AvatarFallback>
                             </Avatar>
-                            <span className="font-black text-[10px] md:text-sm uppercase tracking-tight truncate">{publicAuthorName(lang, item.formerMember ? '__deleted__' : '', item.userName)}</span>
+                            <span className="font-black text-xs md:text-sm uppercase tracking-tight truncate">{publicAuthorName(lang, item.formerMember ? '__deleted__' : '', item.userName)}</span>
                          </div>
                          <div className={cn("col-span-2 text-right font-black text-sm md:text-xl", scoreAlert(item.score)?.text ?? "text-primary")}>{item.score}%</div>
-                         <div className="col-span-2 text-right font-black text-[9px] md:text-xs text-muted-foreground">{Math.floor(item.duration / 60)}:{ (item.duration % 60).toString().padStart(2, '0') }</div>
+                         <div className="col-span-2 text-right font-black text-xs text-muted-foreground">{Math.floor(item.duration / 60)}:{ (item.duration % 60).toString().padStart(2, '0') }</div>
                       </div>
                     ))}
                  </div>
@@ -443,7 +463,7 @@ function ArenaDetailSession({ examId }: { examId: string }) {
               onAskGuru={() => toast({ description: copy.guru })}
               askGuruDisabledReason={copy.guru}
               blindAnswers
-              draftOwner={user?.uid} draftId={activeRequestId} startedAtMs={serverStartedAt} draftAvailable={draftAvailable}
+              draftOwner={user?.uid} progressKey={progressKey} draftId={activeRequestId} startedAtMs={serverStartedAt} draftAvailable={draftAvailable}
             />
           </div>
         )}
@@ -462,7 +482,7 @@ function ArenaDetailSession({ examId }: { examId: string }) {
                 onViewDashboard={() => router.push('/arena')}
                 onRetakeSame={startAttempt}
                 onRetakeNew={startAttempt}
-                isArena={true}
+                arenaScore={lastResults.arenaScore}
               />
               <div className="flex justify-center">
                  <Button onClick={() => setView('details')} variant="outline" className="btn-duo h-14 md:h-20 px-10 md:px-16 rounded-2xl md:rounded-[2rem] font-black uppercase tracking-widest text-xs md:text-xl bg-card">
@@ -490,7 +510,7 @@ function DetailItem({ icon, label, value }: { icon: React.ReactNode, label: stri
     <div className="p-4 md:p-6 rounded-2xl md:rounded-3xl border-2 border-border bg-muted/20 space-y-2 group hover:border-primary/30 transition-all">
        <div className="flex items-center gap-2">
           {icon}
-          <span className="text-[8px] md:text-[10px] font-black uppercase text-muted-foreground tracking-widest">{label}</span>
+          <span className="text-xs font-black uppercase text-muted-foreground tracking-wide">{label}</span>
        </div>
        <p className="text-sm md:text-lg font-black uppercase truncate group-hover:text-primary transition-colors">{value}</p>
     </div>

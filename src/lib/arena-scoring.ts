@@ -14,15 +14,23 @@ export interface ArenaQuestion {
   correct: string;
 }
 
+// Keep "-0" editable as a decimal prefix, but never submit a second spelling of zero.
+export function isNonCanonicalZero(value: string) {
+  return value !== '0' && /^-?0+(?:[.,]0+)?$/.test(value);
+}
+
 export function parseNumericAnswer(value: string): number | null {
   // A draft may end in a sign or separator. A submitted answer must end in a digit.
-  if (!isShortAnswerDraft(value) || !/[0-9]$/.test(value)) return null;
+  if (!isShortAnswerDraft(value) || !/[0-9]$/.test(value) || isNonCanonicalZero(value)) return null;
   return Number(value.replace(',', '.'));
 }
 
+/** Keep validation, display and server grading independent of the device locale. */
+export const choiceKey = (answer: string) => answer.trim().toLowerCase();
+
 export function answersMatch(question: ArenaQuestion, answer: string): boolean {
   if (question.type !== 'Short Answer') {
-    return answer.trim().toLocaleLowerCase() === question.correct.trim().toLocaleLowerCase();
+    return choiceKey(answer) === choiceKey(question.correct);
   }
 
   const expected = parseNumericAnswer(question.correct);
@@ -33,14 +41,30 @@ export function validSubmittedAnswer(type: string, answer: string, timedOut = fa
   return type !== 'Short Answer' || (timedOut && answer === '-') || parseNumericAnswer(answer) !== null;
 }
 
+// Empty strings cannot be options. Older submissions used '-' even for choice items.
+export function isArenaTimeout(question: { options?: string[] }, answer: string) {
+  return answer === '' || (answer === '-' && !question.options?.includes('-'));
+}
+
+export function validQuestionAnswer(question: { type: string; options?: string[] }, answer: string, expired = false) {
+  if (isArenaTimeout(question, answer)) return expired;
+  if (question.type === 'Short Answer') return parseNumericAnswer(answer) !== null;
+  return question.options?.includes(answer) === true;
+}
+
 export function isTrustedArenaExam(questions: ArenaQuestion[]): boolean {
   return questions.every(question =>
     question.type !== 'Short Answer' || parseNumericAnswer(question.correct) !== null
   );
 }
 
+/** Scale integer counts first so 23/40 reaches exactly 57.5 before rounding. */
+export function roundedPercent(count: number, total: number) {
+  return total > 0 ? Math.round(100 * count / total) : 0;
+}
+
 export function calculateArenaScore(questions: ArenaQuestion[], answers: string[]): number {
   if (!questions.length || questions.length !== answers.length) return 0;
   const correctCount = questions.filter((question, index) => answersMatch(question, answers[index])).length;
-  return Math.round((correctCount / questions.length) * 100);
+  return roundedPercent(correctCount, questions.length);
 }

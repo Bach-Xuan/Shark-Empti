@@ -2,7 +2,7 @@
 
 <strong>SHARK EMPTI · V2.2.0</strong>
 
-This register covers **108 findings**. **106 are resolved and 2 remain open.**
+This register covers **134 findings**. **132 are resolved and 2 remain open.**
 
 See the [product release criteria](PRD.md#release-gates), [system architecture](ARCHITECTURE.md), the [application flow guide](FLOW.md), [technical documentation](TECHNICAL_DOCUMENTATION.md), [validation guide](VALIDATION.md), [verification matrix](VERIFICATION.md), [account operations](ACCOUNT_OPERATIONS.md) and [interface design guide](DESIGN.md) for implementation and verification guidance.
 
@@ -14,10 +14,10 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 |---|---|---:|---:|
 | **M** | Major cross-system finding | 1 | 0 |
 | **F** | Initial audit finding | 14 | 0 |
-| **D** | Subsequent defect | 61 | 0 |
+| **D** | Subsequent defect | 81 | 0 |
 | **N** | Naming and readability | 3 | 0 |
-| **S** | Structure and consistency | 7 | 0 |
-| **P** | Performance opportunity | 12 | 0 |
+| **S** | Structure and consistency | 10 | 0 |
+| **P** | Performance opportunity | 15 | 0 |
 | **V** | Validation gap | 10 | **2** |
 
 ## UNRESOLVED FINDINGS
@@ -107,6 +107,26 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | D59 | Recovering missing feedback replaced the personal quiz result object, clearing Shark Guru’s completed exchanges and cancelling a pending reply even though the learner was reviewing the same attempt | Resolved | 20 November 2026 |
 | D60 | Starting another personal quiz retained the previous Shark Guru transcript and unsent text after its request history was cleared, so learners saw exchanges the coach could no longer recall | Resolved | 20 November 2026 |
 | D61 | **Application pages** lacked CSP directives for default resources, scripts and connections, so the browser imposed no application-defined source restrictions on script execution or outbound fetches | Resolved | 21 November 2026 |
+| D62 | **Quiz feedback** supplied totals without linking mistakes to questions, so Dashboard and Shark Guru could disagree about an answered miss | Resolved | 19 December 2026 |
+| D63 | **Question generation** accepted oversized labels or the wrong fixed difficulty, causing save failures or a mismatch with Setup | Resolved | 19 December 2026 |
+| D64 | **Learning writes** could accept a choice outside its options or a verdict inconsistent with the key, distorting saved accuracy | Resolved | 19 December 2026 |
+| D65 | **Skill analysis** could attach strengths and weaknesses to an attempt with fewer than eight answers, overstating the available evidence | Resolved | 19 December 2026 |
+| D66 | **Flashcards** lost the retry identity of an unacknowledged archive on reload, leaving the deck unsaved or requiring another generation | Resolved | 19 December 2026 |
+| D67 | **Playground** could offer no usable topic when history lacked analysis or a translated label, preventing study from a completed attempt | Resolved | 19 December 2026 |
+| D68 | **Dashboard insights** could keep older entries while discarding recent evidence when repeated labels filled the display limits | Resolved | 19 December 2026 |
+| D69 | **Arena requests** could remain pending indefinitely when a listener, token refresh or response body stalled, preventing retry | Resolved | 19 December 2026 |
+| D70 | **Arena recovery** shared progress keys across exams and relied on device time, risking lost progress or an incorrect remaining time after resumption | Resolved | 19 December 2026 |
+| D71 | **Backup interruption** could leave writes blocked after a worker failure or quota rejection made the current consistency window unusable | Resolved | 19 December 2026 |
+| D72 | **Forum search** treated equivalent Vietnamese input differently and could imply that no posts matched before later pages were loaded | Resolved | 19 December 2026 |
+| D73 | **Privacy disclosures** described individual reactions and attempts as public, overstating the details visible in counts and rankings | Resolved | 19 December 2026 |
+| D74 | **Arena submission** allowed unlisted choices yet rejected valid multilingual answers when their combined UTF-8 payload exceeded the former byte limit, preventing completion of some large exams | Resolved | 20 December 2026 |
+| D75 | **Quiz completion** could exceed the history size limit when feedback accompanied a large attempt, preventing the learner from saving otherwise valid answers | Resolved | 20 December 2026 |
+| D76 | **Arena expiry** sent the same value for a skipped question and a selected minus sign, allowing an unanswered item to earn credit when `-` was the correct option | Resolved | 20 December 2026 |
+| D77 | **Quiz and Practice** compared option labels literally when highlighting answers, so differences in case or surrounding whitespace could hide the correct choice after grading | Resolved | 20 December 2026 |
+| D78 | **Flashcards** tracked a translated label as the selection, leaving no visible choice and sending the old label to generation after a language change | Resolved | 20 December 2026 |
+| D79 | **Short Answer** accepted `-0` and other spellings of zero as final values, and an older Quiz checkpoint could offer to resubmit an invalid answer after reload | Resolved | 21 December 2026 |
+| D80 | **Percentage scoring** rounded 23 correct answers out of 40 to 57% in the client and Arena while the Practice V2 API required 58%, blocking completion and understating the score | Resolved | 21 December 2026 |
+| D81 | **Dashboard history** tracked the expanded attempt by list position, so a live insertion or removal could expose the details of another attempt under the selection | Resolved | 21 December 2026 |
 | N01 | Inconsistent domain and file names made related modules harder to identify across features | Resolved | 18 November 2026 |
 | N02 | Shared types blurred the distinction between draft sessions, validated configurations and persisted operations | Resolved | 18 November 2026 |
 | N03 | Duplicated domain logic and insufficient unused-code checks obscured active implementation paths | Resolved | 18 November 2026 |
@@ -117,6 +137,9 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | S05 | Learners lacked discoverable service information, explicit consent and self-service account export or deletion controls | Resolved | 18 November 2026 |
 | S06 | Community writes lacked admission budgets and moderation queues could hide open reports behind resolved work | Resolved | 18 November 2026 |
 | S07 | Mutable CI action tags and undocumented runner requirements made workflow dependencies difficult to reproduce | Resolved | 18 November 2026 |
+| S08 | **Interface labels** used sizes as small as six pixels, making navigation and review text difficult to read on narrow screens | Resolved | 19 December 2026 |
+| S09 | **Restore validation** omitted interrupted imports from the CI restore gate, allowing regressions to escape the narrower export and import drill | Resolved | 19 December 2026 |
+| S10 | **Dependency reports** could outlive changes to the lockfile or policy without a local maintenance warning, making obsolete evidence easy to reuse | Resolved | 19 December 2026 |
 | P01 | Unbounded Firestore reads and client-side processing loaded excessive data for lists and learning history | Resolved | 18 November 2026 |
 | P02 | Frequent countdown updates repeatedly parsed and rendered unchanged KaTeX expressions | Resolved | 18 November 2026 |
 | P03 | AI coaching requests sent duplicate conversation history alongside the current review context | Resolved | 18 November 2026 |
@@ -129,6 +152,9 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | P10 | Sorting Forum posts or comments recreated owner reaction listeners and briefly cleared confirmed likes even when the visible target IDs stayed the same | Resolved | 19 November 2026 |
 | P11 | Focus Shield polled video readiness on every animation frame between 800 ms inference samples while the camera preview was playing | Resolved | 19 November 2026 |
 | P12 | Legacy learning dates in the configured Firestore project prevented a single chronological query from paging all records in order until conversion preserved and verified every original instant | Resolved | 19 November 2026 |
+| P13 | **Feedback requests** repeated unnecessary fields and could exceed the input budget on long multilingual quizzes, leaving a completed attempt without analysis | Resolved | 19 December 2026 |
+| P14 | **Practice records and drafts** duplicated full questions in each answer, consuming storage and risking rejection of a valid session | Resolved | 19 December 2026 |
+| P15 | **Backup traversal** spent separate checkpoints on small collections and retained consumed paths, increasing queue pressure and exhausting inventory capacity | Resolved | 19 December 2026 |
 | V01 | **WebKit coverage** omitted Firestore transport behavior during authentication and persisted learning flows | Resolved | 18 November 2026 |
 | V02 | **Browser regression coverage** lacked a repeatable way to exercise desktop and touch layouts and check camera startup, permission denial and release. *Native device acceptance is tracked under V10* | Resolved | 18 November 2026 |
 | V03 | Local checks did not distinguish verified build settings from hosted CI, deployed headers and Firestore index readiness | Resolved | 18 November 2026 |

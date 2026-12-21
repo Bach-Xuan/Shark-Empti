@@ -1,4 +1,5 @@
 'use client';
+import { feedbackInput } from '@/lib/learning-payload';
 import { runAiOperation, type RunOptions } from './client';
 import type { AcademicValidationInput,AcademicValidationOutput } from './flows/academic-validation-flow';
 import type { AiCoachingChatbotInput,AiCoachingChatbotOutput } from './flows/ai-coaching-chatbot-flow';
@@ -13,7 +14,7 @@ export const generateQuestions = (input: GenerateQuestionsInput, options?: RunOp
 export const generateFlashcards = (input: GenerateFlashcardsInput, options?: RunOptions) => runAiOperation<GenerateFlashcardsOutput>('generate-flashcards', input, options);
 export const generatePractice = (input: GeneratePracticeInput, options?: RunOptions) => runAiOperation<GeneratePracticeOutput>('generate-practice', input, options);
 export const shortAnswerAnalysis = (input: ShortAnswerAnalysisInput, options?: RunOptions) => runAiOperation<ShortAnswerAnalysisOutput>('short-answer-analysis', input, options);
-export const personalizedQuizPerformanceFeedback = (input: PersonalizedQuizFeedbackInput, options?: RunOptions) => runAiOperation<PersonalizedQuizFeedbackOutput>('personalized-quiz-feedback', input, options);
+export const personalizedQuizPerformanceFeedback = (input: PersonalizedQuizFeedbackInput, options?: RunOptions) => runAiOperation<PersonalizedQuizFeedbackOutput>('personalized-quiz-feedback', feedbackInput(input), options);
 export const aiCoachingChatbotForQuizReview = (input: AiCoachingChatbotInput, options?: RunOptions) => runAiOperation<AiCoachingChatbotOutput>('ai-coaching-chatbot', input, options);
 
 export type { AcademicValidationInput,AcademicValidationOutput,AiCoachingChatbotInput,AiCoachingChatbotOutput,GenerateFlashcardsInput,GenerateFlashcardsOutput,GeneratePracticeInput,GeneratePracticeOutput,GenerateQuestionsInput,GenerateQuestionsOutput,PersonalizedQuizFeedbackInput,PersonalizedQuizFeedbackOutput,ShortAnswerAnalysisInput,ShortAnswerAnalysisOutput };

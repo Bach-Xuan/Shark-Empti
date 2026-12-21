@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { LEARNING_LIMITS } from '@/lib/data-limits';
-import { parseNumericAnswer } from '@/lib/arena-scoring';
+import { choiceKey, parseNumericAnswer } from '@/lib/arena-scoring';
+
+export const questionMetadata = {
+  difficulty: z.string().trim().min(1).max(100),
+  section: z.string().trim().min(1).max(LEARNING_LIMITS.label),
+};
 
 export const generationCount = z.number().int().min(1).max(50);
 const nonempty = z.string().trim().min(1);
@@ -14,14 +19,14 @@ export const questionContentSchema = z.object({
   explanation: nonempty.max(LEARNING_LIMITS.text),
 }).superRefine((question, context) => {
   const expected = question.type === 'Multiple Choice' ? 4 : question.type === 'True/False' ? 2 : 0;
-  const options = question.options?.map(option => option.trim().toLowerCase()) ?? [];
+  const options = question.options?.map(choiceKey) ?? [];
   if (question.type === 'Short Answer' && parseNumericAnswer(question.correct) === null) {
-    context.addIssue({ code: 'custom', path: ['correct'], message: 'Use up to four characters, a minus only at the start and digits on both sides of a decimal point or comma.' });
+    context.addIssue({ code: 'custom', path: ['correct'], message: 'Use up to four characters, a minus only at the start and digits on both sides of a decimal point or comma. Write zero only as 0.' });
   }
   if (options.length !== expected || new Set(options).size !== options.length) {
     context.addIssue({ code: 'custom', path: ['options'], message: 'Invalid option count or duplicate options.' });
   }
-  if (expected && !options.includes(question.correct.trim().toLowerCase())) {
+  if (expected && !options.includes(choiceKey(question.correct))) {
     context.addIssue({ code: 'custom', path: ['correct'], message: 'Answer must match an option.' });
   }
 });

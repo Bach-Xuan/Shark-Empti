@@ -1,3 +1,5 @@
+import { fitsLearningRecord, jsonBytes } from '@/lib/learning-payload';
+import { LEARNING_LIMITS } from '@/lib/data-limits';
 import { quizTypeSchema } from '@/lib/quiz-config';
 import 'server-only';
 
@@ -6,16 +8,16 @@ import 'server-only';
  */
 
 import { QUESTION_RULES, QUIZ_SCOPE_RULE, SHARK_GURU_ROLE } from '@/ai/config/prompts';
-import { generationCount, questionContentSchema } from '@/ai/question-schema';
+import { generationCount, questionContentSchema, questionMetadata } from '@/ai/question-schema';
 import { z } from 'zod';
 
 export const GenerateQuestionsInputSchema = z.object({
-  subject: z.string().optional(),
-  grade: z.string().optional(),
-  topic: z.string().trim().min(1),
-  excludeNotes: z.string().optional().describe('Concepts or sub-topics to exclude from the generation.'),
+  subject: z.string().trim().min(1).max(100).optional(),
+  grade: z.string().trim().min(1).max(100).optional(),
+  topic: z.string().trim().min(1).max(LEARNING_LIMITS.label),
+  excludeNotes: z.string().max(LEARNING_LIMITS.text).optional().describe('Concepts or sub-topics to exclude from the generation.'),
   type: quizTypeSchema,
-  difficulty: z.string(),
+  difficulty: questionMetadata.difficulty,
   numQuestions: generationCount,
   language: z.enum(['en', 'vi']),
   arenaMode: z.boolean().optional(),
@@ -23,8 +25,8 @@ export const GenerateQuestionsInputSchema = z.object({
 export type GenerateQuestionsInput = z.infer<typeof GenerateQuestionsInputSchema>;
 
 const QuestionSchema = questionContentSchema.safeExtend({
-  section: z.string().describe('The specific section or sub-topic within the main topic that this question belongs to (e.g., for "Physics", a section could be "Kinematics").'),
-  difficulty: z.string().describe('The difficulty level.'),
+  section: questionMetadata.section.describe('The specific section or sub-topic within the main topic that this question belongs to (e.g., for "Physics", a section could be "Kinematics").'),
+  difficulty: questionMetadata.difficulty.describe('The difficulty level.'),
 });
 
 export const GenerateQuestionsOutputSchema = z.object({
@@ -83,6 +85,9 @@ export function buildGenerateQuestionsRequest(input: GenerateQuestionsInput) {
     system: `${SYSTEM_PROMPT}\n\nCognitive level:\n${difficultyGuide(data.difficulty, counts)}`,
     prompt: JSON.stringify(data),
     schema: GenerateQuestionsOutputSchema.extend({ questions: z.array(QuestionSchema).length(data.numQuestions) }).superRefine((output, context) => {
+      if (!fitsLearningRecord(output.questions, jsonBytes(data))) {
+        context.addIssue({ code: 'custom', path: ['questions'], message: 'Quiz exceeds archive capacity.' });
+      }
       if (counts) {
         for (const [level, expected] of counts) {
           if (output.questions.filter(item => item.difficulty === level).length !== expected) {
@@ -92,6 +97,9 @@ export function buildGenerateQuestionsRequest(input: GenerateQuestionsInput) {
         }
       }
       output.questions.forEach((question, index) => {
+        if (!counts && question.difficulty !== data.difficulty) {
+          context.addIssue({ code: 'custom', path: ['questions', index, 'difficulty'], message: 'Unexpected difficulty.' });
+        }
         if (data.type !== 'Mixed' && question.type !== data.type) {
           context.addIssue({ code: 'custom', path: ['questions', index, 'type'], message: 'Unexpected question type.' });
         }

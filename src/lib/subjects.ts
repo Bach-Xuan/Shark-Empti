@@ -1,6 +1,16 @@
+import type { Language, QuizHistoryItem } from './types';
 import type { TranslationSet } from './translations';
 export const SUBJECT_IDS = ['literature', 'math', 'physics', 'chemistry', 'biology', 'english', 'other'] as const;
 export function subjectOptions(t: TranslationSet) { return SUBJECT_IDS.map(id => ({ id, label: t[id] })); }
+
+/** Preserve the selected language when a legacy record lacks a usable topic. */
+export function studyTopic(config: QuizHistoryItem['config'], lang: Language, t: TranslationSet) {
+  for (const label of [lang === 'vi' ? config.topicVi : config.topicEn, config.topic]) {
+    if (label?.trim() && label.trim().length <= 200) return label.trim();
+  }
+  const subject = SUBJECT_IDS.find(id => id === config.subject && id !== 'other');
+  return subject ? t[subject] : '';
+}
 
 /** One palette for feed and detail badges, including legible dark-mode text. */
 export function subjectBadgeClassName(id: string): string {

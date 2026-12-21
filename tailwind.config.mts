@@ -8,6 +8,8 @@ export default {
   ],
   theme: {
     extend: {
+      // Keep captions legible when the desktop root scales down.
+      fontSize: { xs: ['max(0.75rem, 12px)', { lineHeight: '1.4' }] },
       spacing: { 18: '4.5rem', 22: '5.5rem' },
       fontFamily: {
         body: ['var(--font-system-sans)', 'sans-serif'],

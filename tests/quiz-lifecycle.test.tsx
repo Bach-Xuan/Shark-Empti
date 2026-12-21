@@ -16,6 +16,14 @@ it('finishes a timed quiz only once even as timer/effects rerender', async () =>
   expect(finish).toHaveBeenCalledTimes(1);
   expect(mocks.feedback).toHaveBeenCalledTimes(1);
 });
+it('highlights the same choice that the normalized answer key accepts', () => {
+  const bank = [{ ...questions[0], options: ['Paris', 'Rome', 'Berlin', 'Lima'], correct: ' PARIS ' }];
+  render(<QuizView t={translations.en} lang="en" config={config} initialQuestions={bank} onFinish={vi.fn()} onAskGuru={() => {}} />);
+  const choice = screen.getByRole('button', { name: 'Paris' });
+  fireEvent.click(choice);
+  expect(choice.classList.contains('border-green-500')).toBe(true);
+});
+
 it('keeps current question and answers when UI language changes', () => {
   const props = { config, initialQuestions: questions, onFinish: vi.fn().mockResolvedValue(true), onAskGuru: () => {} };
   const view = render(<QuizView {...props} t={translations.en} lang="en" />);

@@ -7,7 +7,7 @@ import { JOB_LIMITS } from './config';
 import { inventoryPage } from './inventory';
 import { assertJobLease } from './store';
 import { PrivateJobStorage } from './storage';
-import type { JobRecord, StepResult } from './types';
+import type { JobCursor, JobRecord, StepResult } from './types';
 
 const WINDOW_MS = 5 * 60_000;
 const EXCLUDED_CONTROL_COLLECTIONS = new Set(['_jobWorkerState', '_serviceState']);
@@ -15,6 +15,30 @@ async function part(id: string, job: JobRecord, data: unknown, records: number) 
   const bytes = Buffer.from(JSON.stringify(data));
   return new PrivateJobStorage().put('backups/' + id + '/' + digest(bytes) + '.enc', bytes, records, job.expiresAtMs);
 }
+// Visit children before the next page of their parent. A token is tied to
+// its collection path even when several small pages share a checkpoint.
+export async function backupInventory(cursor: JobCursor) {
+  const collections = cursor.collections!.slice(cursor.collectionIndex ?? 0);
+  const paths = [...(cursor.pending ?? [])];
+  const tokens = new Map(cursor.resumes?.map(({ path, token }) => [path, token]));
+  if (cursor.after && collections.length) tokens.set(collections[0], cursor.after);
+  const started = Date.now();
+  for (let page = 0; !cursor.pending?.length && collections.length && page < 12; page++) {
+    const path = collections[0];
+    const batch = await inventoryPage(path, tokens.get(path), 100 - paths.length);
+    paths.push(...batch.paths);
+    if (batch.after) {
+      tokens.set(path, batch.after);
+      break;
+    }
+    tokens.delete(path);
+    collections.shift();
+    if (paths.length === 100 || Date.now() - started > 4000) break;
+  }
+  const resumes = Array.from(tokens, ([path, token]) => ({ path, token }));
+  return { paths, resumes, collections };
+}
+
 export async function backupStep(id: string, job: JobRecord): Promise<StepResult> {
   const db = getAdminDb(), maintenance = db.collection('_serviceState').doc('maintenance');
   if (job.cursor.phase === 0) {
@@ -29,11 +53,10 @@ export async function backupStep(id: string, job: JobRecord): Promise<StepResult
     return { cursor: { phase: 1, collections, collectionIndex: 0 }, processed: 0 };
   }
   const state = await maintenance.get();
-  if (state.get('jobId') !== id || state.get('expiresAtMs') <= Date.now()) throw new ApiError('APP-DATA-INVALID', 409, 'The consistent backup window expired.');
+  if (state.get('active') !== true || state.get('jobId') !== id || state.get('expiresAtMs') <= Date.now()) throw new ApiError('APP-DATA-INVALID', 409, 'The consistent backup window expired.');
   if (job.cursor.phase === 1) {
-    const collections = [...job.cursor.collections!], index = job.cursor.collectionIndex!;
-    if (index >= collections.length) return { cursor: { phase: 2 }, processed: 0 };
-    const inventory = job.cursor.pending?.length ? { paths: job.cursor.pending, after: job.cursor.after } : await inventoryPage(collections[index], job.cursor.after, 100);
+    const inventory = await backupInventory(job.cursor);
+    const { collections } = inventory;
     const snapshots = inventory.paths.length ? await db.getAll(...inventory.paths.map(path => db.doc(path))) : [];
     const documents = [];
     let bytes = 0, consumed = 0;
@@ -47,12 +70,21 @@ export async function backupStep(id: string, job: JobRecord): Promise<StepResult
         documents.push(item); bytes += length;
       }
       consumed++;
-      for (const child of await document.ref.listCollections()) if (!collections.includes(child.path)) collections.push(child.path);
     }
-    if (collections.length > 2000) throw new ApiError('APP-EXPORT-LIMIT', 413, 'Backup inventory exceeds its bounded capacity.');
+    // Include missing parents. Their descendants may still be present.
+    const descendants = new Set<string>();
+    for (let start = 0; start < consumed; start += 8) {
+      const batch = snapshots.slice(start, Math.min(start + 8, consumed))
+        .filter(doc => doc.ref.path !== '_accountJobs/' + id);
+      for (const children of await Promise.all(batch.map(doc => doc.ref.listCollections()))) {
+        for (const child of children) descendants.add(child.path);
+      }
+    }
+    collections.unshift(...descendants);
+    if (collections.length > 2000 || inventory.resumes.length > 100) throw new ApiError('APP-EXPORT-LIMIT', 413, 'Backup inventory exceeds its bounded capacity.');
     const pending = inventory.paths.slice(consumed);
-    return { cursor: pending.length || inventory.after ? { phase: 1, collections, collectionIndex: index,
-      ...(inventory.after ? { after: inventory.after } : {}), ...(pending.length ? { pending } : {}) } : { phase: 1, collections, collectionIndex: index + 1 },
+    return { cursor: pending.length || collections.length ? { phase: 1, collections, collectionIndex: 0,
+      ...(inventory.resumes.length ? { resumes: inventory.resumes } : {}), ...(pending.length ? { pending } : {}) } : { phase: 2 },
       processed: documents.length, ...(documents.length ? { artifact: await part(id, job, { kind: 'firestore', documents }, documents.length) } : {}) };
   }
   if (job.cursor.phase === 2) {

@@ -57,7 +57,7 @@ const NavButton = ({ target, icon: Icon, label, view, setView }: { target: AppVi
         "w-4 h-4 md:w-6 md:h-6 transition-transform group-hover:scale-110",
         view === target && "animate-bounce-subtle"
       )} />
-      <span className="hidden sm:inline text-[9px] md:text-sm font-black">{label}</span>
+      <span className="hidden sm:inline text-xs md:text-sm font-black">{label}</span>
     </button>
   );
 }
@@ -108,9 +108,9 @@ export default function Navigation({ view, setView, lang, changeLang, theme, onT
         <div className="flex flex-col">
           <div className="flex items-baseline gap-1 md:gap-2">
             <span className="font-headline font-black text-xs md:text-2xl leading-none text-primary tracking-tight uppercase group-hover:tracking-normal transition-all duration-500">SHARK EMPTI</span>
-            <span className="hidden sm:inline text-[7px] md:text-[10px] font-black text-muted-foreground tracking-widest normal-case ml-0.5">v2.2.0</span>
+            <span className="hidden sm:inline text-xs font-black text-muted-foreground tracking-wide normal-case ml-0.5">v2.2.0</span>
           </div>
-          <span className="hidden md:block text-[9px] font-black text-muted-foreground uppercase tracking-[0.15em] leading-tight whitespace-normal break-words max-w-[120px] md:max-w-none">
+          <span className="hidden md:block text-xs font-black text-muted-foreground uppercase tracking-[0.15em] leading-tight whitespace-normal break-words max-w-[120px] md:max-w-none">
             {t.appTagline}
           </span>
         </div>
@@ -135,17 +135,17 @@ export default function Navigation({ view, setView, lang, changeLang, theme, onT
               className="rounded-xl md:rounded-2xl flex items-center gap-1 md:gap-2 px-2 md:px-5 hover:bg-muted h-9 md:h-12 border-2 md:border-[3px] border-transparent hover:border-border transition-all btn-duo bg-card group"
             >
               <Languages className="w-4 h-4 md:w-5 md:h-5 text-primary transition-transform group-hover:scale-110" />
-              <span className="text-[8px] md:text-xs font-black uppercase tracking-wider hidden lg:inline">
+              <span className="text-xs font-black uppercase tracking-wider hidden lg:inline">
                 {uiMessage(lang, "navigation.english")}
               </span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="rounded-xl md:rounded-[1.5rem] p-1.5 md:p-2 border-[3px] md:border-[4px] shadow-2xl min-w-[140px] md:min-w-[160px] animate-in slide-in-from-top-2 duration-300">
-            <DropdownMenuItem onClick={() => handleLangChange('en')} className="flex items-center justify-between py-2 md:py-3 px-3 md:px-4 rounded-lg md:rounded-xl font-black uppercase text-[10px] md:text-xs cursor-pointer hover:bg-primary/10 transition-colors">
+            <DropdownMenuItem onClick={() => handleLangChange('en')} className="flex items-center justify-between py-2 md:py-3 px-3 md:px-4 rounded-lg md:rounded-xl font-black uppercase text-xs cursor-pointer hover:bg-primary/10 transition-colors">
               English
               {lang === 'en' && <Check className="w-4 h-4 ml-2 text-primary" />}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => handleLangChange('vi')} className="flex items-center justify-between py-2 md:py-3 px-3 md:px-4 rounded-lg md:rounded-xl font-black uppercase text-[10px] md:text-xs cursor-pointer hover:bg-primary/10 transition-colors">
+            <DropdownMenuItem onClick={() => handleLangChange('vi')} className="flex items-center justify-between py-2 md:py-3 px-3 md:px-4 rounded-lg md:rounded-xl font-black uppercase text-xs cursor-pointer hover:bg-primary/10 transition-colors">
               Tiếng Việt
               {lang === 'vi' && <Check className="w-3 h-3 md:w-4 md:h-4 ml-2 text-primary" />}
             </DropdownMenuItem>
@@ -176,7 +176,7 @@ export default function Navigation({ view, setView, lang, changeLang, theme, onT
             <div className="relative">
               <Avatar className="w-9 h-9 md:w-12 md:h-12 rounded-xl md:rounded-2xl border-2 md:border-[4px] border-primary/20 shadow-duo group-hover:border-primary transition-all duration-300">
                 <AvatarImage src={user.photoURL || ''} alt="" />
-                <AvatarFallback className="bg-primary/10 text-primary font-black text-[9px] md:text-sm">
+                <AvatarFallback className="bg-primary/10 text-primary font-black text-xs md:text-sm">
                   {user.email?.[0].toUpperCase()}
                 </AvatarFallback>
               </Avatar>

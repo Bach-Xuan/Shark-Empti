@@ -548,6 +548,35 @@ it('restores encrypted Firestore/Auth parts into an empty isolated target and ap
   } finally { await Promise.all([deleteApp(app), deleteApp(partialApp)]); }
 });
 
+it.each(['inventory', 'quota', 'failure', 'other owner'])('closes interrupted backups without releasing another barrier (%s)', async mode => {
+  const db = getAdminDb();
+  vi.stubEnv('ACCOUNT_BACKUPS_ENABLED', 'true');
+  await maintenanceSweep();
+  const jobs = await db.collection('_accountJobs').where('kind', '==', 'backup').get();
+  const { id, ref } = jobs.docs[0];
+  const job = await claimJob(id);
+  const start = await backupStep(id, job!);
+  const lock = db.doc('_serviceState/maintenance');
+  if (mode === 'inventory') {
+    await finishStep(id, job!, { cursor: job!.cursor, processed: 0 }, 'ACCOUNT-JOB-RETRY');
+    expect((await ref.get()).get('status')).toBe('failed');
+    expect((await lock.get()).get('active')).toBe(false);
+    return;
+  }
+  await finishStep(id, job!, start);
+  if (mode === 'quota') {
+    const budget = db.doc('_jobBudgets/production_' + new Date().toISOString().slice(0, 10));
+    await budget.set({ reserved: 10000000 });
+    expect(await enqueueJob(id)).toBe(false);
+  } else {
+    const running = await claimJob(id);
+    if (mode === 'other owner') await lock.update({ jobId: randomUUID() });
+    await finishStep(id, running!, { cursor: running!.cursor, processed: 0 }, 'ACCOUNT-JOB-RETRY');
+  }
+  expect((await ref.get()).get('status')).toBe('failed');
+  expect((await lock.get()).get('active')).toBe(mode === 'other owner');
+});
+
 it('keeps the backup write barrier until the final checkpoint commits and recovers a lost completion response', async () => {
   const db = getAdminDb();
   vi.stubEnv('ACCOUNT_BACKUPS_ENABLED', 'true');

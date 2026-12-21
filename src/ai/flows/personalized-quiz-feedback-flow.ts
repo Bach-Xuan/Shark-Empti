@@ -10,22 +10,26 @@ import { z } from 'zod';
 import { LEARNING_LIMITS } from '@/lib/data-limits';
 import { KEEP_BAND_AT, ONE_BAND_AT, PROVISIONAL_CAP, SCORE_BANDS } from '@/lib/score-bands';
 
-const QuizResultSchema = z.object({
-  question: z.string(),
-  correct: z.string(),
-  userAnswer: z.string(),
-  isCorrect: z.boolean(),
-  timeTakenSeconds: z.number(),
-  explanation: z.string(),
-  type: z.string(),
-  difficulty: z.string(),
-});
+import { countMistakes } from '@/lib/mistakes';
+import { cognitiveMetricsSchema, matchesAttempt, mistakesSchema, skillEvidenceSchema, boundedLanguageAnalysisSchema as LanguageAnalysisSchema } from '@/lib/analysis-schema';
+import { questionMetadata } from '@/ai/question-schema';
 
-import { cognitiveMetricsSchema, consistentEvidence, skillEvidenceSchema, boundedLanguageAnalysisSchema as LanguageAnalysisSchema } from '@/lib/analysis-schema';
+const QuizResultSchema = z.object({
+  question: z.string().max(LEARNING_LIMITS.text),
+  correct: z.string().max(LEARNING_LIMITS.answer),
+  userAnswer: z.string().max(LEARNING_LIMITS.answer),
+  isCorrect: z.boolean(),
+  timeTakenSeconds: z.number().finite().min(0).max(LEARNING_LIMITS.durationSeconds),
+  explanation: z.string().max(LEARNING_LIMITS.text),
+  timedOut: z.boolean().optional(),
+  abbreviated: z.boolean().optional(),
+  type: z.string().refine(value => ['Short Answer', 'True/False', 'Multiple Choice'].includes(value)),
+  difficulty: questionMetadata.difficulty,
+});
 
 export const PersonalizedQuizFeedbackInputSchema = z.object({
   quizResults: z.array(QuizResultSchema).min(1).max(LEARNING_LIMITS.items),
-  originalTopic: z.string().describe('The topic entered by the user.'),
+  originalTopic: z.string().trim().min(1).max(LEARNING_LIMITS.label).describe('The topic entered by the user.'),
 });
 export type PersonalizedQuizFeedbackInput = z.infer<typeof PersonalizedQuizFeedbackInputSchema>;
 
@@ -34,16 +38,16 @@ export const PersonalizedQuizFeedbackOutputSchema = z.object({
   topicVi: z.string().trim().min(1).max(LEARNING_LIMITS.label).describe('Vietnamese translation of the topic.'),
   en: LanguageAnalysisSchema.describe('Feedback in English.'),
   vi: LanguageAnalysisSchema.describe('Feedback in Vietnamese.'),
-  errorCategories: z.record(z.string().min(1).max(LEARNING_LIMITS.label), z.number().int().min(0).max(LEARNING_LIMITS.items)).refine(value => Object.keys(value).length <= 100).describe('Count of errors by category.'),
+  mistakes: mistakesSchema,
   skillEvidence: skillEvidenceSchema,
   cognitiveMetrics: cognitiveMetricsSchema.describe('Scores from 0-100 for each cognitive dimension.'),
 });
-export type PersonalizedQuizFeedbackOutput = z.infer<typeof PersonalizedQuizFeedbackOutputSchema>;
+export type PersonalizedQuizFeedbackOutput = z.infer<typeof PersonalizedQuizFeedbackOutputSchema> & { errorCategories: Record<string, number> };
 
 const rubric = SCORE_BANDS.map(({ min, description }, index) =>
   `${min}–${(SCORE_BANDS[index + 1]?.min ?? 101) - 1} for ${description}`).join(', ');
 
-const SYSTEM_PROMPT = `${SHARK_GURU_ROLE}\n\nReview this attempt in equivalent English and Vietnamese. Translate the topic. Use the recorded verdicts. Count each miss once as Misinterpretation, Concept Error, Reasoning Error, Careless Mistake or Unclassified. A slip needs evidence of the correct method. Speed alone proves nothing.
+const SYSTEM_PROMPT = `${SHARK_GURU_ROLE}\n\nReview this attempt in equivalent English and Vietnamese. Translate the topic. Use the recorded verdicts. In mistakes, give the zero-based questionIndex and category for each incorrect answered item exactly once. Exclude blanks and timeouts. For abbreviated items rely on the recorded verdict and avoid guessing missing reasoning. Classify errors as Misinterpretation, Concept Error, Reasoning Error, Careless Mistake or Unclassified. A slip needs evidence of the correct method. Speed alone proves nothing.
 
 For new Short Answer exercises you recommend: ${SHORT_ANSWER_RULE} Preserve recorded verdicts on older exercises.
 Use only distinct answered items relevant to each skill. Ignore blanks and timeout placeholders. Assess concept knowledge, application, decomposition of multi-step tasks, logical consistency, observable error detection or correction, and following explicit instructions. Record observations and actual bandsLowered in skillEvidence for each score.
@@ -55,11 +59,11 @@ Only label strengths or weaknesses for groups with at least ${KEEP_BAND_AT} rele
 
 export function buildPersonalizedQuizFeedbackRequest(input: PersonalizedQuizFeedbackInput) {
   const data = PersonalizedQuizFeedbackInputSchema.parse(input);
-  const answered = data.quizResults.filter(item => item.userAnswer.trim() && item.userAnswer.trim() !== '-').length;
   return {
     system: SYSTEM_PROMPT,
     prompt: JSON.stringify(data),
-    schema: PersonalizedQuizFeedbackOutputSchema.refine(result =>
-      consistentEvidence(result.cognitiveMetrics, result.skillEvidence, answered)),
+    schema: PersonalizedQuizFeedbackOutputSchema
+      .transform(result => ({ ...result, errorCategories: countMistakes(data.quizResults, result.mistakes) }))
+      .refine(result => matchesAttempt(data.quizResults, result)),
   };
 }

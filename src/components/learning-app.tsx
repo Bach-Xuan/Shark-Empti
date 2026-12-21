@@ -41,7 +41,7 @@ const SidebarNavItem = ({ icon: Icon, label, onClick }: { icon: React.ElementTyp
           <Icon className="w-3.5 h-3.5 md:w-5 md:h-5 text-foreground group-hover:scale-110 transition-transform" />
         </button>
       </TooltipTrigger>
-      <TooltipContent side="right" className="font-black text-[8px] md:text-[9px] uppercase tracking-widest border-2 rounded-lg md:rounded-xl bg-card text-foreground">
+      <TooltipContent side="right" className="font-black text-xs uppercase tracking-wide border-2 rounded-lg md:rounded-xl bg-card text-foreground">
         {label}
       </TooltipContent>
     </Tooltip>
@@ -54,7 +54,7 @@ function HomeContent() {
   const [lang, setLang] = useLanguageState();
   const [theme, setTheme] = useThemeState();
   const [section, setSection] = useState<AppView>('setup');
-  const { session, reset, start, ready: questionsReady, finish: finishQuiz, recoverAnalysis, draftId, draftAvailable, restoredCompletion } = useLearningSession(user, lang);
+  const { session, sessionOnlyFeedback, reset, start, ready: questionsReady, finish: finishQuiz, recoverAnalysis, draftId, draftAvailable, restoredCompletion } = useLearningSession(user, lang);
   const view: AppView = section === 'setup' && session.status !== 'setup' ? (session.status === 'result' ? 'result' : 'quiz') : section;
   const setView = useCallback((next: AppView) => {
     const unfinished = session.status === 'quiz' || session.status === 'loading';
@@ -187,7 +187,7 @@ function HomeContent() {
         {view === 'result' && lastResults && (
           <ResultView
             t={t} lang={lang} results={lastResults}
-            onRecoverAnalysis={recoverAnalysis}
+            onRecoverAnalysis={recoverAnalysis} sessionOnlyFeedback={sessionOnlyFeedback}
             onViewDashboard={() => setView('dashboard')}
             onRetakeSame={(questions) => startQuiz(quizConfig!, questions)}
             onRetakeNew={() => startQuiz(quizConfig!, null)}

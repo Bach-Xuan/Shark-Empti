@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { isBuiltin } from 'node:module';
 import { spawnSync } from 'node:child_process';
@@ -13,6 +14,15 @@ const readJson = name => JSON.parse(fs.readFileSync(path.join(root, name), 'utf8
 const manifest = readJson('package.json');
 const lock = readJson('package-lock.json');
 const problems = [];
+const reportPath = 'reports/dependency-audit.json';
+if (fs.existsSync(path.join(root, reportPath))) {
+  const hash = createHash('sha256').update(fs.readFileSync(path.join(root, 'package-lock.json'))).digest('hex');
+  let report;
+  try { report = readJson(reportPath); } catch { /* An incomplete local report is not evidence. */ }
+  if (report?.lockSha256 !== hash || JSON.stringify(report?.policy) !== JSON.stringify(readJson('config/dependency-audit-policy.json'))) {
+    console.warn('Dependency report is missing valid lockfile or policy evidence. Refresh with npm run audit:dependencies.');
+  }
+}
 const declared = { ...manifest.dependencies, ...manifest.devDependencies };
 const stable = value => JSON.stringify(Object.entries(value ?? {}).sort(([a], [b]) => a.localeCompare(b)));
 

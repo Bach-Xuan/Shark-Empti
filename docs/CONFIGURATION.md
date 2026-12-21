@@ -126,6 +126,8 @@ The configured Admin project must match the explicit project. The conversion sca
 
 Create a **standard** completion key in [OpenRouter API Keys](https://openrouter.ai/settings/keys), preferably scoped and limited per environment. Put it only in `OPENROUTER_API_KEY` server secrets; do not use a management key for completion calls. The server pins [GPT-6 Luna](https://openrouter.ai/openai/gpt-6-luna) with [medium reasoning effort](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens) for every operation and retry. Check the paid model allowance before enabling generation. An invocation makes at most one provider call, with up to three ordinals per generation; the ledger coordinates quotas, leases and recovery. See [AI lifecycle](TECHNICAL_DOCUMENTATION.md#ai-request-lifecycle).
 
+**Capacity planning.** The [ledger](../src/ai/generation-store.ts) permits **300 weighted units globally** and **30 per learner** per 15-minute window. A first-pass personal quiz uses one unit for validation, three for question generation and four for feedback. With no retries or other operations, 37 such cycles use 296 units. This is arithmetic for a shared budget, not measured concurrent capacity. Measure retries, response times and provider limits before changing the budget.
+
 `npm run ai:health` authenticates the key and checks model catalogue metadata under a ten-second deadline; it does not prove inference, credits or model quota. `npm run ai:smoke` performs real quiz/chat generation through the adapter and may consume quota; it does not test the authenticated ledger/recovery workflow. Keep production creation disabled until the intended rollout is accepted.
 
 ## LOCAL EXECUTION

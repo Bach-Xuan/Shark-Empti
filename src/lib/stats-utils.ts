@@ -1,3 +1,5 @@
+import { studyTopic } from './subjects';
+import { mistakeLabel } from '@/lib/mistakes';
 import { skillScores, type SkillScores } from './skill-scores';
 import {
 Language,
@@ -87,27 +89,24 @@ export function calculateDashboardStats(
   const topicInsights = new Map<string, TopicInsight>();
 
   // Deterministic recency ordering also makes capped lists independent of fetch order.
-  [...history].sort((a, b) => a.date - b.date ||
-    (a.id ?? JSON.stringify(a.config)).localeCompare(b.id ?? JSON.stringify(b.config))).forEach(session => {
-    const topic =
-      currentLang === "vi"
-        ? session.config.topicVi || session.config.topic
-        : session.config.topicEn || session.config.topic;
+  [...history].sort((a, b) => b.date - a.date ||
+    (b.id ?? JSON.stringify(b.config)).localeCompare(a.id ?? JSON.stringify(a.config))).forEach(session => {
+    const topic = studyTopic(session.config, currentLang, t);
 
     const topicId = roadmapTopicId(session.config);
     const currentTopic = topicInsights.get(topicId) ?? createEmptyTopicInsight();
-    currentTopic.topic = topic;
+    currentTopic.topic ||= topic;
     topicInsights.set(topicId, currentTopic);
 
     currentTopic.totalQuestions += session.quizResults.length;
 
-    session.quizResults.forEach(result => {
+    session.quizResults.forEach((result, index) => {
       if (result.isCorrect) return;
 
       totalErrors++;
       currentTopic.errorCount++;
 
-      const candidate = result.errorCategory as ErrorType;
+      const candidate = mistakeLabel(result, index, session.analysis) as ErrorType;
       const errorType = ERROR_TYPES.includes(candidate) ? candidate : 'Unclassified';
 
       errorFrequency[errorType] = (errorFrequency[errorType] || 0) + 1;
@@ -128,9 +127,9 @@ export function calculateDashboardStats(
     .map(([topicId, data]) => ({
       topicId,
       topic: data.topic,
-      strengths: [...new Set(data.strengths)].slice(-3).reverse(),
-      weaknesses: [...new Set(data.weaknesses)].slice(-3).reverse(),
-      recommendations: [...new Map(data.recommendations.map(rec => [rec.id, rec])).values()].slice(-5).reverse(),
+      strengths: [...new Set(data.strengths)].slice(0, 3),
+      weaknesses: [...new Set(data.weaknesses)].slice(0, 3),
+      recommendations: [...new Map(data.recommendations.map(rec => [rec.id, rec])).values()].slice(0, 5),
       errorCount: data.errorCount,
       totalQuestions: data.totalQuestions,
       errorRate:

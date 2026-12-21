@@ -1,3 +1,4 @@
+import { matchesAttempt } from '@/lib/analysis-schema';
 import { NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
@@ -74,6 +75,7 @@ export async function PATCH(request: Request, { params }: Context) {
       const normalized = legacyTimestamp(previous.get('date'));
       const current = readHistoryItem(recordId, { ...previous.data(), ...(normalized ? { date: normalized } : {}) });
       if (!current) throw new ApiError('APP-DATA-INVALID', 409, 'The saved result needs review before feedback can be attached.');
+      if (!matchesAttempt(current.quizResults, feedback.analysis)) throw new ApiError('APP-INVALID-INPUT', 400, 'Analysis must match this attempt.');
       const config = { ...previous.get('config'), topicEn: feedback.topicEn, topicVi: feedback.topicVi };
       if (canonicalJson({ analysis: previous.get('analysis'), topicEn: current.config.topicEn, topicVi: current.config.topicVi }) === canonicalJson(feedback)) {
         if (normalized) transaction.update(ref, { date: normalized });

@@ -9,6 +9,16 @@ import { assessed } from './fixtures/quiz';
 import { expect,it,vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
+it('rejects questions outside the requested level and the section storage bound', () => {
+  const input = { topic: 'Math', type: 'Short Answer', difficulty: 'Application', numQuestions: 1, language: 'en' };
+  const schema = buildAiRequest('generate-questions', input).schema;
+  const question = { question: '2+2?', type: 'Short Answer', correct: '4', explanation: 'Add.', section: 'Math', difficulty: 'Application' };
+  expect(schema.safeParse({ questions: [question] }).success).toBe(true);
+  for (const patch of [{ difficulty: 'Recognition' }, { section: 'x'.repeat(201) }]) {
+    expect(schema.safeParse({ questions: [{ ...question, ...patch }] }).success).toBe(false);
+  }
+});
+
 const metrics = { conceptMastery: 100, applicationSkill: 100, problemDecomposition: 100, logicalReasoning: 100, errorAwareness: 100, instructionFollowing: 100 };
 const inputs = {
   'academic-validation': { topic: 'Addition', language: 'vi' },
@@ -83,10 +93,15 @@ it('uses the short-answer rubric and discounts limited evidence only in feedback
     const { system } = buildAiRequest(operation, inputs[operation]);
     expect(system).toContain('only in the first position');
     expect(system).toContain('Always include the zero');
+    expect(system).toContain('Write zero only as 0');
   }
   const numeric = (userAnswer: string, correctAnswer = '4') => buildAiRequest('short-answer-analysis', { ...inputs['short-answer-analysis'], userAnswer, correctAnswer });
   expect(() => numeric('four')).toThrow();
   expect(() => numeric('4', '4 kg')).toThrow();
+  for (const invalid of ['-0', '00', '0.0', '-0,0']) {
+    expect(() => numeric(invalid, '0')).toThrow();
+    expect(() => numeric('0', invalid)).toThrow();
+  }
   for (const invalid of ['.5', ',5', '-.25', '-,25', '-0.25', '1-2', '1.-2', '--1', '1-', '4,', '4.0.', '.,2', '-1.25', '+4', '00004', '-1000', '−4', '-']) {
     expect(() => numeric(invalid)).toThrow();
     expect(() => numeric('4', invalid)).toThrow();
@@ -105,10 +120,19 @@ it('uses the short-answer rubric and discounts limited evidence only in feedback
   expect(feedback).toContain('discount alone never establishes a weakness');
 });
 
+it.each(['generate-questions', 'generate-practice'] as const)('requires a canonical zero key from %s', operation => {
+  const schema = buildAiRequest(operation, inputs[operation]).schema;
+  const accepted = (correct: string) => schema.safeParse({ questions: [{
+    question: '1-1?', type: 'Short Answer', correct, explanation: 'Subtract.', section: 'Math', difficulty: 'Easy',
+  }] }).success;
+  expect(accepted('0')).toBe(true);
+  for (const key of ['-0', '00', '0,0', '-0.0']) expect(accepted(key)).toBe(false);
+});
+
 it('requires consistent per-skill evidence and keeps unsupported scores provisional', () => {
   const data = inputs['personalized-quiz-feedback'];
   const { schema } = buildAiRequest('personalized-quiz-feedback', data);
-  const result = { ...assessed, topicEn: 'Addition', topicVi: 'Phép cộng' };
+  const result = { ...assessed, mistakes: [{ questionIndex: 0, category: 'Concept Error' }], topicEn: 'Addition', topicVi: 'Phép cộng' };
   expect(schema.safeParse(result).success).toBe(true);
   expect(schema.safeParse({ ...result, skillEvidence: undefined }).success).toBe(false);
   expect(schema.safeParse({ ...result, cognitiveMetrics: { ...result.cognitiveMetrics, conceptMastery: 98 } }).success).toBe(false);
@@ -116,7 +140,7 @@ it('requires consistent per-skill evidence and keeps unsupported scores provisio
   const empty = buildAiRequest('personalized-quiz-feedback', { ...data, quizResults: [{ ...data.quizResults[0], userAnswer: '-' }] });
   expect(empty.schema.safeParse(result).success).toBe(false);
   const keys = Object.keys(metrics);
-  expect(empty.schema.safeParse({ ...result,
+  expect(empty.schema.safeParse({ ...result, mistakes: [],
     cognitiveMetrics: Object.fromEntries(keys.map(key => [key, 39])),
     skillEvidence: Object.fromEntries(keys.map(key => [key, { observations: 0, bandsLowered: 0 }])),
   }).success).toBe(true);
@@ -128,7 +152,7 @@ it('validates the observation thresholds, provisional cap and actual drop at bot
     ...data, quizResults: Array.from({ length: 8 }, (_, i) => ({ ...data.quizResults[0], question: String(i) })),
   });
   const accepts = (observations: number, bandsLowered: number, score: number) => schema.safeParse({
-    ...assessed, topicEn: 'Addition', topicVi: 'Phép cộng',
+    ...assessed, mistakes: Array.from({ length: 8 }, (_, questionIndex) => ({ questionIndex, category: 'Concept Error' })), topicEn: 'Addition', topicVi: 'Phép cộng',
     cognitiveMetrics: { ...assessed.cognitiveMetrics, conceptMastery: score },
     skillEvidence: { ...assessed.skillEvidence, conceptMastery: { observations, bandsLowered } },
   }).success;

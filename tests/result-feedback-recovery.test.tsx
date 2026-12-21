@@ -11,6 +11,18 @@ vi.mock('@/components/ui-text', () => ({ UiText: () => null }));
 vi.mock('@/lib/error-toast', () => ({ showErrorToast: vi.fn(), showUnexpectedErrorToast: vi.fn() }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
+it('rounds 23/40 to 58% locally and preserves a previous Arena receipt when replayed', () => {
+  const quizResults = Array.from({ length: 40 }, (_, i) => ({
+    ...history.quizResults[0], isCorrect: i < 23, userAnswer: i < 23 ? '4' : '3',
+  }));
+  const props = { t: translations.en, lang: 'en' as const, results: { ...history, quizResults },
+    onRetakeNew: vi.fn(), onRetakeSame: vi.fn(), onViewDashboard: vi.fn() };
+  const page = render(<ResultView {...props} />);
+  expect(screen.getByRole('heading', { name: /58%/ })).toBeTruthy();
+  page.rerender(<ResultView {...props} arenaScore={57} />);
+  expect(screen.getByRole('heading', { name: /57%/ })).toBeTruthy();
+});
+
 it('retries persistence of recovered feedback without requesting another generation', async () => {
   const feedback = { ...analysis, topicEn: 'Addition', topicVi: 'Phép cộng' };
   mocks.feedback.mockResolvedValue({ ok: true, data: feedback });

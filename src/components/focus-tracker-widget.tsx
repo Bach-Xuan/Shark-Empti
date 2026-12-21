@@ -132,7 +132,7 @@ export default function FocusTrackerWidget() {
               {!isActive && !modelError && !isModelLoading && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 backdrop-blur-xs text-white text-center p-4">
                   <Camera className="w-8 h-8 mb-2 opacity-50" />
-                  <p className="text-[10px] font-black uppercase tracking-widest opacity-80 leading-relaxed">{t.systemReady}</p>
+                  <p className="text-xs font-black uppercase tracking-wide opacity-80 leading-relaxed">{t.systemReady}</p>
                 </div>
               )}
               {isModelLoading && (
@@ -154,7 +154,7 @@ export default function FocusTrackerWidget() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex flex-col">
-                  <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">{t.trackingMode}</span>
+                  <span className="text-xs font-black uppercase text-muted-foreground tracking-wide">{t.trackingMode}</span>
                   <span className="text-xs font-bold">{isActive ? t.aiMonitorActive : t.systemPaused}</span>
                 </div>
                 <Switch aria-label={t.trackingMode} checked={isActive || isModelLoading} onCheckedChange={toggleTracking} />
@@ -163,16 +163,16 @@ export default function FocusTrackerWidget() {
               <div className="grid grid-cols-2 gap-3">
                 <div className={cn("p-3 rounded-xl border-2 flex flex-col gap-1 transition-all", status === 'focused' ? "bg-green-50 border-green-200 text-green-700" : "bg-muted border-border opacity-50")}>
                   <UserCheck className="w-4 h-4" />
-                  <span className="text-[8px] font-black uppercase tracking-widest">{t.focusedStatus}</span>
+                  <span className="text-xs font-black uppercase tracking-wide">{t.focusedStatus}</span>
                 </div>
                 <div className={cn("p-3 rounded-xl border-2 flex flex-col gap-1 transition-all", status === 'unfocused' ? "bg-amber-50 border-amber-200 text-amber-700" : "bg-muted border-border opacity-50")}>
                   <UserX className="w-4 h-4" />
-                  <span className="text-[8px] font-black uppercase tracking-widest">{t.distractedStatus}</span>
+                  <span className="text-xs font-black uppercase tracking-wide">{t.distractedStatus}</span>
                 </div>
               </div>
 
               <div className="space-y-2">
-                <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                <div className="flex justify-between items-center text-xs font-black uppercase tracking-wide text-muted-foreground">
                   <span id="focus-index-label"><UiText id="focusIndex" /></span>
                   <span className="text-primary">{focusScore === null ? '—' : focusScore + '%'}</span>
                 </div>
@@ -180,7 +180,7 @@ export default function FocusTrackerWidget() {
               </div>
             </div>
 
-            <Button variant="outline" size="sm" onClick={() => setShowPreview(!showPreview)} className="w-full rounded-xl font-black uppercase text-[9px] tracking-widest h-10 border-2 bg-card">
+            <Button variant="outline" size="sm" onClick={() => setShowPreview(!showPreview)} className="w-full rounded-xl font-black uppercase text-xs tracking-wide h-10 border-2 bg-card">
               {showPreview ? <EyeOff className="w-3.5 h-3.5 mr-2" /> : <Eye className="w-3.5 h-3.5 mr-2" />}
               {showPreview ? t.hideCam : t.showCam}
             </Button>

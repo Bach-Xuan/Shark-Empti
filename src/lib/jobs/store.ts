@@ -94,6 +94,12 @@ export async function claimJob(id: string) {
 }
 export async function finishStep(id: string, job: JobRecord, result: StepResult, error?: string) {
   const db = getAdminDb(), ref = db.collection('_accountJobs').doc(id);
+  if (job.kind === 'backup' && !error) {
+    const bytes = Buffer.byteLength(JSON.stringify([result.cursor, job.artifacts, result.artifact]));
+    if (bytes > 750_000 || (result.cursor.collections?.length ?? 0) > 2000) {
+      throw new ApiError('APP-EXPORT-LIMIT', 413, 'Backup checkpoint exceeds its bounded capacity.');
+    }
+  }
   await db.runTransaction(async transaction => {
     await assertJobLease(transaction, id, job);
     const now = Date.now();
@@ -101,15 +107,17 @@ export async function finishStep(id: string, job: JobRecord, result: StepResult,
       ? 'ACCOUNT-JOB-EXPIRED' : error;
     const completed = result.complete === true && !failure;
     const maintenance = db.collection('_serviceState').doc('maintenance');
-    if (completed && job.kind === 'backup') {
-      const state = await transaction.get(maintenance);
-      if (state.get('jobId') !== id || state.get('active') !== true || state.get('expiresAtMs') <= Date.now()) {
-        throw new ApiError('APP-DATA-INVALID', 409, 'The consistent backup window expired.');
-      }
+    // Phase zero can fail after acquiring the barrier but before listing roots.
+    const state = job.kind === 'backup' && (failure || completed) ? await transaction.get(maintenance) : undefined;
+    const ownsBarrier = state?.get('jobId') === id;
+    const interrupted = job.kind === 'backup' && !!failure && (ownsBarrier || job.cursor.phase > 0);
+    if (completed && job.kind === 'backup' &&
+      (!ownsBarrier || state?.get('active') !== true || state.get('expiresAtMs') <= Date.now())) {
+      throw new ApiError('APP-DATA-INVALID', 409, 'The consistent backup window expired.');
     }
     const quota = failure === 'ACCOUNT-STORAGE-QUOTA' || failure === 'ACCOUNT-JOBS-QUOTA';
-    const terminal = ['APP-EXPORT-LIMIT', 'APP-DATA-INVALID', 'APP-REQUEST-CONFLICT', 'APP-INVALID-INPUT', 'ACCOUNT-JOB-EXPIRED'].includes(failure ?? '');
-    const status = failure ? quota ? 'waiting_quota' : terminal ? 'failed' : 'queued' : completed ? job.kind === 'export' ? 'ready' : 'completed' : 'queued';
+    const terminal = interrupted || ['APP-EXPORT-LIMIT', 'APP-DATA-INVALID', 'APP-REQUEST-CONFLICT', 'APP-INVALID-INPUT', 'ACCOUNT-JOB-EXPIRED'].includes(failure ?? '');
+    const status = failure ? terminal ? 'failed' : quota ? 'waiting_quota' : 'queued' : completed ? job.kind === 'export' ? 'ready' : 'completed' : 'queued';
     const expiresAtMs = completed && job.kind === 'deletion' ? now + JOB_LIMITS.backupLifetimeMs
       : job.kind === 'export' && (completed || terminal) ? now + JOB_LIMITS.exportLifetimeMs : undefined;
     transaction.update(ref, { cursor: result.cursor, processed: job.processed + result.processed,
@@ -119,7 +127,7 @@ export async function finishStep(id: string, job: JobRecord, result: StepResult,
       ...(expiresAtMs ? { expiresAtMs, expiresAt: new Date(expiresAtMs) } : {}),
       ...(completed && job.kind === 'deletion' ? { ownerUid: FieldValue.delete() } : {}) });
     transaction.delete(db.collection('_jobWorkerState').doc('lease'));
-    if (completed && job.kind === 'backup') transaction.update(maintenance, { active: false, jobId: FieldValue.delete() });
+    if (ownsBarrier && (completed || interrupted)) transaction.update(maintenance, { active: false, jobId: FieldValue.delete() });
     if (completed && job.kind === 'deletion') {
       transaction.set(db.collection('_accountLocks').doc(job.ownerUid!), { status: 'deleted', expiresAt: new Date(now + JOB_LIMITS.backupLifetimeMs) });
       transaction.set(db.collection('_deletionJournal').doc(job.ownerUid!), { uid: job.ownerUid!, jobId: id, expiresAt: new Date(now + JOB_LIMITS.journalLifetimeMs) }, { merge: true });

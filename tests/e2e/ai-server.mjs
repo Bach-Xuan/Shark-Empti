@@ -30,9 +30,9 @@ createServer(async (request, response) => {
       ...(data.type === 'Short Answer' ? { type: 'Short Answer', options: undefined } : {}),
     })) };
   }
-  else if ('quizResults' in data) output = { topicEn: 'Addition', topicVi: 'Phép cộng', en: { strengths: ['Addition'], weaknesses: [], recommendations: ['Practice daily'] }, vi: { strengths: ['Phép cộng'], weaknesses: [], recommendations: ['Luyện tập hằng ngày'] }, cognitiveMetrics: metrics, skillEvidence, errorCategories: {} };
+  else if ('quizResults' in data) output = { topicEn: 'Addition', topicVi: 'Phép cộng', en: { strengths: [], weaknesses: [], recommendations: ['Practice daily'] }, vi: { strengths: [], weaknesses: [], recommendations: ['Luyện tập hằng ngày'] }, cognitiveMetrics: metrics, skillEvidence, mistakes: (data.quizResults ?? []).flatMap((q, questionIndex) => !q.isCorrect && q.userAnswer && !q.timedOut && q.userAnswer !== '-' ? [{ questionIndex, category: 'Unclassified' }] : []) };
   else if ('topic' in data) output = { isValid: true, reason: '' };
-  else output = { topicEn: 'Addition', topicVi: 'Phép cộng', en: { strengths: ['Addition'], weaknesses: [], recommendations: ['Practice daily'] }, vi: { strengths: ['Phép cộng'], weaknesses: [], recommendations: ['Luyện tập hằng ngày'] }, cognitiveMetrics: metrics, skillEvidence, errorCategories: {} };
+  else output = { topicEn: 'Addition', topicVi: 'Phép cộng', en: { strengths: [], weaknesses: [], recommendations: ['Practice daily'] }, vi: { strengths: [], weaknesses: [], recommendations: ['Luyện tập hằng ngày'] }, cognitiveMetrics: metrics, skillEvidence, mistakes: (data.quizResults ?? []).flatMap((q, questionIndex) => !q.isCorrect && q.userAnswer && !q.timedOut && q.userAnswer !== '-' ? [{ questionIndex, category: 'Unclassified' }] : []) };
   response.setHeader('Content-Type', 'application/json');
   response.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(output) } }] }));
   } catch { response.statusCode = 400; response.end(JSON.stringify({ error: { message: 'Invalid fixture request' } })); }

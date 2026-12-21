@@ -4,7 +4,7 @@ import { SkillSummary } from './skill-summary';
 import { skillScores } from '@/lib/skill-scores';
 import { scoreBand } from '@/lib/score-bands';
 import { scoreAlert } from './score-style';
-import { isTrustedArenaExam } from '@/lib/arena-scoring';
+import { isTrustedArenaExam, roundedPercent } from '@/lib/arena-scoring';
 import { learningNotices } from '@/lib/i18n/learning-notices';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { uiMessage } from '@/lib/i18n';
@@ -32,11 +32,13 @@ interface ResultViewProps {
   onViewDashboard: () => void;
   onRetakeSame: (questions: QuizQuestion[]) => void;
   onRetakeNew: () => void;
-  isArena?: boolean;
+  arenaScore?: number;
+  sessionOnlyFeedback?: boolean;
   onRecoverAnalysis?: (feedback: PersonalizedQuizFeedbackOutput) => Promise<boolean>;
 }
 
-export default function ResultView({ t, lang, results, onViewDashboard, onRetakeSame, onRetakeNew, isArena, onRecoverAnalysis }: ResultViewProps) {
+export default function ResultView({ t, lang, results, onViewDashboard, onRetakeSame, onRetakeNew, arenaScore, onRecoverAnalysis, sessionOnlyFeedback }: ResultViewProps) {
+  const isArena = arenaScore !== undefined;
   const aiRequest = useAiRequestScope();
   const { toast } = useToast();
   const [analysisData, setAnalysisData] = useState<QuizAnalysis | null>(results.analysis || null);
@@ -106,7 +108,8 @@ export default function ResultView({ t, lang, results, onViewDashboard, onRetake
   }, [t.copied, toast, lang]);
 
   const correctCount = results.quizResults.filter(r => r.isCorrect).length;
-  const quizScore = results.quizResults.length ? Math.round((correctCount / results.quizResults.length) * 100) : 0;
+  // A replay must display the server's original score, even after a rounding change.
+  const quizScore = arenaScore ?? roundedPercent(correctCount, results.quizResults.length);
 
   const scoreFeedback = [t.scoreKeepTrying, t.scoreReview, t.scoreGood, t.scoreGreat, t.scoreExcellent][scoreBand(quizScore)];
   const scoreColor = scoreAlert(quizScore)?.text ?? 'text-primary';
@@ -126,11 +129,16 @@ export default function ResultView({ t, lang, results, onViewDashboard, onRetake
   return (
     <div className="space-y-8 md:space-y-12 animate-in fade-in slide-in-from-bottom-8 duration-700 pb-20 px-2 md:px-0">
       <p role="note" className="text-sm text-muted-foreground">{learningNotices[lang].estimates}</p>
+      {sessionOnlyFeedback && <p role="status" className="rounded-xl border p-3 text-sm">
+        {lang === 'vi'
+          ? 'Đã lưu bài làm. Phần nhận xét quá dài để lưu vào lịch sử nên chỉ hiển thị trong phiên này.'
+          : 'Your answers were saved. This feedback is too large for history and is available only in this session.'}
+      </p>}
       {/* Header Section */}
       <div className="text-center space-y-4">
         <div className="inline-block p-6 md:p-8 rounded-full bg-secondary shadow-duo relative mt-16 mb-4 group">
           <Trophy className={cn("w-16 h-16 md:w-24 md:h-24 fill-current transition-all group-hover:scale-105 duration-500", scoreColor)} />
-          <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-primary text-primary-foreground text-[10px] md:text-xs font-black px-4 md:px-6 py-2 md:py-3 rounded-2xl shadow-xl whitespace-nowrap border-2 border-white/20 z-10 animate-in zoom-in-50 duration-500 delay-300">
+          <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-primary text-primary-foreground text-xs font-black px-4 md:px-6 py-2 md:py-3 rounded-2xl shadow-xl whitespace-nowrap border-2 border-white/20 z-10 animate-in zoom-in-50 duration-500 delay-300">
             {scoreFeedback}
           </div>
         </div>
@@ -139,7 +147,7 @@ export default function ResultView({ t, lang, results, onViewDashboard, onRetake
           {t.scoreLabel}: {quizScore}%
         </h1>
 
-        <p className="text-muted-foreground font-black text-[10px] md:text-base uppercase tracking-widest px-4 max-w-2xl mx-auto leading-relaxed">
+        <p className="text-muted-foreground font-black text-xs md:text-base uppercase tracking-wide px-4 max-w-2xl mx-auto leading-relaxed">
           {t.topic.toUpperCase()}: {currentTopic.toUpperCase()} - {t.completedIn.toUpperCase()} {timeMinutes}{t.minShort} {timeSeconds}{t.secShort}
         </p>
       </div>

@@ -1,5 +1,6 @@
 
 "use client";
+import { mistakeLabel } from '@/lib/mistakes';
 import { fitCoachingContext } from '@/ai/coaching-context';
 import { createAppError } from '@/lib/app-error';
 import { uiMessage } from '@/lib/i18n';
@@ -94,13 +95,13 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
         errorAnalysis: analysis?.errorCategories || {}
       };
 
-      const questions = results?.quizResults?.map(r => ({
+      const questions = results?.quizResults?.map((r, index) => ({
         questionText: r.question,
         userAnswer: r.userAnswer,
         correctAnswer: r.correct,
         isCorrect: r.isCorrect,
         explanation: r.explanation,
-        errorCategory: r.errorCategory ?? undefined
+        errorCategory: mistakeLabel(r, index, analysis) ?? undefined
       })) || [];
 
       const session = conversation.current;
@@ -187,7 +188,7 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
               </div>
               <div className="flex flex-col">
                 <span className="font-headline font-black text-base md:text-lg tracking-tight uppercase leading-none">{t.sharkCoach}</span>
-                <span className="text-[9px] md:text-[10px] font-black uppercase tracking-[0.2em] mt-1">{t.aiAssistant}</span>
+                <span className="text-xs font-black uppercase tracking-wide mt-1">{t.aiAssistant}</span>
               </div>
             </div>
             <Button

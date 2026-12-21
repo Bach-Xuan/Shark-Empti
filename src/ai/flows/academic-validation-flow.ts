@@ -5,12 +5,13 @@ import 'server-only';
  */
 
 import { QUIZ_SCOPE_RULE, SHARK_GURU_ROLE } from '@/ai/config/prompts';
+import { LEARNING_LIMITS } from '@/lib/data-limits';
 import { z } from 'zod';
 
 export const AcademicValidationInputSchema = z.object({
-  topic: z.string().trim().min(1).describe('The topic to validate.'),
-  subject: z.string().optional().describe('The selected subject.'),
-  grade: z.string().optional().describe('The selected grade.'),
+  topic: z.string().trim().min(1).max(LEARNING_LIMITS.label).describe('The topic to validate.'),
+  subject: z.string().trim().min(1).max(100).optional().describe('The selected subject.'),
+  grade: z.string().trim().min(1).max(100).optional().describe('The selected grade.'),
   language: z.enum(['en', 'vi']).describe('The language for the reason.'),
 });
 export type AcademicValidationInput = z.infer<typeof AcademicValidationInputSchema>;

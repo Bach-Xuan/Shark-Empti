@@ -13,7 +13,7 @@ import { DraftNotice } from '@/components/draft-notice';
 import { NumericAnswer } from '@/components/numeric-answer';
 import { scoreAlert } from '@/components/score-style';
 import { SCORE_BANDS } from '@/lib/score-bands';
-import { answersMatch, validSubmittedAnswer } from '@/lib/arena-scoring';
+import { answersMatch, roundedPercent, validQuestionAnswer } from '@/lib/arena-scoring';
 import { LatexText } from '@/components/latex-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -46,6 +46,10 @@ Zap
 } from 'lucide-react';
 import React,{ useEffect,useMemo,useRef,useState } from 'react';
 
+function compactAnswer({ userAnswer, isCorrect }: PracticeFeedback) {
+  return { userAnswer, isCorrect };
+}
+
 interface PracticeModeProps {
   t: TranslationSet;
   lang: Language;
@@ -67,7 +71,7 @@ export default function PracticeMode({
   const aiRequest = useAiRequestScope();
   const { toast } = useToast();
 
-  const topicsWithMistakes = useMemo(() => practiceTopics(weakPoints, history, lang), [weakPoints, history, lang]);
+  const topicsWithMistakes = useMemo(() => practiceTopics(weakPoints, history, lang, t), [weakPoints, history, lang, t]);
 
   const [concept, setConcept] = useState(initialConcept || (topicsWithMistakes[0]?.topic || ""));
   const [topicId, setTopicId] = useState(initialTopicId ?? (initialConcept ? undefined : topicsWithMistakes[0]?.topicId));
@@ -90,7 +94,10 @@ export default function PracticeMode({
   const [draftSessionId, setDraftSessionId] = useState<string | null>(null);
   const answerPending = useRef(false);
   const confirmLeave = useLearningLeaveGuard(questions.length > 0 && !isFinishing, lang);
-  const draftValue = useMemo(() => questions.length && !isFinishing && draftSessionId ? ({ id: draftSessionId, concept, questions, index: currentIndex, answers, feedback: currentFeedback, input: shortAnswer }) : null, [questions, isFinishing, concept, currentIndex, answers, currentFeedback, shortAnswer, draftSessionId]);
+  const draftValue = useMemo(() => questions.length && !isFinishing && draftSessionId ? ({
+    id: draftSessionId, concept, questions, index: currentIndex, answers: answers.map(compactAnswer),
+    feedback: currentFeedback && compactAnswer(currentFeedback), input: shortAnswer,
+  }) : null, [questions, isFinishing, concept, currentIndex, answers, currentFeedback, shortAnswer, draftSessionId]);
   const draft = useLearningDraft(user?.uid, 'practice', draftValue, parseWith(practiceDraftSchema), value => {
     sessionId.current = value.id; setDraftSessionId(value.id); setConcept(value.concept); setTopicId(undefined); setQuestions(value.questions);
     setCurrentIndex(value.index); setAnswers(value.answers); setCurrentFeedback(value.feedback); setShortAnswer(value.input);
@@ -178,7 +185,7 @@ export default function PracticeMode({
 
   const handleAnswer = (ans: string) => {
     const q = questions[currentIndex];
-    if (currentFeedback || answerPending.current || ans.length > LEARNING_LIMITS.answer || !ans.trim() || !validSubmittedAnswer(q.type, ans)) return;
+    if (currentFeedback || answerPending.current || ans.length > LEARNING_LIMITS.answer || !ans.trim() || !validQuestionAnswer(q, ans)) return;
     answerPending.current = true;
     advancing.current = false;
     setCurrentFeedback({ ...q, userAnswer: ans, isCorrect: answersMatch(q, ans) });
@@ -192,8 +199,9 @@ export default function PracticeMode({
     if (last && user) {
       const recordId = sessionId.current ??= browserUuid();
       try {
-        await writeLearningRecord(user, 'practice', recordId, { concept, questions, userAnswers: updated,
-          score: Math.round(updated.filter(a => a.isCorrect).length / questions.length * 100) }, archiveRequest.start());
+        await writeLearningRecord(user, 'practice', recordId, { schemaVersion: 2, concept, questions,
+          userAnswers: updated.map(compactAnswer),
+          score: roundedPercent(updated.filter(a => a.isCorrect).length, questions.length) }, archiveRequest.start());
       } catch (cause) {
         if (mounted.current) errorEmitter.emit('permission-error', new FirestorePermissionError({ path: `users/${user.uid}/practice/${recordId}`, operation: 'create' }, cause));
         advancing.current = false;
@@ -258,7 +266,7 @@ export default function PracticeMode({
 
   if (isFinishing) {
     const correctCount = answers.filter(a => a.isCorrect).length;
-    const score = Math.round((correctCount / questions.length) * 100);
+    const score = roundedPercent(correctCount, questions.length);
     return (
       <div className="w-full max-w-4xl space-y-6 md:space-y-16 animate-in zoom-in-95 duration-500 px-4">
         <Card className="card-duo p-6 md:p-20 text-center space-y-8 md:space-y-10 border-primary/20 bg-primary/5">
@@ -279,10 +287,10 @@ export default function PracticeMode({
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 md:gap-6 justify-center pt-4 md:pt-8">
-            <Button variant="outline" onClick={handleRetry} className="btn-duo h-12 md:h-20 rounded-xl md:rounded-[2rem] px-6 md:px-10 font-black uppercase text-[9px] md:text-lg tracking-widest bg-card">
+            <Button variant="outline" onClick={handleRetry} className="btn-duo h-12 md:h-20 rounded-xl md:rounded-[2rem] px-6 md:px-10 font-black uppercase text-xs md:text-lg tracking-wide bg-card">
               <RotateCcw className="mr-1.5 md:mr-3 w-4 h-4 md:w-6 md:h-6" /> {t.retryPractice}
             </Button>
-            <Button onClick={handleBackToPlayground} className="btn-duo h-12 md:h-20 rounded-xl md:rounded-[2rem] px-6 md:px-12 bg-primary text-primary-foreground font-black uppercase text-[9px] md:text-lg tracking-widest border-2 md:border-4 border-white/20">
+            <Button onClick={handleBackToPlayground} className="btn-duo h-12 md:h-20 rounded-xl md:rounded-[2rem] px-6 md:px-12 bg-primary text-primary-foreground font-black uppercase text-xs md:text-lg tracking-wide border-2 md:border-4 border-white/20">
               {t.backToPlayground} <ArrowRight className="ml-1.5 md:ml-3 w-4 h-4 md:w-6 md:h-6" />
             </Button>
           </div>
@@ -297,7 +305,7 @@ export default function PracticeMode({
       <div className="w-full max-w-5xl space-y-6 md:space-y-12 animate-in slide-in-from-bottom-8 duration-500 px-4">
         <DraftNotice {...draft} lang={lang} />
         <div className="space-y-3 md:space-y-4">
-          <div className="flex justify-between items-end text-[8px] md:text-sm font-black text-muted-foreground uppercase tracking-[0.2em] px-1">
+          <div className="flex justify-between items-end text-xs md:text-sm font-black text-muted-foreground uppercase tracking-wide px-1">
             <span className="bg-muted px-2.5 py-1 md:px-4 md:py-1.5 rounded-full border-2">{t.practice}: {currentIndex + 1} / {questions.length}</span>
             <span className="text-primary truncate max-w-[120px] md:max-w-md flex items-center gap-1.5 md:gap-2">
               <BrainCircuit className="w-3.5 h-3.5 md:w-5 md:h-5" /> {concept.toUpperCase()}
@@ -326,9 +334,9 @@ export default function PracticeMode({
                     disabled={!!currentFeedback}
                     onClick={() => handleAnswer(opt)}
                     className={cn(
-                      "h-auto min-h-[60px] md:min-h-[90px] py-3.5 md:py-6 px-5 md:px-10 rounded-xl md:rounded-[2rem] border-[3px] font-black text-[11px] md:text-xl whitespace-normal break-words leading-tight btn-duo bg-card transition-all text-left justify-start",
-                      currentFeedback && opt === q.correct ? "border-green-500 bg-green-50 text-green-700 dark:bg-green-900/30" :
-                      currentFeedback && opt === currentFeedback.userAnswer && !currentFeedback.isCorrect ? "border-red-500 bg-red-50 text-red-700 dark:bg-red-900/30" :
+                      "h-auto min-h-[60px] md:min-h-[90px] py-3.5 md:py-6 px-5 md:px-10 rounded-xl md:rounded-[2rem] border-[3px] font-black text-xs md:text-xl whitespace-normal break-words leading-tight btn-duo bg-card transition-all text-left justify-start",
+                      currentFeedback && answersMatch(q, opt) ? "border-green-500 bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400" :
+                      currentFeedback && opt === currentFeedback.userAnswer && !currentFeedback.isCorrect ? "border-red-500 bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400" :
                       "border-border hover:border-primary/40 hover:bg-primary/5"
                     )}
                   >
@@ -356,7 +364,7 @@ export default function PracticeMode({
 
               <div className="space-y-6 md:space-y-8">
                 <div className="space-y-2">
-                  <p className="font-black text-muted-foreground uppercase text-[7px] md:text-xs tracking-widest pl-1">{t.correctAnswer}:</p>
+                  <p className="font-black text-muted-foreground uppercase text-xs tracking-wide pl-1">{t.correctAnswer}:</p>
                   <div className="p-4 md:p-6 bg-white/40 dark:bg-black/20 rounded-xl md:rounded-2xl border-2 border-foreground/10">
                     <p className="text-sm md:text-2xl font-bold text-foreground whitespace-normal break-words">
                       <LatexText text={q.correct} />
@@ -366,17 +374,17 @@ export default function PracticeMode({
 
                 <div className="space-y-4">
                   <div className="flex items-center justify-between pl-1">
-                    <span className="uppercase text-[7px] md:text-xs font-black text-muted-foreground tracking-widest">{t.explanation}:</span>
+                    <span className="uppercase text-xs font-black text-muted-foreground tracking-wide">{t.explanation}:</span>
                     <Button
                       variant="outline"
                       size="sm"
                       onClick={handleAskGuruForDetail}
-                      className="h-9 md:h-12 rounded-lg md:rounded-2xl text-[9px] md:text-sm font-black uppercase tracking-[0.15em] border-[2px] border-primary/20 text-primary hover:bg-primary/10 flex items-center gap-2 transition-all active:scale-95"
+                      className="h-9 md:h-12 rounded-lg md:rounded-2xl text-xs md:text-sm font-black uppercase tracking-[0.15em] border-[2px] border-primary/20 text-primary hover:bg-primary/10 flex items-center gap-2 transition-all active:scale-95"
                     >
                       <Sparkles className="w-3.5 h-3.5 md:w-4 md:h-4 fill-current" /> {t.askShark}
                     </Button>
                   </div>
-                  <div className="p-5 md:p-10 bg-primary/5 rounded-2xl md:rounded-[2.5rem] border-2 border-primary/10 text-[11px] md:text-lg font-bold leading-relaxed italic text-foreground whitespace-normal break-words shadow-inner">
+                  <div className="p-5 md:p-10 bg-primary/5 rounded-2xl md:rounded-[2.5rem] border-2 border-primary/10 text-xs md:text-lg font-bold leading-relaxed italic text-foreground whitespace-normal break-words shadow-inner">
                     <LatexText text={q.explanation} />
                   </div>
                 </div>
@@ -402,12 +410,12 @@ export default function PracticeMode({
           <BrainCircuit className="w-8 h-8 md:w-14 md:h-14 text-primary" />
         </div>
         <h2 className="text-2xl md:text-5xl font-headline font-black text-primary uppercase tracking-tighter leading-tight">{t.mistakePractice}</h2>
-        <p className="text-[9px] md:text-xs font-black text-muted-foreground uppercase tracking-[0.2em]">{uiMessage(lang, "playgroundview.master_your_mistakes")}</p>
+        <p className="text-xs font-black text-muted-foreground uppercase tracking-wide">{uiMessage(lang, "playgroundview.master_your_mistakes")}</p>
       </div>
 
       <div className="space-y-8 md:space-y-10">
         <div className="space-y-4 group">
-          <Label id="practice-topic-label" className="text-[9px] md:text-xs font-black uppercase text-muted-foreground tracking-[0.2em] px-1 flex items-center gap-2 group-hover:text-primary transition-colors">
+          <Label id="practice-topic-label" className="text-xs font-black uppercase text-muted-foreground tracking-wide px-1 flex items-center gap-2 group-hover:text-primary transition-colors">
             <Target className="w-3.5 h-3.5 md:w-4 md:h-4 transition-transform group-hover:-translate-y-0.5" /> {t.selectTarget}
           </Label>
 
@@ -421,7 +429,7 @@ export default function PracticeMode({
                   onClick={() => { setConcept(wp.topic); setTopicId(wp.topicId); }}
                   aria-pressed={selectedTopic?.topicId === wp.topicId}
                   className={cn(
-                    "h-10 md:h-16 rounded-lg md:rounded-[1.5rem] text-[9px] md:text-sm font-black uppercase tracking-widest border-[2px] md:border-[3px] px-4 md:px-10 btn-duo shadow-none transition-all",
+                    "h-auto min-h-10 md:min-h-16 max-w-full whitespace-normal [overflow-wrap:anywhere] rounded-lg md:rounded-[1.5rem] text-xs md:text-sm font-black uppercase tracking-wide border-[2px] md:border-[3px] px-4 md:px-10 btn-duo shadow-none transition-all",
                     selectedTopic?.topicId === wp.topicId
                       ? "bg-primary text-primary-foreground border-primary/20 translate-y-[-4px] shadow-duo"
                       : "bg-card border-border hover:border-primary/40 hover:bg-primary/5"
@@ -436,7 +444,7 @@ export default function PracticeMode({
               <div className="w-10 h-10 md:w-16 md:h-16 rounded-full bg-muted/40 flex items-center justify-center">
                 <Info className="w-5 h-5 md:w-8 md:h-8 text-muted-foreground opacity-50" />
               </div>
-              <p className="text-[8px] md:text-sm font-black text-muted-foreground uppercase tracking-[0.2em] leading-loose max-w-sm">
+              <p className="text-xs md:text-sm font-black text-muted-foreground uppercase tracking-wide leading-loose max-w-sm">
                 {disabledMessage}
               </p>
             </div>
@@ -444,7 +452,7 @@ export default function PracticeMode({
         </div>
 
         <div className="space-y-4 group">
-          <Label htmlFor="practice-count" className="text-[9px] md:text-xs font-black uppercase text-muted-foreground tracking-[0.2em] px-1 flex items-center gap-2 group-hover:text-primary transition-colors">
+          <Label htmlFor="practice-count" className="text-xs font-black uppercase text-muted-foreground tracking-wide px-1 flex items-center gap-2 group-hover:text-primary transition-colors">
              <Zap className="w-3.5 h-3.5 md:w-4 md:h-4" /> {t.numQuestions} (1-50)
           </Label>
           <div className="flex items-center gap-3 md:gap-6">
@@ -458,7 +466,7 @@ export default function PracticeMode({
               disabled={isPracticeDisabled || isValidating || isGenerating}
               className="h-12 md:h-20 rounded-xl md:rounded-[1.5rem] border-[3px] border-border font-black text-lg md:text-4xl bg-muted/10 text-center w-24 md:w-40 shadow-inner focus:ring-4 md:ring-8 focus:ring-primary/10 transition-all focus:border-primary disabled:opacity-30"
             />
-            <span className="text-muted-foreground font-black uppercase text-[9px] md:text-xs tracking-[0.2em]">{uiMessage(lang, "playgroundview.practice_questions")}</span>
+            <span className="text-muted-foreground font-black uppercase text-xs tracking-wide">{uiMessage(lang, "playgroundview.practice_questions")}</span>
           </div>
         </div>
 

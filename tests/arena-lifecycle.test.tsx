@@ -26,7 +26,7 @@ vi.mock('@/ai/client-flows', () => ({ generateQuestions: vi.fn(), shortAnswerAna
 beforeEach(() => {
   vi.clearAllMocks(); mocks.user = { uid: 'player', getIdToken: async () => 'fixture' };
   mocks.feedback.mockResolvedValue({ ok: true, data: analysis });
-  mocks.request.mockImplementation(async () => new Response(JSON.stringify({ coinsAwarded: 100, isFirstAttempt: false, reviewResults: history.quizResults, duration: 1 })));
+  mocks.request.mockImplementation(async () => new Response(JSON.stringify({ score: 100, coinsAwarded: 100, isFirstAttempt: false, reviewResults: history.quizResults, duration: 1 })));
   vi.stubGlobal('fetch', (url: string, init: RequestInit) => url.endsWith('/start') ? Promise.resolve(new Response(JSON.stringify({ ...JSON.parse(init.body as string), startedAtMs: Date.now(), questions: [{ ...question, correct: undefined, explanation: undefined }] }))) : mocks.request(url, init));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });

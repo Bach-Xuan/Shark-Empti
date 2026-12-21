@@ -10,10 +10,14 @@ import { useLearningDraft, useLearningLeaveGuard } from '@/hooks/use-learning-dr
 import { flashcardDraftSchema, parseWith, removeDraft } from '@/lib/learning-drafts';
 import { DraftNotice } from '@/components/draft-notice';
 import { LatexText } from '@/components/latex-text';
+import { FlashcardFace } from './flashcard-face';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { studyTopic } from '@/lib/subjects';
+import { roadmapTopicId } from '@/lib/roadmap-identity';
+import { LEARNING_LIMITS } from '@/lib/data-limits';
 import { useUser } from '@/firebase';
 import { useRequestScope } from '@/hooks/use-request-scope';
 import { writeLearningRecord } from '@/lib/learning-client';
@@ -23,7 +27,7 @@ import { useToast } from '@/hooks/use-toast';
 import { getAiError } from '@/lib/ai-error-message';
 import { showErrorToast,showUnexpectedErrorToast } from '@/lib/error-toast';
 import { TranslationSet } from '@/lib/translations';
-import { Flashcard,Language } from '@/lib/types';
+import { Flashcard,Language, type QuizHistoryItem } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import {
 ArrowLeft,
@@ -32,19 +36,54 @@ Check,
 Info,
 Layers,
 Loader2,
-MessageSquare,
 Sparkles,
 Target
 } from 'lucide-react';
 import React,{ useEffect,useId,useRef,useState,useMemo } from 'react';
 
-export default function FlashcardGame({ t, lang, weakPoints, historyPending, totalAttempts, initialConcept }: { t: TranslationSet, lang: Language, weakPoints: DashboardStats['processedGroupedInsights'], historyPending?: boolean, totalAttempts: number, initialConcept?: string }) {
+interface FlashcardGameProps {
+  t: TranslationSet;
+  lang: Language;
+  weakPoints: DashboardStats['processedGroupedInsights'];
+  history?: QuizHistoryItem[];
+  historyPending?: boolean;
+  totalAttempts: number;
+  initialConcept?: string;
+  initialTopicId?: string;
+}
+
+export default function FlashcardGame({ t, lang, weakPoints, history = [], historyPending,
+  totalAttempts, initialConcept, initialTopicId }: FlashcardGameProps) {
   const { user } = useUser();
   const archiveRequest = useRequestScope();
   const aiRequest = useAiRequestScope();
   const { toast } = useToast();
-  const [chosenTopic, setTopic] = useState(initialConcept);
-  const topic = chosenTopic || weakPoints[0]?.topic || "";
+  const [chosenId, setChosenId] = useState(initialTopicId);
+  const [deckTopic, setDeckTopic] = useState('');
+  const topics = useMemo(() => {
+    const labels = new Map<string, string>();
+    for (const { topicId, topic } of weakPoints) {
+      if (topic.trim() && topic.length <= LEARNING_LIMITS.label) labels.set(topicId, topic);
+    }
+    for (const { config } of history) {
+      const id = roadmapTopicId(config);
+      if (labels.has(id)) continue;
+      const label = studyTopic(config, lang, t);
+      if (label) labels.set(id, label);
+    }
+    return labels;
+  }, [weakPoints, history, lang, t]);
+  const selectedId = chosenId && topics.has(chosenId) ? chosenId
+    : [...topics].find(([, label]) => label === initialConcept)?.[0] ?? topics.keys().next().value;
+  const topic = selectedId ? topics.get(selectedId) ?? '' : '';
+  // Generation takes a label only. Show one button per label, retaining the selected source.
+  const visibleTopics = new Map<string, string>();
+  for (const [id, label] of topics) {
+    if (!visibleTopics.has(label) || id === selectedId) visibleTopics.set(label, id);
+  }
+  type Archive = { id: string; sourceType: 'manual' | 'weak_point' };
+  const [archive, setArchive] = useState<Archive>();
+  const [saving, setSaving] = useState(false);
   const [numCards, setNumCards] = useState(10);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isValidating, setIsValidating] = useState(false);
@@ -55,12 +94,42 @@ export default function FlashcardGame({ t, lang, weakPoints, historyPending, tot
   const pending = useRef(false);
   const mounted = useRef(false);
   const confirmLeave = useLearningLeaveGuard(cards.length > 0, lang);
-  const draftValue = useMemo(() => cards.length ? { topic, cards, index: currentIndex, flipped: isFlipped } : null, [topic, cards, currentIndex, isFlipped]);
+  // A saved or pending deck keeps the exact label used at generation across locale changes.
+  const draftValue = useMemo(() => cards.length ? { archive, topic: deckTopic, cards, index: currentIndex, flipped: isFlipped } : null,
+    [archive, deckTopic, cards, currentIndex, isFlipped]);
   const draft = useLearningDraft(user?.uid, 'flashcards', draftValue, parseWith(flashcardDraftSchema), value => {
-    setTopic(value.topic); setCards(value.cards); setCurrentIndex(value.index); setIsFlipped(value.flipped);
+    setArchive(value.archive);
+    setDeckTopic(value.topic); setCards(value.cards); setCurrentIndex(value.index); setIsFlipped(value.flipped);
   });
-  const discard = () => { if (confirmLeave()) { if (user) removeDraft(user.uid, 'flashcards'); setCards([]); } };
+  const discard = () => {
+    const confirmed = archive ? window.confirm(lang === 'vi'
+      ? 'Chưa xác nhận lưu bộ thẻ. Bỏ bản nháp và dừng thử lưu?'
+      : 'Saving this deck is unconfirmed. Discard the draft and stop retrying?') : confirmLeave();
+    if (!confirmed) return;
+    if (user) removeDraft(user.uid, 'flashcards');
+    archiveRequest.cancel();
+    setArchive(undefined);
+    setSaving(false);
+    setCards([]);
+  };
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+
+  const saveDeck = async (record: Archive, deck: Flashcard[], sourceValue: string) => {
+    if (!user || saving) return;
+    setSaving(true);
+    const signal = archiveRequest.start();
+    try {
+      await writeLearningRecord(user, 'flashcards', record.id, {
+        sourceType: record.sourceType, sourceValue, cards: deck,
+      }, signal);
+      if (mounted.current && !signal.aborted) setArchive(undefined);
+    } catch (error) {
+      if (mounted.current && !signal.aborted) errorEmitter.emit('permission-error',
+        new FirestorePermissionError({ path: `users/${user.uid}/flashcards/${record.id}`, operation: 'create' }, error));
+    } finally {
+      if (mounted.current && !signal.aborted) setSaving(false);
+    }
+  };
 
   const startSession = async () => {
     if (pending.current) return;
@@ -70,7 +139,7 @@ export default function FlashcardGame({ t, lang, weakPoints, historyPending, tot
     }
 
     pending.current = true;
-    setTopic(topic);
+    setChosenId(selectedId);
     setIsValidating(true);
     try {
       const validation = await validateAcademicTopic({
@@ -103,19 +172,16 @@ export default function FlashcardGame({ t, lang, weakPoints, historyPending, tot
         showErrorToast(result.error, lang);
         return;
       }
+      setDeckTopic(topic);
       setCards(result.data.cards);
       setCurrentIndex(0);
       setIsFlipped(false);
 
       if (user) {
-        const recordId = browserUuid();
-        await writeLearningRecord(user, 'flashcards', recordId, {
-          sourceType: initialConcept ? 'weak_point' : 'manual',
-          sourceValue: topic,
-          cards: result.data.cards,
-        }, archiveRequest.start()).catch(error => {
-          if (mounted.current) errorEmitter.emit('permission-error', new FirestorePermissionError({ path: `users/${user.uid}/flashcards/${recordId}`, operation: 'create' }, error));
-        });
+        const record: Archive = { id: browserUuid(), sourceType:
+          weakPoints.some(point => point.topicId === selectedId && point.errorCount > 0) ? 'weak_point' : 'manual' };
+        setArchive(record);
+        void saveDeck(record, result.data.cards, topic);
       }
     } catch (e) {
       console.error(e);
@@ -143,6 +209,7 @@ export default function FlashcardGame({ t, lang, weakPoints, historyPending, tot
   };
 
   const handleFinish = () => {
+    if (archive) return discard();
     setCards([]);
   };
 
@@ -183,64 +250,29 @@ export default function FlashcardGame({ t, lang, weakPoints, historyPending, tot
     return (
       <div className="w-full max-w-4xl space-y-6 md:space-y-12 px-4 animate-in fade-in duration-500">
         <DraftNotice {...draft} lang={lang} />
+        {saving && <p role="status">{lang === 'vi' ? 'Đang lưu bộ thẻ…' : 'Saving deck…'}</p>}
+        {archive && !saving && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 text-sm">
+          <span>{lang === 'vi' ? 'Bộ thẻ chưa được lưu vào lịch sử.' : 'This deck has not been saved to history.'}</span>
+          <Button onClick={() => void saveDeck(archive, cards, deckTopic)}>{lang === 'vi' ? 'Thử lưu lại' : 'Retry save'}</Button>
+        </div>}
         <div className="space-y-3 md:space-y-4">
           <div className="flex justify-between items-center px-1">
-            <span className="text-[9px] md:text-sm font-black text-muted-foreground uppercase tracking-[0.2em]">{t.progress}: {currentIndex + 1} / {cards.length}</span>
-            <Button variant="ghost" onClick={discard} className="h-8 md:h-10 px-3 md:px-4 rounded-lg md:rounded-xl font-black uppercase text-[9px] md:text-xs tracking-widest hover:bg-destructive/10 hover:text-destructive transition-colors border-2 border-transparent">{t.cancel}</Button>
+            <span className="text-xs md:text-sm font-black text-muted-foreground uppercase tracking-wide">{t.progress}: {currentIndex + 1} / {cards.length}</span>
+            <Button variant="ghost" onClick={discard} className="h-8 md:h-10 px-3 md:px-4 rounded-lg md:rounded-xl font-black uppercase text-xs tracking-wide hover:bg-destructive/10 hover:text-destructive transition-colors border-2 border-transparent">{t.cancel}</Button>
           </div>
           <div className="progress-duo h-2.5 md:h-4 border-[2px]">
             <div className="progress-duo-bar" style={{ width: `${((currentIndex + 1) / cards.length) * 100}%` }} />
           </div>
         </div>
 
-        <div className="relative h-[300px] sm:h-[400px] md:h-[500px] perspective-2000">
-          <div className="w-full h-full transition-all duration-300 hover:-translate-y-2">
-            <button type="button" aria-pressed={isFlipped} aria-describedby={`${cardId}-${isFlipped ? 'back' : 'front'}`} aria-label={isFlipped ? uiMessage(lang, "playgroundview.reverse") : uiMessage(lang, "playgroundview.tap_to_reveal")}
-              onClick={() => setIsFlipped(!isFlipped)}
-              className={cn(
-                "w-full h-full relative preserve-3d transition-transform duration-700 cursor-pointer rounded-[1.2rem] md:rounded-[3rem] focus-visible:outline-4 focus-visible:outline-primary focus-visible:outline-offset-4",
-                isFlipped && "rotate-y-180"
-              )}
-            >
-              {/* Front Side */}
-              <span aria-hidden={isFlipped} className="absolute inset-0 backface-hidden p-6 md:p-12 flex flex-col items-center justify-center text-center bg-card border-[3px] md:border-[5px] border-border rounded-[1.2rem] md:rounded-[3rem] shadow-duo group">
-                <span className="w-10 h-10 md:w-16 md:h-16 rounded-xl md:rounded-[1.2rem] bg-primary/10 flex items-center justify-center border-[2px] md:border-[3px] border-primary/20 shrink-0 mb-4 md:mb-6 group-hover:scale-110 transition-transform">
-                  <MessageSquare className="w-5 h-5 md:w-8 md:h-8 text-primary" />
-                </span>
-                <span className="flex-1 flex flex-col justify-center w-full min-h-0 overflow-y-auto custom-scrollbar px-2">
-                  <span id={`${cardId}-front`} className="text-lg sm:text-2xl md:text-3xl font-headline font-black leading-tight text-foreground uppercase tracking-tight">
-                    <LatexText text={card.front} />
-                  </span>
-                </span>
-                <span className="text-[7px] md:text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground  animate-pulse mt-3 md:mt-4">
-                  {uiMessage(lang, "playgroundview.tap_to_reveal")}
-                </span>
-              </span>
-
-              {/* Back Side */}
-              <span aria-hidden={!isFlipped} className="absolute inset-0 backface-hidden rotate-y-180 p-6 md:p-12 flex flex-col items-center justify-center text-center bg-primary/5 border-[3px] md:border-[5px] border-primary/30 rounded-[1.2rem] md:rounded-[3rem] shadow-duo">
-                <span className="w-10 h-10 md:w-16 md:h-16 rounded-xl md:rounded-[1.2rem] bg-primary/20 flex items-center justify-center border-[2px] md:border-[3px] border-primary/30 shrink-0 mb-4 md:mb-6">
-                  <Sparkles className="w-5 h-5 md:w-8 md:h-8 text-primary" />
-                </span>
-                <span className="flex-1 flex flex-col justify-center w-full min-h-0 overflow-y-auto custom-scrollbar px-2 italic">
-                  <span id={`${cardId}-back`} className="text-sm sm:text-lg md:text-2xl font-bold leading-relaxed text-foreground whitespace-pre-wrap">
-                    <LatexText text={card.back} />
-                  </span>
-                </span>
-                <span className="text-[7px] md:text-[10px] font-black uppercase tracking-[0.3em] text-primary  mt-3 md:mt-4">
-                  {uiMessage(lang, "playgroundview.reverse")}
-                </span>
-              </span>
-            </button>
-          </div>
-        </div>
+        <FlashcardFace card={card} lang={lang} isFlipped={isFlipped} onFlip={() => setIsFlipped(!isFlipped)} />
 
         <div className="flex gap-3 md:gap-8 justify-center">
           <Button
             variant="outline"
             disabled={currentIndex === 0}
             onClick={handlePrev}
-            className="btn-duo flex-1 h-12 md:h-20 rounded-xl md:rounded-[2rem] border-[3px] border-border text-foreground font-black uppercase tracking-[0.1em] md:tracking-[0.15em] text-[9px] md:text-lg bg-card disabled:opacity-50"
+            className="btn-duo flex-1 h-12 md:h-20 rounded-xl md:rounded-[2rem] border-[3px] border-border text-foreground font-black uppercase tracking-[0.1em] md:tracking-[0.15em] text-xs md:text-lg bg-card disabled:opacity-50"
           >
             <ArrowLeft className="mr-1.5 md:mr-3 w-3.5 h-3.5 md:w-6 md:h-6" /> {t.prevCard}
           </Button>
@@ -248,14 +280,14 @@ export default function FlashcardGame({ t, lang, weakPoints, historyPending, tot
           {isLastCard ? (
             <Button
               onClick={handleFinish}
-              className="btn-duo flex-1 h-12 md:h-20 rounded-xl md:rounded-[2rem] bg-foreground text-background border-[3px] border-foreground/20 font-black uppercase tracking-[0.1em] md:tracking-[0.15em] text-[9px] md:text-lg"
+              className="btn-duo flex-1 h-12 md:h-20 rounded-xl md:rounded-[2rem] bg-foreground text-background border-[3px] border-foreground/20 font-black uppercase tracking-[0.1em] md:tracking-[0.15em] text-xs md:text-lg"
             >
               <Check className="mr-1.5 md:mr-3 w-3.5 h-3.5 md:w-6 md:h-6" /> {t.finishSession}
             </Button>
           ) : (
             <Button
               onClick={handleNext}
-              className="btn-duo flex-1 h-12 md:h-20 rounded-xl md:rounded-[2rem] bg-primary text-primary-foreground border-[3px] border-white/20 font-black uppercase tracking-[0.1em] md:tracking-[0.15em] text-[9px] md:text-lg"
+              className="btn-duo flex-1 h-12 md:h-20 rounded-xl md:rounded-[2rem] bg-primary text-primary-foreground border-[3px] border-white/20 font-black uppercase tracking-[0.1em] md:tracking-[0.15em] text-xs md:text-lg"
             >
               {t.nextCard} <ArrowRight className="ml-1.5 md:ml-3 w-3.5 h-3.5 md:w-6 md:h-6" />
             </Button>
@@ -275,36 +307,36 @@ export default function FlashcardGame({ t, lang, weakPoints, historyPending, tot
           <Layers className="w-8 h-8 md:w-14 md:h-14 text-primary" />
         </div>
         <h2 className="text-2xl md:text-5xl font-headline font-black text-primary uppercase tracking-tighter leading-tight">{t.flashcards}</h2>
-        <p className="text-[9px] md:text-xs font-black text-muted-foreground uppercase tracking-[0.2em]">{uiMessage(lang, "playgroundview.review_core_concepts")}</p>
+        <p className="text-xs font-black text-muted-foreground uppercase tracking-wide">{uiMessage(lang, "playgroundview.review_core_concepts")}</p>
       </div>
 
       <div className="space-y-8 md:space-y-10">
         <div className="space-y-4 group">
-          <Label id={`${cardId}-topic-label`} className="text-[9px] md:text-xs font-black uppercase text-muted-foreground tracking-[0.2em] px-1 flex items-center gap-2 group-hover:text-primary transition-colors">
+          <Label id={`${cardId}-topic-label`} className="text-xs font-black uppercase text-muted-foreground tracking-wide px-1 flex items-center gap-2 group-hover:text-primary transition-colors">
             <Target className="w-3.5 h-3.5 md:w-4 md:h-4 transition-transform group-hover:-translate-y-0.5" /> {t.topic}
           </Label>
 
           {!isFlashcardsDisabled ? (
             <div role="group" aria-labelledby={`${cardId}-topic-label`} className="flex flex-wrap gap-2 md:gap-3">
-              {weakPoints.map((wp, i) => (
+              {[...visibleTopics].map(([label, id]) => (
                 <Button
-                  key={i}
-                  variant={topic === wp.topic ? "default" : "outline"}
+                  key={id}
+                  variant={selectedId === id ? "default" : "outline"}
                   disabled={isValidating || isGenerating}
-                  onClick={() => setTopic(wp.topic)}
-                  aria-pressed={topic === wp.topic}
+                  onClick={() => setChosenId(id)}
+                  aria-pressed={selectedId === id}
                   className={cn(
-                    "h-10 md:h-16 rounded-lg md:rounded-[1.5rem] text-[9px] md:text-sm font-black uppercase tracking-widest border-[2px] md:border-[3px] px-4 md:px-10 btn-duo shadow-none transition-all",
-                    topic === wp.topic
+                    "h-auto min-h-10 md:min-h-16 max-w-full whitespace-normal [overflow-wrap:anywhere] rounded-lg md:rounded-[1.5rem] text-xs md:text-sm font-black uppercase tracking-wide border-[2px] md:border-[3px] px-4 md:px-10 btn-duo shadow-none transition-all",
+                    selectedId === id
                       ? "bg-primary text-primary-foreground border-primary/20 translate-y-[-4px] shadow-duo"
                       : "bg-card border-border hover:border-primary/40 hover:bg-primary/5"
                   )}
                 >
-                  <LatexText text={wp.topic} />
+                  <LatexText text={label} />
                 </Button>
               ))}
-              {weakPoints.length === 0 && (
-                <p className="text-[10px] md:text-sm font-black text-muted-foreground uppercase tracking-widest  px-2 italic">
+              {topics.size === 0 && (
+                <p className="text-xs md:text-sm font-black text-muted-foreground uppercase tracking-wide  px-2 italic">
                   {t.noWeakPoints}
                 </p>
               )}
@@ -314,7 +346,7 @@ export default function FlashcardGame({ t, lang, weakPoints, historyPending, tot
               <div className="w-10 h-10 md:w-16 md:h-16 rounded-full bg-muted/40 flex items-center justify-center">
                 <Info className="w-5 h-5 md:w-8 md:h-8 text-muted-foreground opacity-50" />
               </div>
-              <p className="text-[8px] md:text-sm font-black text-muted-foreground uppercase tracking-[0.2em] leading-loose max-w-sm">
+              <p className="text-xs md:text-sm font-black text-muted-foreground uppercase tracking-wide leading-loose max-w-sm">
                 {t.noHistoryToFlashcards}
               </p>
             </div>
@@ -322,7 +354,7 @@ export default function FlashcardGame({ t, lang, weakPoints, historyPending, tot
         </div>
 
         <div className="space-y-4 group">
-          <Label htmlFor={`${cardId}-count`} className="text-[9px] md:text-xs font-black uppercase text-muted-foreground tracking-[0.2em] px-1 flex items-center gap-2 group-hover:text-primary transition-colors">
+          <Label htmlFor={`${cardId}-count`} className="text-xs font-black uppercase text-muted-foreground tracking-wide px-1 flex items-center gap-2 group-hover:text-primary transition-colors">
             <Layers className="w-3.5 h-3.5 md:w-4 md:h-4" /> {t.numCards} (1-50)
           </Label>
           <div className="flex items-center gap-3 md:gap-6">
@@ -336,7 +368,7 @@ export default function FlashcardGame({ t, lang, weakPoints, historyPending, tot
               disabled={isFlashcardsDisabled || isValidating || isGenerating}
               className="h-12 md:h-20 rounded-xl md:rounded-[1.5rem] border-[3px] border-border font-black text-lg md:text-4xl bg-muted/10 text-center w-24 md:w-40 shadow-inner focus:ring-4 md:ring-8 focus:ring-primary/10 transition-all focus:border-primary disabled:opacity-30"
             />
-            <span className="text-muted-foreground font-black uppercase text-[9px] md:text-xs tracking-[0.2em]">{uiMessage(lang, "playgroundview.cards")}</span>
+            <span className="text-muted-foreground font-black uppercase text-xs tracking-wide">{uiMessage(lang, "playgroundview.cards")}</span>
           </div>
         </div>
 

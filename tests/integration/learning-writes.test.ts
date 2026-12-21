@@ -51,6 +51,23 @@ it.each(['history', 'flashcards', 'practice'] as const)('persists validated %s o
   expect((await PUT(request(input), context(kind, id))).status).toBe(200);
   expect((await ref.get()).get(field).toMillis()).toBe(Date.parse(legacy));
 });
+it('requires a single zero in Quiz and both Practice formats before consuming the write ID', async () => {
+  const short = { question: '1-1?', correct: '0', explanation: 'Subtract.', type: 'Short Answer' };
+  const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+  for (const userAnswer of ['-0', '0,0', '00', '0']) {
+    const answer = { userAnswer, isCorrect: true };
+    const result = { ...short, ...answer };
+    const record = { ...bodies.history, config: { ...history.config, type: 'Short Answer' },
+      quizResults: [{ ...result, difficulty: 'Recognition', timeTakenSeconds: 2 }] };
+    const legacy = { ...bodies.practice, questions: [short], userAnswers: [result] };
+    const compact = { ...legacy, schemaVersion: 2, userAnswers: [answer] };
+    for (const [index, data] of [record, legacy, compact].entries()) {
+      const response = await PUT(request(data), context(index ? 'practice' : 'history', ids[index]));
+      expect(response.status).toBe(userAnswer === '0' ? 201 : 400);
+    }
+  }
+});
+
 it('saves four-slot decimal answers with equivalent separators for Quiz and Practice', async () => {
   const short = { ...question, question: '2.5 - 4?', options: undefined, type: 'Short Answer', correct: '-1.5' };
   const response = { ...short, userAnswer: '-1,5', isCorrect: true };

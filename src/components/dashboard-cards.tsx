@@ -53,7 +53,7 @@ export function DashboardMetricCard({ title, value, icon, highlight, onExpand }:
       </div>
       <div className="flex flex-col gap-0.5 md:gap-1 min-w-0 flex-1 text-left">
         <p className={cn(
-          "text-[8px] md:text-[10px] font-black uppercase tracking-[0.05em] opacity-60 leading-tight whitespace-normal break-words",
+          "text-xs font-black uppercase tracking-[0.05em] leading-tight whitespace-normal break-words",
           highlight ? 'text-primary-foreground' : 'text-muted-foreground'
         )}>
           {title}
@@ -74,7 +74,7 @@ export function DashboardInsightList({ title, icon, data, type, t, onCopy, isCop
 }) {
   return (
     <Card className={cn(
-      "card-duo p-5 md:p-12 flex flex-col h-[400px] md:h-[750px] group transition-all duration-300 shadow-none",
+      "card-duo p-5 md:p-12 flex flex-col h-[360px] md:h-[460px] group transition-all duration-300 shadow-none",
       type === 'insights' ? 'border-orange-500/20 bg-orange-500/5' : 'border-primary/20 bg-primary/5'
     )}>
       <CardHeader className="px-0 pt-0 shrink-0 flex flex-row items-center justify-between mb-4 md:mb-10">
@@ -95,7 +95,7 @@ export function DashboardInsightList({ title, icon, data, type, t, onCopy, isCop
             <Button
               variant="outline"
               size="sm"
-              className="btn-duo h-8 md:h-12 rounded-lg md:rounded-2xl border-2 px-3 md:px-5 font-black uppercase text-[8px] md:text-xs tracking-widest gap-2 bg-card shadow-none"
+              className="btn-duo h-8 md:h-12 rounded-lg md:rounded-2xl border-2 px-3 md:px-5 font-black uppercase text-xs tracking-wide gap-2 bg-card shadow-none"
               onClick={onExpandRoadmap}
             >
               <Map className="w-3.5 h-3.5 md:w-5 md:h-5" /> {t.expandView}
@@ -125,7 +125,7 @@ export function DashboardInsightList({ title, icon, data, type, t, onCopy, isCop
                 <div key={group.topicId} className="space-y-4 md:space-y-10 animate-in fade-in slide-in-from-left-4 duration-500" style={{ animationDelay: `${idx * 100}ms` }}>
                   <div className={cn("flex items-center justify-between gap-2 md:gap-4 pb-2 md:pb-4 border-b-2 md:border-b-[4px]", type === 'insights' ? 'border-orange-500/10' : 'border-primary/10')}>
                     <h3 className={cn(
-                      "font-headline font-black text-[10px] md:text-2xl uppercase tracking-tight whitespace-normal break-words flex-1 transition-all text-left",
+                      "font-headline font-black text-xs md:text-2xl uppercase tracking-tight whitespace-normal break-words flex-1 transition-all text-left",
                       isTopicDone ? "line-through text-muted-foreground" : "text-foreground"
                     )}>
                       <LatexText text={group.topic} />
@@ -135,7 +135,7 @@ export function DashboardInsightList({ title, icon, data, type, t, onCopy, isCop
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => onAction(group.topic, 'flashcards')}
+                          onClick={() => onAction(group.topic, 'flashcards', group.topicId)}
                           className="h-7 w-7 md:h-10 md:w-10 p-0 rounded-lg md:rounded-xl border-2 hover:bg-primary/5 bg-card btn-duo shadow-none flex items-center justify-center"
                           aria-label={t.reviewWithFlashcards} title={t.reviewWithFlashcards}
                         >
@@ -155,13 +155,16 @@ export function DashboardInsightList({ title, icon, data, type, t, onCopy, isCop
                   <div className="space-y-3 md:space-y-10 pl-1 md:pl-4">
                     {type === 'insights' ? (
                       <>
-                        {group.strengths.length > 0 && (
+                        {!group.strengths.length && !group.weaknesses.length && (
+                        <p className="text-sm leading-relaxed text-muted-foreground">{t.insightsPending}</p>
+                      )}
+                      {group.strengths.length > 0 && (
                           <div className="space-y-2 md:space-y-4">
-                            <h4 className="text-[7px] md:text-[10px] font-black uppercase text-green-600 tracking-widest flex items-center gap-1 md:gap-2 text-left">
+                            <h4 className="text-xs font-black uppercase text-green-600 tracking-wide flex items-center gap-1 md:gap-2 text-left">
                               <CheckCircle2 className="w-2.5 h-2.5 md:w-4 md:h-4 stroke-[3px]" /> {t.strengths}
                             </h4>
                             {group.strengths.map((s: string, i: number) => (
-                              <div key={i} className="text-[9px] md:text-lg font-bold flex gap-2 md:gap-4 text-green-800 dark:text-green-300 items-start hover:translate-x-1 transition-transform whitespace-normal break-words leading-relaxed text-left">
+                              <div key={i} className="text-xs md:text-lg font-bold flex gap-2 md:gap-4 text-green-800 dark:text-green-300 items-start hover:translate-x-1 transition-transform whitespace-normal break-words leading-relaxed text-left">
                                 <div className="w-1 md:w-2.5 h-1 md:h-2.5 rounded-full bg-current opacity-40 shrink-0 mt-1 md:mt-2" />
                                 <LatexText text={s} />
                               </div>
@@ -170,11 +173,11 @@ export function DashboardInsightList({ title, icon, data, type, t, onCopy, isCop
                         )}
                         {group.weaknesses.length > 0 && (
                           <div className="space-y-2 md:space-y-4">
-                            <h4 className="text-[7px] md:text-[10px] font-black uppercase text-orange-600 tracking-widest flex items-center gap-1 md:gap-2 text-left">
+                            <h4 className="text-xs font-black uppercase text-orange-600 tracking-wide flex items-center gap-1 md:gap-2 text-left">
                               <AlertCircle className="w-2.5 h-2.5 md:w-4 md:h-4 stroke-[3px]" /> {t.weaknesses}
                             </h4>
                             {group.weaknesses.map((w: string, i: number) => (
-                              <div key={i} className="text-[9px] md:text-lg font-bold flex gap-2 md:gap-4 text-red-800 dark:text-red-300 items-start hover:translate-x-1 transition-transform whitespace-normal break-words leading-relaxed text-left">
+                              <div key={i} className="text-xs md:text-lg font-bold flex gap-2 md:gap-4 text-red-800 dark:text-red-300 items-start hover:translate-x-1 transition-transform whitespace-normal break-words leading-relaxed text-left">
                                 <div className="w-1 md:w-2.5 h-1 md:h-2.5 rounded-full bg-current opacity-40 shrink-0 mt-1 md:mt-2" />
                                 <LatexText text={w} />
                               </div>
@@ -217,7 +220,7 @@ export function DashboardInsightList({ title, icon, data, type, t, onCopy, isCop
                               <BrainCircuit className="w-4 h-4 md:w-6 md:h-6 text-primary" />
                             </div>
                             <div className={cn(
-                              "text-[9px] md:text-xl font-bold leading-relaxed whitespace-normal break-words transition-all text-left",
+                              "text-xs md:text-xl font-bold leading-relaxed whitespace-normal break-words transition-all text-left",
                               isDone ? "line-through text-muted-foreground italic opacity-60" : "text-foreground"
                             )}>
                               <LatexText text={r.text} />
@@ -234,7 +237,7 @@ export function DashboardInsightList({ title, icon, data, type, t, onCopy, isCop
         ) : (
           <div className="h-full flex flex-col items-center justify-center text-center opacity-40 p-4 space-y-2">
             <Info className="w-8 h-8 md:w-12 md:h-12" />
-            <p className="font-black text-[8px] md:text-xs uppercase tracking-widest leading-relaxed">
+            <p className="font-black text-xs uppercase tracking-wide leading-relaxed">
               {t.completeQuizHint}
             </p>
           </div>

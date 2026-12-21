@@ -59,6 +59,8 @@ jobs:
         if: env.FULL_VALIDATION == 'true' || steps.scope.outputs.integration == 'true'
       - run: npm run test:restore
         if: env.FULL_VALIDATION == 'true' || steps.scope.outputs.restore == 'true'
+      - run: npm run test:recovery
+        if: env.FULL_VALIDATION == 'true' || steps.scope.outputs.restore == 'true'
       - run: npm run build
       - run: npm run test:e2e
         if: env.FULL_VALIDATION == 'true'

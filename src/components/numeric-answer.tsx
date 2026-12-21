@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
-import { isShortAnswerDraft, parseNumericAnswer, SHORT_ANSWER_LENGTH } from '@/lib/arena-scoring';
+import { isNonCanonicalZero, isShortAnswerDraft, parseNumericAnswer, SHORT_ANSWER_LENGTH } from '@/lib/arena-scoring';
 import type { TranslationSet } from '@/lib/translations';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -28,6 +28,7 @@ export function NumericAnswer({ lang, t, value, disabled, onChange, onSubmit }: 
   const holdStart = useRef<number | null>(null);
   const insertedMinus = useRef(false);
   const valid = parseNumericAnswer(value) !== null;
+  const zeroError = isNonCanonicalZero(value);
 
   // Native beforeinput exposes paste variants and replacement events across keyboards.
   useEffect(() => {
@@ -117,9 +118,13 @@ export function NumericAnswer({ lang, t, value, disabled, onChange, onSubmit }: 
             else field.setSelectionRange(index, index + 1);
             syncSelection(field);
           }}
-          placeholder={t.typeYourAnswer} aria-label={t.shortAnswer} aria-describedby={hint}
+          placeholder={t.typeYourAnswer} aria-label={t.shortAnswer} aria-invalid={zeroError}
+          aria-describedby={zeroError ? `${hint} ${hint}-zero` : hint}
           className="absolute inset-0 h-full cursor-text opacity-0 [-webkit-touch-callout:none]" />
       </div>
+      {zeroError && <p id={`${hint}-zero`} role="status" className="text-center text-sm font-semibold text-rose-800 dark:text-rose-300">
+        {vi ? 'Nếu đáp án bằng 0, chỉ nhập 0.' : 'For a zero answer, enter only 0.'}
+      </p>}
       {!disabled && <Button type="button" disabled={!valid} onClick={() => {
         if (valid && !disabled) onSubmit(value);
       }} className="w-full h-14 md:h-20 rounded-2xl btn-duo bg-primary text-primary-foreground font-black text-base md:text-2xl uppercase tracking-widest">

@@ -7,7 +7,8 @@ export const analysis: QuizAnalysis = {
   cognitiveMetrics: { conceptMastery: 100, applicationSkill: 100, problemDecomposition: 100, logicalReasoning: 100, errorAwareness: 100, instructionFollowing: 100 },
 };
 export const assessed = {
-  ...analysis,
+  ...analysis, mistakes: [],
+  en: { ...analysis.en, strengths: [] }, vi: { ...analysis.vi, strengths: [] },
   cognitiveMetrics: { conceptMastery: 70, applicationSkill: 60, problemDecomposition: 35, logicalReasoning: 34, errorAwareness: 39, instructionFollowing: 62 },
   skillEvidence: {
     conceptMastery: { observations: 1, bandsLowered: 2 }, applicationSkill: { observations: 1, bandsLowered: 2 },

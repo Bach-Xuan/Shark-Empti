@@ -4,7 +4,7 @@ import { readDraft, removeDraft, writeDraft } from '@/lib/draft-storage';
 import type { Language } from '@/lib/types';
 
 /** The account provider remounts this owner-scoped hook on UID changes. */
-export function useLearningDraft<T>(owner: string | undefined, kind: string, value: T | null, parse: (value: unknown) => T | null, restore: (value: T) => void) {
+export function useLearningDraft<T, Restored = T>(owner: string | undefined, kind: string, value: T | null, parse: (value: unknown) => Restored | null, restore: (value: Restored) => void) {
   const [restored, setRestored] = useState(false);
   const [available, setAvailable] = useState(true);
   const handlers = useRef({ parse, restore, value });

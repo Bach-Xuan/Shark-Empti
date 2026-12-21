@@ -87,6 +87,40 @@ it.each(['.', ','])('requires a digit before %s even when editing a negative dec
   expect(submit).toHaveBeenCalledExactlyOnceWith(value);
 });
 
+it.each(['.', ','])('blocks negative zero without losing the prefix for -0%s5', async separator => {
+  const { user, input, submit } = setup();
+  const button = screen.getByRole('button', { name: translations.vi.submitAnswer }) as HTMLButtonElement;
+  await user.tab();
+  await user.keyboard('-0');
+  expect(button.disabled).toBe(true);
+  expect(input.getAttribute('aria-invalid')).toBe('true');
+  expect(screen.getByRole('status').textContent).toContain('chỉ nhập 0');
+  await user.keyboard(separator + '0');
+  await user.click(button);
+  expect(submit).not.toHaveBeenCalled();
+  await user.click(input);
+  input.setSelectionRange(4, 4);
+  await user.keyboard('{Backspace}5');
+  expect(input.value).toBe('-0' + separator + '5');
+  expect(input.getAttribute('aria-invalid')).not.toBe('true');
+  await user.click(button);
+  expect(submit).toHaveBeenCalledExactlyOnceWith(input.value);
+});
+
+it('requires a single zero after editing or restoring a zero draft', async () => {
+  const { input, user, submit } = setup('-0');
+  const button = screen.getByRole('button', { name: translations.vi.submitAnswer }) as HTMLButtonElement;
+  for (const value of ['-0', '00', '0000', '0.0', '0,00']) {
+    await user.clear(input);
+    await user.keyboard(value);
+    expect(button.disabled).toBe(true);
+  }
+  await user.clear(input);
+  await user.keyboard('0');
+  await user.click(button);
+  expect(submit).toHaveBeenCalledExactlyOnceWith('0');
+});
+
 it('rejects a minus inside or after a positive number and allows one at the start', async () => {
   const { input, user } = setup('12');
   await user.tab();

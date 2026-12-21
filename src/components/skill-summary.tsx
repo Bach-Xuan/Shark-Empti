@@ -27,17 +27,20 @@ export function EvidenceNote({ scores, lang }: Props) {
   </aside>;
 }
 
-export function SkillSummary({ scores, lang }: Props) {
+export function SkillSummary({ scores, lang, numbered = false }: Props & { numbered?: boolean }) {
   if (!scores.some(row => row.A !== null)) return null;
   const title = lang === 'vi' ? 'Điểm kỹ năng ước tính' : 'Estimated skill scores';
   return <section className="text-left" aria-label={title}>
     <h3 className="mb-3 font-bold text-foreground">{title}</h3>
     <dl className="grid gap-2 sm:grid-cols-2">
-      {scores.map(({ subject, A }) => {
+      {scores.map(({ subject, A }, index) => {
         const alert = scoreAlert(A);
         return <div key={subject} className={cn('flex items-center justify-between gap-2 rounded-xl border p-3',
           alert?.panel ?? 'border-border bg-muted/30 text-foreground')}>
-          <dt className="text-sm font-medium">{subject}</dt>
+          <dt className="text-sm font-medium">
+            {numbered && <span className="mr-2 font-bold tabular-nums">{index + 1}.</span>}
+            {subject}
+          </dt>
           <dd className="shrink-0 text-right font-bold tabular-nums">
             <span>{A === null ? '—' : A.toLocaleString(lang, { maximumFractionDigits: 1 }) + '/100'}</span>
             {alert && <span className="block text-xs">{alert.label[lang]}</span>}

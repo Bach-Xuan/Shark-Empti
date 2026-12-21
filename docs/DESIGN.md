@@ -14,7 +14,8 @@ The [system architecture](ARCHITECTURE.md#data-boundaries) describes which data 
 
 Quiz, Practice and Arena share the [numeric answer field](../src/components/numeric-answer.tsx). **Four fixed squares** share one text field, a decimal keypad on mobile and **one tab stop**.
 
-- **Format.** A minus can appear once, only in the first square. The sign and decimal separator each take one square. Keep the zero in `-0,5` and `0.25`. Reject edits that would leave a separator without a digit before it or a misplaced minus. Preserve the typed separator. Allow one separator and enable submission only when the last character is a digit.
+- **Format.** A minus can appear once, only in the first square. The sign and decimal separator each take one square. Keep the zero in `-0,5` and `0.25`. Reject edits that would leave a separator without a digit before it or a misplaced minus. Preserve the typed separator. Allow one separator. Submission requires a final digit and a valid number.
+- **Zero.** Only `0` can be submitted for zero. For `-0`, `00` or `0.0`, disable the button and explain the rule beside the field. Keep the entry editable so the learner can finish `-0.5` or `-0,5`. Associate the message with the field for screen readers.
 - **Editing.** A tap selects a character for replacement and typing moves the highlight automatically. On touch devices, holding the first square for half a second while the field is empty enters a minus if the keypad lacks one.
 - **Submission.** The field rejects clipboard and drop events, replacement text and bulk insertion. Only the answer button submits. Enter and the fourth character leave the answer editable. The stem provides units and any rounding instruction. See the [numeric contract](TECHNICAL_DOCUMENTATION.md#ai-request-lifecycle).
 
@@ -57,6 +58,8 @@ Rounded cards, thick borders and offset shadows give buttons and panels depth. U
 
 ## LAYOUT, OVERLAYS AND PRINT
 
+**Compact labels.** Use `text-xs` for captions and short metadata. The [type scale](../tailwind.config.mts) keeps this size at **12 CSS px or larger** under the desktop root adjustment. Allow wrapping for translated labels. On mobile, match numbered radar axes to the full skill names in the same order below the chart. Keep [Dashboard charts](../src/components/dashboard-charts.tsx) paired with text summaries and place evidence notes below the relevant scores. Each [flashcard](../src/components/playground/flashcard-face.tsx) exposes only its visible side to assistive technology.
+
 The root font is 16 px on small screens and 12.8 px from 1024 px wide. The main desktop container is capped at 80% of the viewport width. Size type and touch targets with their rendered dimensions in mind. Check narrow portrait screens, short landscape screens and long translated labels.
 
 Keep navigation reachable while scrolling, constrain chat and Focus Shield panels within the viewport, and let long panel contents scroll. Dialogs need a readable title, an accessible close action, keyboard focus containment and focus return. Honour reduced-motion preferences for decorative animation and intentional scrolling.
@@ -70,6 +73,8 @@ The Profile page offers **Export Academic Report** as soon as the profile is rea
 The profile report uses a printable article under the document body. Printing hides the surrounding application, removes viewport constraints and represents chart data as labelled tables. Keep topic headings, mathematical content and long recommendations legible across page breaks. [Print implementation](../src/components/profile-print-report.tsx)
 
 ## INTERACTION AND RECOVERY
+
+**Recovery messages.** If a large quiz was saved without its analysis, tell the learner that the answers are saved and the feedback is available only in this session. Keep a failed deck visible with **Retry save** and confirm before discarding an unacknowledged archive. A delayed Arena ranking must not block an available exam. Show a retry action for a stalled exam or ranking. When a Forum filter has no matches and more pages exist, identify the loaded scope and keep **Load more** accessible.
 
 | State | What the learner sees and can do |
 |---|---|

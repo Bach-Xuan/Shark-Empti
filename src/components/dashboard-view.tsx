@@ -1,4 +1,5 @@
 "use client";
+import { mistakeLabel } from '@/lib/mistakes';
 import { learningNotices } from '@/lib/i18n/learning-notices';
 import { formatStoredDate } from '@/lib/date-format';
 import { useUser } from '@/firebase';
@@ -24,11 +25,12 @@ import { Textarea } from '@/components/ui/textarea';
 import type { SaveNote } from '@/firebase/firestore/note-version';
 import { useNoteDraft } from '@/hooks/use-note-draft';
 import { NOTES_MAX_LENGTH } from '@/lib/data-limits';
-import { useIsMobile } from "@/hooks/use-mobile";
 import { useToast } from '@/hooks/use-toast';
 import { SkillSummary } from './skill-summary';
 import { skillScores } from '@/lib/skill-scores';
 import { scoreAlert } from './score-style';
+import { roundedPercent } from '@/lib/arena-scoring';
+import { studyTopic } from '@/lib/subjects';
 import { calculateDashboardStats } from '@/lib/stats-utils';
 import { BaseViewProps,QuizHistoryItem } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -57,42 +59,13 @@ XCircle,
 Zap
 } from 'lucide-react';
 import { useCallback,useMemo,useRef,useState } from 'react';
-import {
-Bar,
-BarChart,
-CartesianGrid,
-PolarAngleAxis,
-PolarGrid,
-PolarRadiusAxis,
-Radar,RadarChart,
-Tooltip as RechartsTooltip,
-ResponsiveContainer,
-XAxis,YAxis
-} from 'recharts';
+import { DashboardCharts } from './dashboard-charts';
 import FeatureHelp from './feature-help';
 import { Badge } from './ui/badge';
 
 import { LatexQuickToolbar } from '@/components/latex-toolbar';
 
 import { DashboardInsightList,DashboardMetricCard } from './dashboard-cards';
-
-const CustomRadarTick = (props: { x?: number; y?: number; payload?: { value?: string }; textAnchor?: 'start' | 'middle' | 'end' | 'inherit' }) => {
-  const { x, y, payload, textAnchor } = props;
-  const label = payload?.value ?? '';
-
-  return (
-    <g transform={`translate(${x},${y})`}>
-      <text
-        textAnchor={textAnchor}
-        fill="hsl(var(--foreground))"
-        dy="0.35em"
-        className="text-[8px] md:text-[11px] font-black uppercase font-headline"
-      >
-        {label.toUpperCase()}
-      </text>
-    </g>
-  );
-};
 
 interface DashboardViewProps extends BaseViewProps {
   history: QuizHistoryItem[];
@@ -107,14 +80,13 @@ interface DashboardViewProps extends BaseViewProps {
 export default function DashboardView({ t, history, lang, personalNotes, notesRevision, notesReady, onNotesChange, onFixWeakness, stats }: DashboardViewProps) {
   const { user } = useUser();
   const { toast } = useToast();
-  const isMobile = useIsMobile();
   const [isEditingNotes, setIsEditingNotes] = useState(false);
   const [isSavingNotes, setIsSavingNotes] = useState(false);
   const savingNotes = useRef(false);
   const draft = useNoteDraft(personalNotes, notesRevision, onNotesChange);
   const tempNotesContent = draft.content;
   const [activeCopiedId, setActiveCopiedId] = useState<string | null>(null);
-  const [expandedAttemptIdx, setExpandedAttemptIdx] = useState<number | null>(null);
+  const [expandedAttempt, setExpandedAttempt] = useState<string | QuizHistoryItem | null>(null);
 
   const [isAttemptsOpen, setIsAttemptsOpen] = useState(false);
   const [isErrorsOpen, setIsErrorsOpen] = useState(false);
@@ -131,10 +103,11 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
   const allErrors = useMemo(() => {
     return history.flatMap(session =>
       session.quizResults
+        .map((item, index) => ({ ...item, errorCategory: mistakeLabel(item, index, session.analysis) }))
         .filter(r => !r.isCorrect)
-        .map(r => ({ ...r, sessionDate: session.date, topic: lang === 'vi' ? (session.config.topicVi || session.config.topic) : (session.config.topicEn || session.config.topic) }))
+        .map(r => ({ ...r, sessionDate: session.date, topic: studyTopic(session.config, lang, t) }))
     ).sort((a, b) => b.sessionDate - a.sessionDate);
-  }, [history, lang]);
+  }, [history, lang, t]);
 
 
   const getStartTime = (finishDate: number, durationSeconds: number) => {
@@ -209,10 +182,6 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
     return <TrendingUp className="text-primary-foreground w-5 h-5 md:w-10 md:h-10" />;
   };
 
-  const toggleAttemptExpand = (idx: number) => {
-    setExpandedAttemptIdx(expandedAttemptIdx === idx ? null : idx);
-  };
-
   const focusTopics = useMemo(() => {
     if (!dashboardStats) return [];
     return [...dashboardStats.processedGroupedInsights]
@@ -234,16 +203,6 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
       </div>
     );
   }
-
-  const chartAxisStyle = {
-    fontSize: isMobile ? 8 : 11,
-    fontWeight: 900,
-    fill: 'hsl(var(--foreground))',
-    fontFamily: 'Space Grotesk, sans-serif',
-    textTransform: 'uppercase' as const,
-    opacity: 1
-  };
-
 
   return (
     <div className="flex flex-col gap-10 md:gap-24 animate-slide-up-snappy pb-24 px-1 md:px-0 scroll-mt-32">
@@ -281,93 +240,7 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
       </div>
 
       <p role="note" className="text-sm text-muted-foreground">{learningNotices[lang].estimates}</p>
-      <div id="charts-section" className="grid grid-cols-1 lg:grid-cols-2 gap-8 md:gap-16 scroll-mt-32 px-2">
-        <Card className="card-duo p-4 md:p-12 group border-primary/20 shadow-none hover:shadow-[0_20px_0_0_var(--duo-shadow)] overflow-hidden">
-          <CardHeader className="px-0 pt-0 mb-4 md:mb-8">
-            <CardTitle className="font-headline font-black text-sm md:text-3xl flex items-center gap-2.5 md:gap-4 uppercase tracking-tighter text-foreground whitespace-normal break-words text-left">
-              <div className="w-8 h-8 md:w-12 md:h-12 rounded-xl md:rounded-2xl bg-primary/10 flex items-center justify-center border-2 border-primary/20 transition-transform group-hover:-translate-y-1 shrink-0">
-                <BrainCircuit className="w-5 h-5 md:w-7 md:h-7 text-primary" />
-              </div>
-              {t.learningSkillsChart}
-            </CardTitle>
-          </CardHeader>
-          <div className="h-[300px] sm:h-[450px] md:h-[700px] relative">
-            {dashboardStats?.radarData.some(metric => metric.A !== null) ? <ResponsiveContainer width="100%" height="100%">
-              <RadarChart
-                cx="50%"
-                cy="50%"
-                outerRadius={isMobile ? "55%" : "80%"}
-                data={dashboardStats?.radarData}
-                margin={{ top: 30, right: isMobile ? 60 : 120, bottom: 30, left: isMobile ? 60 : 120 }}
-              >
-                <PolarGrid stroke="hsl(var(--muted-foreground))" strokeWidth={1} opacity={0.15} />
-                <PolarAngleAxis dataKey="subject" tick={<CustomRadarTick />} />
-                <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
-                <Radar
-                  name={t.learningSkillsChart}
-                  dataKey="A"
-                  stroke="hsl(var(--primary))"
-                  strokeWidth={isMobile ? 4 : 8}
-                  fill="hsl(var(--primary))"
-                  fillOpacity={0.6}
-                />
-              </RadarChart>
-            </ResponsiveContainer> : <div className="flex h-full items-center justify-center"><UiText id="noData" /></div>}
-          </div>
-          {dashboardStats && <SkillSummary scores={dashboardStats.radarData} lang={lang} />}
-        </Card>
-
-        <Card className="card-duo p-4 md:p-12 group border-primary/20 shadow-none hover:shadow-[0_20px_0_0_var(--duo-shadow)] overflow-hidden">
-          <CardHeader className="px-0 pt-0 mb-4 md:mb-8">
-            <CardTitle className="font-headline font-black text-sm md:text-3xl flex items-center gap-2.5 md:gap-4 uppercase tracking-tighter text-foreground whitespace-normal break-words text-left">
-              <div className="w-8 h-8 md:w-12 md:h-12 rounded-xl md:rounded-2xl bg-primary/10 flex items-center justify-center border-2 border-primary/20 transition-transform group-hover:-translate-y-1 shrink-0">
-                <History className="w-5 h-5 md:w-7 md:h-7 text-primary" />
-              </div>
-              {t.errorStats}
-            </CardTitle>
-          </CardHeader>
-          <div className="h-[300px] sm:h-[450px] md:h-[700px] relative">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={dashboardStats?.barData} margin={{ bottom: 80, top: 10, left: -5, right: 10 }}>
-                <CartesianGrid strokeDasharray="6 6" vertical={false} stroke="hsl(var(--muted-foreground))" opacity={0.1} />
-                <XAxis
-                  dataKey="name"
-                  tick={chartAxisStyle}
-                  tickFormatter={(val) => isMobile && val.length > 10 ? val.substring(0, 8) + '..' : val}
-                  interval={0}
-                  angle={-45}
-                  textAnchor="end"
-                  height={100}
-                />
-                <YAxis tick={chartAxisStyle} axisLine={false} tickLine={false} width={40} />
-                <RechartsTooltip
-                  cursor={{ fill: 'hsl(var(--primary))', opacity: 0.05 }}
-                  contentStyle={{
-                    backgroundColor: 'hsl(var(--card))',
-                    color: 'hsl(var(--foreground))',
-                    borderRadius: '1.5rem',
-                    border: '2px solid hsl(var(--border))',
-                    fontWeight: '900',
-                    textTransform: 'uppercase',
-                    fontSize: '10px',
-                    boxShadow: '0 10px 30px rgba(0,0,0,0.15)',
-                    padding: '12px'
-                  }}
-                  itemStyle={{ color: 'hsl(var(--primary))', padding: 0 }}
-                  labelStyle={{ marginBottom: '4px', color: 'hsl(var(--foreground))' }}
-                />
-                <Bar
-                  name={t.total.toUpperCase()}
-                  dataKey="count"
-                  fill="hsl(var(--primary))"
-                  radius={[10, 10, 0, 0]}
-                  barSize={isMobile ? 30 : 60}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
-      </div>
+      <DashboardCharts dashboardStats={dashboardStats} t={t} lang={lang} />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-16 px-2">
         <div id="insights-section" className="scroll-mt-32">
@@ -424,8 +297,8 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
             <div className="space-y-4 md:space-y-8 animate-in zoom-in-95 duration-300">
               <div className="flex flex-col gap-4">
                 <div className="flex flex-wrap gap-1.5 md:gap-2 justify-end mb-[-0.5rem]">
-                  <Button variant="ghost" size="sm" onClick={() => insertLatex('inline')} className="h-7 md:h-8 px-2 md:px-3 text-[9px] md:text-[10px] font-black bg-muted/50 rounded-lg md:rounded-xl hover:bg-primary/10 transition-all"><UiText id="inlineMath" /></Button>
-                  <Button variant="ghost" size="sm" onClick={() => insertLatex('block')} className="h-7 md:h-8 px-2 md:px-3 text-[9px] md:text-[10px] font-black bg-muted/50 rounded-lg md:rounded-xl hover:bg-primary/10 transition-all"><UiText id="blockMath" /></Button>
+                  <Button variant="ghost" size="sm" onClick={() => insertLatex('inline')} className="h-7 md:h-8 px-2 md:px-3 text-xs font-black bg-muted/50 rounded-lg md:rounded-xl hover:bg-primary/10 transition-all"><UiText id="inlineMath" /></Button>
+                  <Button variant="ghost" size="sm" onClick={() => insertLatex('block')} className="h-7 md:h-8 px-2 md:px-3 text-xs font-black bg-muted/50 rounded-lg md:rounded-xl hover:bg-primary/10 transition-all"><UiText id="blockMath" /></Button>
                 </div>
 
                 <LatexQuickToolbar onSelect={insertSnippet} />
@@ -444,12 +317,12 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
               />
 
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-6">
-                <p className="text-[7px] md:text-[10px] font-black text-muted-foreground uppercase tracking-widest flex items-center gap-1.5 md:gap-3">
+                <p className="text-xs font-black text-muted-foreground uppercase tracking-wide flex items-center gap-1.5 md:gap-3">
                   <Sigma className="w-2.5 h-2.5 md:w-5 md:h-5" /> {t.latexHelp}
                 </p>
                 <div className="flex gap-3 md:gap-4 justify-end">
-                  <Button disabled={isSavingNotes} variant="ghost" onClick={() => { draft.reset(); setIsEditingNotes(false); }} className="btn-duo rounded-xl md:rounded-2xl px-6 md:px-8 h-9 md:h-14 text-[9px] md:text-xs font-black uppercase tracking-widest bg-card">{t.cancel}</Button>
-                  <Button disabled={isSavingNotes || !notesReady} onClick={handleSaveNotes} className="btn-duo bg-primary text-primary-foreground rounded-xl md:rounded-2xl px-8 md:px-16 h-9 md:h-14 text-[9px] md:text-xs font-black uppercase tracking-widest border-2 md:border-[3px] border-white/20 shadow-none">{draft.conflict ? uiMessage(lang, 'quicknotes.overwrite') : t.save}</Button>
+                  <Button disabled={isSavingNotes} variant="ghost" onClick={() => { draft.reset(); setIsEditingNotes(false); }} className="btn-duo rounded-xl md:rounded-2xl px-6 md:px-8 h-9 md:h-14 text-xs font-black uppercase tracking-wide bg-card">{t.cancel}</Button>
+                  <Button disabled={isSavingNotes || !notesReady} onClick={handleSaveNotes} className="btn-duo bg-primary text-primary-foreground rounded-xl md:rounded-2xl px-8 md:px-16 h-9 md:h-14 text-xs font-black uppercase tracking-wide border-2 md:border-[3px] border-white/20 shadow-none">{draft.conflict ? uiMessage(lang, 'quicknotes.overwrite') : t.save}</Button>
                 </div>
               </div>
             </div>
@@ -469,7 +342,7 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
                   <DialogTitle className="text-2xl md:text-5xl font-headline font-black uppercase tracking-tight flex items-center gap-4 text-left">
                     <Map className="w-8 h-8 md:w-16 md:h-16" /> {t.studyRoadmap}
                   </DialogTitle>
-                  <p className="text-[10px] md:text-xs font-black uppercase tracking-[0.2em] opacity-80 text-left">{t.appTagline}</p>
+                  <p className="text-xs font-black uppercase tracking-wide opacity-80 text-left">{t.appTagline}</p>
                 </div>
              </div>
              <Sparkles className="absolute bottom-4 right-10 w-20 h-20 text-white/10" />
@@ -484,7 +357,7 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
 
                 {focusTopics.length > 0 ? (
                   <div className="space-y-4">
-                    <p className="text-[10px] md:text-sm font-black text-muted-foreground uppercase tracking-widest px-2 italic text-left">
+                    <p className="text-xs md:text-sm font-black text-muted-foreground uppercase tracking-wide px-2 italic text-left">
                       {t.topTopicsWithErrors}:
                     </p>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -496,17 +369,17 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
                                 <h4 className="font-black text-base md:text-xl text-foreground uppercase tracking-tight leading-tight text-left"><LatexText text={topic.topic} /></h4>
                               </div>
                               <div className="space-y-1.5 pl-11">
-                                 <div className="flex items-center gap-1.5 text-[9px] md:text-xs font-black text-red-600 uppercase tracking-widest">
-                                   <AlertCircle className="w-3.5 h-3.5" /> {t.errorRate}: {Math.round(topic.errorRate * 100)}%
+                                 <div className="flex items-center gap-1.5 text-xs font-black text-red-600 uppercase tracking-wide">
+                                   <AlertCircle className="w-3.5 h-3.5" /> {t.errorRate}: {roundedPercent(topic.errorCount, topic.totalQuestions)}%
                                  </div>
-                                 <p className="text-[9px] md:text-[10px] font-black text-muted-foreground uppercase tracking-widest">
+                                 <p className="text-xs font-black text-muted-foreground uppercase tracking-wide">
                                    {topic.errorCount} {uiMessage(lang, "dashboardview.errors")} / {topic.totalQuestions} {uiMessage(lang, "dashboardview.total")}
                                  </p>
                               </div>
                            </div>
                            <Button
                              onClick={() => { setIsRoadmapOpen(false); if(onFixWeakness) onFixWeakness(topic.topic, 'practice', topic.topicId); }}
-                             className="btn-duo bg-destructive text-destructive-foreground h-12 md:h-14 rounded-xl font-black uppercase text-[9px] md:text-xs tracking-widest w-full mt-4"
+                             className="btn-duo bg-destructive text-destructive-foreground h-12 md:h-14 rounded-xl font-black uppercase text-xs tracking-wide w-full mt-4"
                            >
                              <Zap className="w-4 h-4 mr-2" /> {t.fixMyWeakness}
                            </Button>
@@ -554,7 +427,7 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
                                 <LatexText text={group.topic} />
                               </h4>
                               {isTopicDone && (
-                                <span className="text-[8px] md:text-[10px] font-black uppercase text-green-500 tracking-widest animate-pulse"><UiText id="completed" /></span>
+                                <span className="text-xs font-black uppercase text-green-500 tracking-wide animate-pulse"><UiText id="completed" /></span>
                               )}
                             </div>
 
@@ -578,7 +451,7 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
                                       />
                                     </div>
                                     <p className={cn(
-                                      "text-[10px] md:text-lg font-bold leading-relaxed transition-all text-left",
+                                      "text-xs md:text-lg font-bold leading-relaxed transition-all text-left",
                                       topicChecks[rec.id] ? "line-through text-muted-foreground italic" : "text-foreground"
                                     )}>
                                       <LatexText text={rec.text} />
@@ -608,53 +481,55 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
             <div className="space-y-3 md:space-y-6">
               {sortedHistory.map((item, idx) => {
                 const correct = item.quizResults.filter(result => result.isCorrect).length;
-                const score = item.quizResults.length ? Math.round(correct / item.quizResults.length * 100) : 0;
-                const sessionTopic = lang === 'vi' ? (item.config.topicVi || item.config.topic) : (item.config.topicEn || item.config.topic);
+                const score = roundedPercent(correct, item.quizResults.length);
+                const sessionTopic = studyTopic(item.config, lang, t);
+                const identity = item.id ?? item;
+                const expanded = expandedAttempt === identity;
                 return (
-                  <Card key={idx} className="card-duo overflow-hidden border-border bg-card hover:border-primary/30 transition-all duration-300 shadow-none">
-                    <button type="button" aria-expanded={expandedAttemptIdx === idx}
+                  <Card key={item.id ?? idx} className="card-duo overflow-hidden border-border bg-card hover:border-primary/30 transition-all duration-300 shadow-none">
+                    <button type="button" aria-expanded={expanded}
                       className="w-full p-3 md:p-8 flex items-center justify-between cursor-pointer group"
-                      onClick={() => toggleAttemptExpand(idx)}
+                      onClick={() => setExpandedAttempt(expanded ? null : identity)}
                     >
                       <span className="flex items-center gap-3 md:gap-6 flex-1 min-w-0">
                         <span className="w-8 h-8 md:w-14 md:h-14 rounded-lg md:rounded-2xl bg-muted flex flex-col items-center justify-center border-2 border-border shrink-0">
-                          <span className="text-[6px] md:text-[10px] font-black uppercase tracking-tighter ">
+                          <span className="text-xs font-black uppercase tracking-tighter ">
                             {new Date(item.date).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { month: 'short' })}
                           </span>
                           <span className="text-xs md:text-xl font-black leading-none">{new Date(item.date).getDate()}</span>
                         </span>
                         <span className="flex flex-col gap-0.5 md:gap-1 min-w-0 flex-1 text-left">
-                          <span className="font-headline font-black text-[10px] md:text-xl uppercase tracking-tight text-foreground whitespace-normal break-words leading-tight">
+                          <span className="font-headline font-black text-xs md:text-xl uppercase tracking-tight text-foreground whitespace-normal break-words leading-tight">
                             <LatexText text={sessionTopic} />
                           </span>
                           <span className="flex items-center gap-2 md:gap-3">
-                            <span className="text-[6px] md:text-[10px] font-black uppercase text-muted-foreground tracking-widest flex items-center gap-1">
+                            <span className="text-xs font-black uppercase text-muted-foreground tracking-wide flex items-center gap-1">
                               <Clock className="w-2 md:w-3 h-2 md:h-3" /> {getStartTime(item.date, item.totalTime)}
                             </span>
-                            <span className="text-[6px] md:text-[10px] font-black uppercase text-primary tracking-widest flex items-center gap-1">
+                            <span className="text-xs font-black uppercase text-primary tracking-wide flex items-center gap-1">
                               <Target className="w-2 md:w-3 h-2 md:h-3" /> {correct}/{item.quizResults.length}
                             </span>
                           </span>
                         </span>
                       </span>
-                      {expandedAttemptIdx === idx ? <ChevronUp className="w-3 h-3 md:w-6 md:h-6 text-primary shrink-0" /> : <ChevronDown className="w-3 h-3 md:w-6 md:h-6 text-muted-foreground shrink-0" />}
+                      {expanded ? <ChevronUp className="w-3 h-3 md:w-6 md:h-6 text-primary shrink-0" /> : <ChevronDown className="w-3 h-3 md:w-6 md:h-6 text-muted-foreground shrink-0" />}
                     </button>
-                    {expandedAttemptIdx === idx && (
+                    {expanded && (
                       <div className="px-4 md:px-8 pb-4 md:pb-8 pt-1 space-y-6 md:space-y-10 border-t-2 md:border-t-[4px] border-border/50 animate-in slide-in-from-top-2 duration-300">
                         <div className="grid grid-cols-2 gap-2 md:gap-4 mt-4">
                           <div className="p-2 md:p-4 rounded-lg md:rounded-2xl bg-muted/30 border-2 border-border">
-                            <span className="text-[6px] md:text-[8px] font-black uppercase tracking-widest text-muted-foreground block mb-1">{t.scoreLabel}</span>
+                            <span className="text-xs font-black uppercase tracking-wide text-muted-foreground block mb-1">{t.scoreLabel}</span>
                             <span className={cn("text-sm md:text-xl font-black", scoreAlert(score)?.text ?? "text-primary")}>{score}%</span>
                           </div>
                           <div className="p-2 md:p-4 rounded-lg md:rounded-2xl bg-muted/30 border-2 border-border">
-                            <span className="text-[6px] md:text-[8px] font-black uppercase tracking-widest text-muted-foreground block mb-1">{t.duration}</span>
+                            <span className="text-xs font-black uppercase tracking-wide text-muted-foreground block mb-1">{t.duration}</span>
                             <span className="text-sm md:text-xl font-black">{Math.floor(item.totalTime / 60)}{t.minShort} {item.totalTime % 60}{t.secShort}</span>
                           </div>
                         </div>
 
                         {item.analysis && <SkillSummary scores={skillScores([item.analysis], t)} lang={lang} />}
                         <div className="space-y-4">
-                          <h5 className="text-[8px] md:text-xs font-black uppercase text-primary tracking-[0.2em] flex items-center gap-2 text-left">
+                          <h5 className="text-xs font-black uppercase text-primary tracking-wide flex items-center gap-2 text-left">
                              <Target className="w-3 h-3 md:w-4 md:h-4" /> {uiMessage(lang, "dashboardview.question_details")}
                           </h5>
                           <div className="space-y-4 md:space-y-8">
@@ -669,7 +544,7 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
                                   <div className="space-y-4 flex-1 min-w-0 text-left">
                                     <div className="flex flex-col gap-2">
                                       {res.section && (
-                                        <Badge variant="outline" className="w-fit bg-primary/5 text-primary border-primary/10 text-[7px] md:text-[9px] font-black uppercase tracking-widest px-2">
+                                        <Badge variant="outline" className="w-fit bg-primary/5 text-primary border-primary/10 text-xs font-black uppercase tracking-wide px-2">
                                           <BookOpen className="w-2.5 h-2.5 mr-1" /> {res.section}
                                         </Badge>
                                       )}
@@ -680,9 +555,9 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
                                     </div>
                                     <div className="grid grid-cols-1 gap-4 pt-2">
                                       <div className="flex flex-col gap-1.5">
-                                        <span className="text-[7px] md:text-[9px] font-black uppercase text-muted-foreground tracking-widest">{t.yourAnswer}:</span>
+                                        <span className="text-xs font-black uppercase text-muted-foreground tracking-wide">{t.yourAnswer}:</span>
                                         <div className={cn(
-                                          "text-[10px] md:text-base font-bold p-3 md:p-4 rounded-xl border-2",
+                                          "text-xs md:text-base font-bold p-3 md:p-4 rounded-xl border-2",
                                           res.isCorrect ? "bg-green-50/50 border-green-200 text-green-700" : "bg-red-50/50 border-red-200 text-red-700"
                                         )}>
                                           <LatexText text={res.userAnswer || '---'} />
@@ -690,16 +565,16 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
                                       </div>
 
                                       <div className="flex flex-col gap-1.5">
-                                        <span className="text-[7px] md:text-[9px] font-black uppercase text-muted-foreground tracking-widest">{t.correctAnswer}:</span>
-                                        <div className="text-[10px] md:text-base font-bold p-3 md:p-4 rounded-xl border-2 bg-green-50/50 border-green-200 text-green-700">
+                                        <span className="text-xs font-black uppercase text-muted-foreground tracking-wide">{t.correctAnswer}:</span>
+                                        <div className="text-xs md:text-base font-bold p-3 md:p-4 rounded-xl border-2 bg-green-50/50 border-green-200 text-green-700">
                                           <LatexText text={res.correct} />
                                         </div>
                                       </div>
 
                                       {res.explanation && (
                                         <div className="flex flex-col gap-1.5">
-                                          <span className="text-[7px] md:text-[9px] font-black uppercase text-muted-foreground tracking-widest">{t.explanation}:</span>
-                                          <div className="text-[10px] md:text-base font-bold p-3 md:p-4 rounded-xl border-2 border-primary/10 bg-primary/5 text-foreground leading-relaxed italic">
+                                          <span className="text-xs font-black uppercase text-muted-foreground tracking-wide">{t.explanation}:</span>
+                                          <div className="text-xs md:text-base font-bold p-3 md:p-4 rounded-xl border-2 border-primary/10 bg-primary/5 text-foreground leading-relaxed italic">
                                             <LatexText text={res.explanation} />
                                           </div>
                                         </div>
@@ -735,18 +610,18 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
                   <div className="flex flex-col gap-3 md:gap-6">
                     <div className="flex flex-col gap-2 md:gap-3 flex-1 min-w-0 text-left">
                       <div className="flex flex-wrap items-center gap-1.5 md:gap-3">
-                        <div className="px-2 md:px-4 py-1 md:py-2 bg-destructive text-destructive-foreground rounded-lg md:rounded-2xl text-[6px] md:text-[10px] font-black uppercase tracking-widest border-2 border-white/20 shadow-duo flex items-center gap-1 md:gap-1.5">
+                        <div className="px-2 md:px-4 py-1 md:py-2 bg-destructive text-destructive-foreground rounded-lg md:rounded-2xl text-xs font-black uppercase tracking-wide border-2 border-white/20 shadow-duo flex items-center gap-1 md:gap-1.5">
                           <AlertCircle className="w-2 md:w-3 h-2 md:h-3" /> {errorCategoryLabel(error.errorCategory, t, lang)}
                         </div>
-                        <div className="px-2 md:px-4 py-1 md:py-2 bg-primary/10 text-primary rounded-lg md:rounded-2xl text-[6px] md:text-[10px] font-black uppercase tracking-widest border-2 border-primary/20 flex items-center gap-1 md:gap-1.5">
+                        <div className="px-2 md:px-4 py-1 md:py-2 bg-primary/10 text-primary rounded-lg md:rounded-2xl text-xs font-black uppercase tracking-wide border-2 border-primary/20 flex items-center gap-1 md:gap-1.5">
                           <Target className="w-2 md:w-3 h-2 md:h-3" /> <LatexText text={error.topic} />
                         </div>
                         {error.section && (
-                          <div className="px-2 md:px-4 py-1 md:py-2 bg-muted text-muted-foreground rounded-lg md:rounded-2xl text-[6px] md:text-[10px] font-black uppercase tracking-widest border-2 border-border/50 flex items-center gap-1 md:gap-1.5">
+                          <div className="px-2 md:px-4 py-1 md:py-2 bg-muted text-muted-foreground rounded-lg md:rounded-2xl text-xs font-black uppercase tracking-wide border-2 border-border/50 flex items-center gap-1 md:gap-1.5">
                             <BookOpen className="w-2 md:w-3 h-2 md:h-3" /> {error.section}
                           </div>
                         )}
-                        <span className="text-[6px] md:text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-auto">
+                        <span className="text-xs font-black uppercase text-muted-foreground tracking-wide ml-auto">
                           {formatStoredDate(error.sessionDate, lang)}
                         </span>
                       </div>
@@ -754,17 +629,17 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
                         <LatexText text={error.question} />
                       </h4>
                       <div className="space-y-4 md:space-y-4 bg-muted/30 p-4 md:p-6 rounded-xl md:rounded-[2rem] border-2 md:border-[4px] border-border/50 mt-2">
-                        <div className="text-[9px] md:text-xs font-bold text-muted-foreground whitespace-normal break-words">
-                          <span className="uppercase text-[7px] md:text-[10px] tracking-widest mr-2  block mb-1">{t.yourAnswer}:</span>
+                        <div className="text-xs font-bold text-muted-foreground whitespace-normal break-words">
+                          <span className="uppercase text-xs tracking-wide mr-2  block mb-1">{t.yourAnswer}:</span>
                           <div className="text-destructive p-3 rounded-lg bg-red-50/50 border border-red-100"><LatexText text={error.userAnswer} /></div>
                         </div>
-                        <div className="text-[9px] md:text-xs font-bold text-green-600 whitespace-normal break-words">
-                          <span className="uppercase text-[7px] md:text-[10px] tracking-widest mr-2  block mb-1">{t.correctAnswer}:</span>
+                        <div className="text-xs font-bold text-green-600 whitespace-normal break-words">
+                          <span className="uppercase text-xs tracking-wide mr-2  block mb-1">{t.correctAnswer}:</span>
                           <div className="p-3 rounded-lg bg-green-50/50 border-green-100"><LatexText text={error.correct} /></div>
                         </div>
                         {error.explanation && (
-                          <div className="text-[9px] md:text-xs font-bold text-foreground whitespace-normal break-words pt-2 border-t border-border/50 text-left">
-                            <span className="uppercase text-[7px] md:text-[10px] tracking-widest mr-2  block mb-1">{t.explanation}:</span>
+                          <div className="text-xs font-bold text-foreground whitespace-normal break-words pt-2 border-t border-border/50 text-left">
+                            <span className="uppercase text-xs tracking-wide mr-2  block mb-1">{t.explanation}:</span>
                             <div className="italic opacity-80 leading-relaxed"><LatexText text={error.explanation} /></div>
                           </div>
                         )}

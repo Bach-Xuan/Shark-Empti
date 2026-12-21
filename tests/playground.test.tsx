@@ -6,6 +6,8 @@ import userEvent from '@testing-library/user-event';
 import { uiMessage } from '@/lib/i18n';
 import { history } from './fixtures/quiz';
 import { roadmapTopicId } from '@/lib/roadmap-identity';
+import { writeDraft } from '@/lib/draft-storage';
+import { practiceWriteSchema } from '@/lib/learning-records';
 const mocks = vi.hoisted(() => ({ validate: vi.fn(), flashcards: vi.fn(), practice: vi.fn(), grade: vi.fn(), write: vi.fn() }));
 vi.mock('@/ai/client-flows', () => ({ validateAcademicTopic: mocks.validate, generateFlashcards: mocks.flashcards, generatePractice: mocks.practice, shortAnswerAnalysis: mocks.grade }));
 vi.mock('@/firebase', () => ({ useUser: () => ({ user: { uid: 'first' } }), useFirestore: () => ({}) }));
@@ -39,6 +41,33 @@ it('sends only three distinct mistakes for the selected subject, grade and topic
   });
 });
 
+it('saves and displays 58% after resuming a 23/40 practice attempt on the final question', async () => {
+  const questions = Array.from({ length: 40 }, (_, i) => ({
+    question: `${i} - ${i}?`, correct: '0', type: 'Short Answer', explanation: 'Subtract.',
+  }));
+  const answers = questions.slice(0, 39).map((_, index) => ({ userAnswer: index < 23 ? '0' : '1', isCorrect: index < 23 }));
+  expect(writeDraft('first', 'practice', { id: crypto.randomUUID(), concept: 'Addition', questions, index: 39,
+    answers, feedback: { userAnswer: '1', isCorrect: false }, input: '1' })).toBe(true);
+  mocks.write.mockResolvedValueOnce(undefined);
+  view('practice');
+  fireEvent.click(await screen.findByRole('button', { name: translations.en.finish }));
+  await waitFor(() => expect(mocks.write).toHaveBeenCalledTimes(1));
+  expect(practiceWriteSchema.parse(mocks.write.mock.calls[0][3]).score).toBe(58);
+  expect(await screen.findByText('58%')).toBeTruthy();
+});
+
+it('highlights a normalized key in Practice after a wrong choice', async () => {
+  mocks.validate.mockResolvedValueOnce({ ok: true, data: { isValid: true } });
+  mocks.practice.mockResolvedValueOnce({ ok: true, data: { questions: [{
+    question: 'Capital of France?', type: 'Multiple Choice', options: ['Paris', 'Rome', 'Berlin', 'Lima'],
+    correct: ' PARIS ', explanation: 'Paris.',
+  }] } });
+  view('practice');
+  fireEvent.click(screen.getByRole('button', { name: translations.en.startPractice }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Rome' }));
+  expect(screen.getByRole('button', { name: 'Paris' }).classList.contains('border-green-500')).toBe(true);
+});
+
 it('falls back to concept practice when the selected group has no usable answers', async () => {
   mocks.validate.mockResolvedValueOnce({ ok: true, data: { isValid: true } });
   mocks.practice.mockResolvedValueOnce({ ok: false, error: { code: 'AI-TRANSPORT-FAILED' } });
@@ -59,6 +88,48 @@ it('exposes a mistake even when quiz feedback and Dashboard insights are unavail
   await waitFor(() => expect(mocks.practice).toHaveBeenCalledTimes(1));
   expect(mocks.practice.mock.calls[0][0].mistakeContext).toEqual([{ question: '2+2?', userAnswer: '3', correct: '4' }]);
 });
+it('keeps the selected Flashcards topic across a locale change and freezes its label for archive retries', async () => {
+  const rows = [
+    { ...history, config: { ...history.config, topicVi: 'Phép cộng' } },
+    { ...history, config: { ...history.config, topic: 'Geometry', topicVi: 'Hình học' } },
+  ];
+  const playground = (lang: 'vi' | 'en') => <PlaygroundView t={translations[lang]} lang={lang} history={rows}
+    weakPoints={[]} totalAttempts={2} totalErrors={0} initialConfig={{ tab: 'flashcards' }} onAskGuru={vi.fn()} />;
+  const page = render(playground('en'));
+  fireEvent.click(screen.getByRole('button', { name: 'Geometry' }));
+  page.rerender(playground('vi'));
+  expect(screen.getByRole('button', { name: 'Hình học' }).getAttribute('aria-pressed')).toBe('true');
+  mocks.validate.mockResolvedValueOnce({ ok: true, data: { isValid: true } });
+  mocks.flashcards.mockResolvedValueOnce({ ok: true, data: { cards: [{ front: 'A', back: 'B' }] } });
+  mocks.write.mockRejectedValueOnce(new TypeError('offline')).mockResolvedValueOnce(undefined);
+  fireEvent.click(screen.getByRole('button', { name: translations.vi.startLearning }));
+  await screen.findByRole('button', { name: 'Thử lưu lại' });
+  expect(mocks.flashcards.mock.calls[0][0].topic).toBe('Hình học');
+  page.rerender(playground('en'));
+  fireEvent.click(screen.getByRole('button', { name: 'Retry save' }));
+  await waitFor(() => expect(mocks.write).toHaveBeenCalledTimes(2));
+  expect(mocks.write.mock.calls[1].slice(1, 4)).toEqual(mocks.write.mock.calls[0].slice(1, 4));
+});
+
+it('recovers an unsaved history-only deck and retries the original record without regenerating', async () => {
+  mocks.validate.mockResolvedValueOnce({ ok: true, data: { isValid: true } });
+  mocks.flashcards.mockResolvedValueOnce({ ok: true, data: { cards: [{ front: '2+2', back: '4' }] } });
+  mocks.write.mockRejectedValueOnce(new TypeError('offline')).mockResolvedValueOnce(undefined);
+  const mount = () => render(<PlaygroundView t={translations.en} lang="en" history={[{ ...history, analysis: undefined }]}
+    weakPoints={[]} totalAttempts={1} totalErrors={0} initialConfig={{ tab: 'flashcards' }} onAskGuru={vi.fn()} />);
+  const view = mount();
+  fireEvent.click(screen.getByRole('button', { name: translations.en.startLearning }));
+  await screen.findByRole('button', { name: 'Retry save' });
+  expect(mocks.write.mock.calls[0][3]).toMatchObject({ sourceType: 'manual', sourceValue: 'Addition' });
+  view.unmount();
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry save' }));
+  await waitFor(() => expect(mocks.write).toHaveBeenCalledTimes(2));
+  expect(mocks.write.mock.calls[1].slice(1, 4)).toEqual(mocks.write.mock.calls[0].slice(1, 4));
+  expect(mocks.flashcards).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Retry save' })).toBeNull());
+});
+
 it('flips a flashcard with Enter and Space, hiding the inactive face from assistive technology', async () => {
   mocks.validate.mockResolvedValue({ ok: true, data: { isValid: true } });
   mocks.flashcards.mockResolvedValue({ ok: true, data: { cards: [{ front: '2+2', back: '4' }] } });

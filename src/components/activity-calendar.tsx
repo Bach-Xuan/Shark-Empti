@@ -81,7 +81,7 @@ export default function ActivityCalendar({ t, lang, isSticky }: ActivityCalendar
             <CalendarIcon className="w-8 h-8" />
             {uiMessage(lang, "activitycalendar.activity_calendar")}
           </DialogTitle>
-          <p className="text-[10px] md:text-xs font-black uppercase tracking-[0.2em] text-muted-foreground mt-1">
+          <p className="text-xs font-black uppercase tracking-wide text-muted-foreground mt-1">
             {uiMessage(lang, "activitycalendar.track_your_learning_consistency")}
           </p>
         </DialogHeader>
@@ -127,7 +127,7 @@ export default function ActivityCalendar({ t, lang, isSticky }: ActivityCalendar
                                 )}
                               />
                             </TooltipTrigger>
-                            <TooltipContent className="rounded-xl border-2 font-black text-[10px] uppercase tracking-widest p-2">
+                            <TooltipContent className="rounded-xl border-2 font-black text-xs uppercase tracking-wide p-2">
                               {date.toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' })}
                               {isActive && <span className="text-primary block mt-1">✓ {t.visited.toUpperCase()}</span>}
                             </TooltipContent>
@@ -148,7 +148,7 @@ export default function ActivityCalendar({ t, lang, isSticky }: ActivityCalendar
               <div className="w-3 h-3 rounded-sm bg-muted/40 border border-border/30" />
               <div className="w-3 h-3 rounded-sm bg-primary border border-primary/20" />
             </div>
-            <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+            <span className="text-xs font-black uppercase tracking-wide text-muted-foreground">
               {t.activityLegend.toUpperCase()}
             </span>
           </div>

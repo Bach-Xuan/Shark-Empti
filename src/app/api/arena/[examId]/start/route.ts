@@ -54,6 +54,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       });
       return { questions: publicPrompts(questions), startedAtMs: eligibleForRanking ? firstStartedAtMs : now };
     });
-    return NextResponse.json({ requestId, ...prompts });
+    return NextResponse.json({ requestId, ...prompts, serverNowMs: Date.now() });
   } catch (error) { return apiFailure(error); }
 }

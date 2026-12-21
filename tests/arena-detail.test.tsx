@@ -29,9 +29,9 @@ vi.mock('firebase/firestore', () => ({
     return stop;
   },
 }));
-vi.mock('@/components/quiz-view', () => ({ default: (props: { onFinish: NonNullable<typeof mocks.finish>; askGuruDisabledReason?: string }) => {
+vi.mock('@/components/quiz-view', () => ({ default: (props: { onFinish: NonNullable<typeof mocks.finish>; askGuruDisabledReason?: string; startedAtMs?: number; progressKey?: string }) => {
   mocks.finish = props.onFinish;
-  return <button disabled={!!props.askGuruDisabledReason}>Mock Guru</button>;
+  return <button data-start={props.startedAtMs} data-progress={props.progressKey} disabled={!!props.askGuruDisabledReason}>Mock Guru</button>;
 } }));
 vi.mock('@/components/result-view', () => ({ default: (props: { onRetakeSame: () => void; onRetakeNew: () => void }) => <div>
   <button onClick={props.onRetakeSame}>Retake same</button><button onClick={props.onRetakeNew}>Retake new</button>
@@ -41,7 +41,7 @@ vi.mock('@/ai/client-flows', () => ({ aiCoachingChatbotForQuizReview: mocks.chat
 function examSnapshot(data: unknown = { schemaVersion: 2, questionCount: 1, title: 'Test exam', authorId: 'author', createdAt: null, config: history.config, totalAttempts: 0 }) {
   return { id: mocks.examId, exists: () => true, data: () => data };
 }
-function receipt() { return new Response(JSON.stringify({ coinsAwarded: 100, isFirstAttempt: false, reviewResults: history.quizResults, duration: history.totalTime })); }
+function receipt() { return new Response(JSON.stringify({ score: 100, coinsAwarded: 100, isFirstAttempt: false, reviewResults: history.quizResults, duration: history.totalTime })); }
 async function start() { await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Start Challenge|Bắt đầu/i })); }); }
 async function finish(result = history) { let saved = false; await act(async () => { saved = await mocks.finish!(result); }); return saved; }
 function listener(ref: string) { return mocks.listeners.filter(item => item.ref === ref).at(-1)!; }
@@ -58,6 +58,21 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+it('offers retry when the initial snapshot never arrives and accepts a fresh subscription', async () => {
+  vi.useFakeTimers();
+  try {
+    mocks.holdSnapshot = true;
+    render(<ArenaDetailPage />);
+    const stale = listener('exam');
+    await act(async () => vi.advanceTimersByTimeAsync(15_000));
+    mocks.holdSnapshot = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(stale.stop).toHaveBeenCalled();
+    act(() => stale.error({ code: 'unavailable' }));
+    expect((screen.getByRole('button', { name: /Start Challenge/i }) as HTMLButtonElement).disabled).toBe(false);
+  } finally { vi.useRealTimers(); }
+});
+
 it('waits for server start, suppresses duplicate starts and retries response loss with the same clock ID', async () => {
   render(<ArenaDetailPage />);
   let reject!: (error: Error) => void;
@@ -71,6 +86,32 @@ it('waits for server start, suppresses duplicate starts and retries response los
   expect(mocks.startRequest.mock.calls[1][1].body).toBe(mocks.startRequest.mock.calls[0][1].body);
   expect(screen.getByRole('button', { name: 'Mock Guru' })).toBeTruthy();
 });
+it('retains independent start IDs across exams and uses server elapsed time after remount', async () => {
+  mocks.startRequest.mockRejectedValueOnce(new TypeError('lost'));
+  const first = render(<ArenaDetailPage />);
+  await start();
+  const original = mocks.startRequest.mock.calls[0][1].body;
+  first.unmount();
+  mocks.examId = 'another';
+  const second = render(<ArenaDetailPage />);
+  await start();
+  expect(mocks.startRequest.mock.calls[1][1].body).not.toBe(original);
+  expect(screen.getByRole('button', { name: 'Mock Guru' }).dataset.progress).toBe('arena-progress:another');
+  second.unmount();
+  mocks.examId = 'exam';
+  mocks.startRequest.mockImplementationOnce(async () => new Response(JSON.stringify({
+    ...JSON.parse(original), questions: [question], startedAtMs: 1000, serverNowMs: 61000,
+  })));
+  render(<ArenaDetailPage />);
+  const before = Date.now();
+  await start();
+  const button = screen.getByRole('button', { name: 'Mock Guru' });
+  expect(button.dataset.progress).toBe('arena-progress:exam');
+  expect(mocks.startRequest.mock.calls[2][1].body).toBe(original);
+  expect(Number(button.dataset.start)).toBeGreaterThanOrEqual(before - 60000);
+  expect(Number(button.dataset.start)).toBeLessThanOrEqual(Date.now() - 60000);
+});
+
 it('replaces an expired start ID on the next user retry', async () => {
   mocks.startRequest.mockResolvedValueOnce(new Response(JSON.stringify({ code: 'APP-REQUEST-CONFLICT' }), { status: 409 }));
   render(<ArenaDetailPage />); await start();
@@ -236,6 +277,23 @@ it('disables competitive Guru and enables the existing chatbot with completed re
 
 it('does not expose arbitrary payload messages or sensitive diagnostic values', () => {
   expect(arenaResponseError({ code: 'APP-CONFIG-MISSING', error: 'secret', values: { operation: 'Bearer token', lastFailure: 'https://private', providerCode: 'sk-secret', retryAfterSeconds: 3 } }, 503)).toEqual({ code: 'APP-CONFIG-MISSING', message: '', values: { retryAfterSeconds: 3, httpStatus: 503 } });
+});
+
+it('distinguishes a missed choice at expiry from a selected minus through retry', async () => {
+  const view = render(<ArenaDetailPage />);
+  await start();
+  mocks.request.mockRejectedValueOnce(new Error('response lost'));
+  const item = { ...history.quizResults[0], userAnswer: '-', options: ['-', '+', '*', '/'], isCorrect: false };
+  expect(await finish({ ...history, quizResults: [{ ...item, errorCategory: 'Time Expired' }] })).toBe(false);
+  const body = mocks.request.mock.calls[0][1].body;
+  expect(JSON.parse(body).answers).toEqual(['']);
+  view.unmount();
+  render(<ArenaDetailPage />);
+  await start();
+  expect(mocks.request.mock.calls[1][1].body).toBe(body);
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retake same' })); });
+  expect(await finish({ ...history, quizResults: [item] })).toBe(true);
+  expect(JSON.parse(mocks.request.mock.calls[2][1].body).answers).toEqual(['-']);
 });
 
 it('replays the submitted answers after a lost response and reload without starting another attempt', async () => {

@@ -13,7 +13,7 @@ const numberText = z.string().max(SHORT_ANSWER_LENGTH).refine(value => parseNume
 
 export const ShortAnswerAnalysisInputSchema = z.object({
   userAnswer: numberText,
-  questionText: z.string(),
+  questionText: z.string().trim().min(1).max(LEARNING_LIMITS.text),
   correctAnswer: numberText,
   language: z.enum(['en', 'vi']),
 });

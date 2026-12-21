@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { getAiError } from '@/lib/ai-error-message';
-import { answersMatch, validSubmittedAnswer } from '@/lib/arena-scoring';
+import { answersMatch, validQuestionAnswer } from '@/lib/arena-scoring';
 import { showErrorToast } from '@/lib/error-toast';
 import { translatedError } from '@/lib/i18n/errors';
 import type { QuizQuestion } from '@/lib/learning-session';
@@ -40,10 +40,11 @@ interface QuizViewProps {
   draftId?: string | null;
   draftAvailable?: boolean;
   restoredCompletion?: QuizHistoryItem | null;
+  progressKey?: string;
   startedAtMs?: number;
 }
 
-export default function QuizView({ t, lang, config, initialQuestions, onFinish, onReady, onAskGuru, askGuruDisabledReason, blindAnswers = false, draftOwner, draftId, draftAvailable = true, restoredCompletion, startedAtMs }: QuizViewProps) {
+export default function QuizView({ t, lang, config, initialQuestions, onFinish, onReady, onAskGuru, askGuruDisabledReason, blindAnswers = false, draftOwner, draftId, draftAvailable = true, restoredCompletion, startedAtMs, progressKey }: QuizViewProps) {
   useLayoutEffect(() => {
     // Stop any outstanding explicit scroll before the answer controls are painted.
     const root = document.documentElement;
@@ -127,7 +128,15 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
     return () => { active = false; aiRequest.cancel(); };
   }, [config, questionLanguage, initialQuestions, onReady, aiRequest]);
 
-  const draftKind = blindAnswers ? 'arena-progress' : 'quiz-progress';
+  const draftKind = progressKey ?? (blindAnswers ? 'arena-progress' : 'quiz-progress');
+  // History reads allow old formats. A resumable answer must still fit this question.
+  const canResumeAnswer = (answer: QuizResultItem, index: number) => {
+    const question = questions[index];
+    if (!question || question.question !== answer.question || question.type !== answer.type) return false;
+    if (answer.errorCategory === 'Time Expired') return answer.userAnswer === '-' && !answer.isCorrect;
+    return validQuestionAnswer(question, answer.userAnswer) &&
+      (blindAnswers || (question.correct === answer.correct && answersMatch(question, answer.userAnswer) === answer.isCorrect));
+  };
   const draftValue = useMemo<QuizDraft | null>(() => draftId && questions.length ? ({
     id: draftId, index: currentIdx, answers, feedback: currentFeedback, input: shortAnswerInput,
     startedAtMs: clockStartedAt, questionStartedAtMs: questionStartTime,
@@ -136,21 +145,22 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
   const draft = useLearningDraft<QuizDraft>(draftOwner, draftKind, draftValue, value => {
     const parsed = quizDraftSchema.safeParse(value);
     if (!parsed.success || parsed.data.id !== draftId || parsed.data.index >= questions.length
-      || parsed.data.answers.length > questions.length || parsed.data.answers.some((answer, index) => answer.question !== questions[index]?.question)
+      || parsed.data.answers.length > questions.length || !parsed.data.answers.every(canResumeAnswer)
       || (parsed.data.answers.length !== parsed.data.index && parsed.data.answers.length !== questions.length)
-      || (parsed.data.feedback && parsed.data.feedback.question !== questions[parsed.data.index]?.question)) return null;
+      || (parsed.data.feedback && !canResumeAnswer(parsed.data.feedback, parsed.data.index))) return null;
     return parsed.data;
   }, value => {
     if (restoredCompletion) return; // The immutable session checkpoint supersedes older progress.
-    setClockStartedAt(value.startedAtMs);
-    const elapsed = Math.max(0, Math.floor((Date.now() - value.startedAtMs) / 1000));
+    const start = startedAtMs ?? value.startedAtMs;
+    setClockStartedAt(start);
+    const elapsed = Math.max(0, Math.floor((Date.now() - start) / 1000));
     setOverallTimer(elapsed);
     if (config.timeLimit) setRemainingTime(Math.max(0, Number(config.timeLimit) * 60 - elapsed));
     setCurrentIdx(value.index); setAnswers(value.answers); setCurrentFeedback(value.feedback);
     setShortAnswerInput(value.input); setQuestionStartTime(value.questionStartedAtMs);
     if (value.completion && typeof value.completion === 'object' && 'results' in value.completion) {
       const stored = readHistoryItem('draft-completion', { ...value.completion.results as object, ...('analysis' in value.completion ? { analysis: value.completion.analysis } : {}), date: Date.now(), lang });
-      if (stored && stored.quizResults.length === questions.length) {
+      if (stored && stored.quizResults.length === questions.length && stored.quizResults.every(canResumeAnswer)) {
         pendingResult.current = { results: stored, ...(stored.analysis ? { analysis: stored.analysis } : {}) };
         setFailedCompletion(pendingResult.current);
         finishingRef.current = true; setSaveFailed(true);
@@ -178,17 +188,17 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
     let analysis: QuizAnalysis | undefined;
     let finalConfig = config;
     if (!blindAnswers) {
-    try {
-      const result = await personalizedQuizPerformanceFeedback({ quizResults: finalAnswers, originalTopic: config.topic }, { signal: aiRequest.start() });
-      if (!mountedRef.current) return;
-      if (result.ok) {
-        const { topicEn, topicVi, ...savedAnalysis } = result.data;
-        analysis = savedAnalysis;
-        finalConfig = { ...config, topicEn, topicVi };
-      } else showErrorToast(result.error, lang as 'en' | 'vi');
-    } catch {
-      if (!mountedRef.current) return;
-    }
+      try {
+        const result = await personalizedQuizPerformanceFeedback({ quizResults: finalAnswers, originalTopic: config.topic }, { signal: aiRequest.start() });
+        if (!mountedRef.current) return;
+        if (result.ok) {
+          const { topicEn, topicVi, ...savedAnalysis } = result.data;
+          analysis = savedAnalysis;
+          finalConfig = { ...config, topicEn, topicVi };
+        } else showErrorToast(result.error, lang as 'en' | 'vi');
+      } catch {
+        if (!mountedRef.current) return;
+      }
     }
     if (mountedRef.current) {
       pendingResult.current = { results: { quizResults: finalAnswers, totalTime: overallTimer, config: finalConfig }, analysis };
@@ -208,14 +218,22 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
   useEffect(() => {
     if (isLoading || isFinishing || saveFailed || error) return;
 
-    const interval = setInterval(() => {
-      const elapsed = Math.max(0, Math.floor((Date.now() - clockStartedAt) / 1000));
+    const offset = Date.now() - clockStartedAt;
+    const baseline = performance.now();
+    const tick = () => {
+      const elapsed = Math.max(0, Math.floor((offset + performance.now() - baseline) / 1000));
       setOverallTimer(elapsed);
       if (hasCountdown) {
         setRemainingTime(Math.max(0, Number(config.timeLimit) * 60 - elapsed));
       }
-    }, 1000);
-    return () => clearInterval(interval);
+    };
+    tick();
+    const interval = setInterval(tick, 1000);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', tick);
+    };
   }, [isLoading, isFinishing, hasCountdown, saveFailed, error, config.timeLimit, clockStartedAt]);
 
   useEffect(() => {
@@ -227,11 +245,11 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
   const handleAnswer = useCallback((userAnswer: string) => {
     if (answerPending.current || finishingRef.current || currentFeedback || userAnswer.length > LEARNING_LIMITS.answer || !userAnswer.trim()) return;
     const current = questions[currentIdx];
-    if (!validSubmittedAnswer(current.type, userAnswer)) return;
+    if (!validQuestionAnswer(current, userAnswer)) return;
     answerPending.current = true;
     setCurrentFeedback({
       ...current, userAnswer, isCorrect: !blindAnswers && answersMatch(current, userAnswer),
-      timeTakenSeconds: (Date.now() - questionStartTime) / 1000, errorCategory: null, aiFeedback: null,
+      timeTakenSeconds: Math.max(0, Date.now() - questionStartTime) / 1000, errorCategory: null, aiFeedback: null,
     });
   }, [questions, currentIdx, questionStartTime, currentFeedback, blindAnswers]);
 
@@ -304,7 +322,7 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
     <div className="max-w-4xl mx-auto space-y-8 md:space-y-10 animate-in fade-in slide-in-from-bottom-6 duration-700 px-1">
       {draftOwner && <DraftNotice {...draft} available={draft.available && draftAvailable} lang={lang === 'vi' ? 'vi' : 'en'} />}
       <div className="space-y-4 md:space-y-6">
-        <div className="flex justify-between items-center text-[10px] md:text-xs font-black text-muted-foreground uppercase tracking-[0.2em] px-1">
+        <div className="flex justify-between items-center text-xs font-black text-muted-foreground uppercase tracking-wide px-1">
           <span>{t.progress} {currentIdx + 1} / {questions.length}</span>
           <div className="flex items-center gap-2 md:gap-4">
             <span className={cn(
@@ -312,7 +330,7 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
               remainingTime !== null && remainingTime < 30 ? "bg-red-500/10 border-red-500 text-red-500 animate-pulse" : "bg-muted/50 border-border/50 text-foreground shadow-xs"
             )}>
               <Clock className={cn("w-3.5 h-3.5 md:w-4 md:h-4", remainingTime !== null && remainingTime < 30 ? "text-red-500" : "text-primary")} />
-              <span className="text-[10px] md:text-sm font-black">{formattedRemainingTime || `${Math.floor(overallTimer / 60)}:${(overallTimer % 60).toString().padStart(2, '0')}`}</span>
+              <span className="text-xs md:text-sm font-black">{formattedRemainingTime || `${Math.floor(overallTimer / 60)}:${(overallTimer % 60).toString().padStart(2, '0')}`}</span>
             </span>
           </div>
         </div>
@@ -327,7 +345,7 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
         <div className="space-y-8 md:space-y-10 relative z-10">
           <div className="space-y-4">
             {currentQ.section && (
-              <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 font-black uppercase text-[8px] md:text-xs tracking-widest py-1 md:py-1.5 px-3 md:px-4 rounded-lg md:rounded-xl">
+              <Badge variant="outline" className="bg-primary/10 text-primary border-primary/20 font-black uppercase text-xs tracking-wide py-1 md:py-1.5 px-3 md:px-4 rounded-lg md:rounded-xl">
                 <BookOpen className="w-3 h-3 md:w-4 md:h-4 mr-1.5 md:mr-2" /> {currentQ.section}
               </Badge>
             )}
@@ -347,7 +365,7 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
                     onClick={() => handleAnswer(opt)}
                     className={cn(
                       "min-h-[4.5rem] h-auto py-4 rounded-2xl md:rounded-3xl border-[3px] font-black text-sm md:text-xl text-left justify-start px-6 md:px-8 btn-duo shadow-duo whitespace-normal break-words flex items-center transition-all",
-                      !blindAnswers && currentFeedback && opt === currentQ.correct
+                      !blindAnswers && currentFeedback && answersMatch(currentQ, opt)
                         ? "border-green-500 bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-400"
                         : !blindAnswers && currentFeedback && opt === currentFeedback.userAnswer && !currentFeedback.isCorrect
                         ? "border-red-500 bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400"
@@ -392,7 +410,7 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
                 </span>
               </div>
               {currentFeedback.errorCategory === 'Careless Mistake' && (
-                <div className="inline-block px-3 py-1.5 bg-red-100 text-red-800 rounded-xl text-[9px] md:text-xs font-black uppercase tracking-widest border-2 border-red-200 dark:bg-red-500/30 dark:text-red-200 dark:border-red-500/30 w-fit whitespace-normal break-words">
+                <div className="inline-block px-3 py-1.5 bg-red-100 text-red-800 rounded-xl text-xs font-black uppercase tracking-wide border-2 border-red-200 dark:bg-red-500/30 dark:text-red-200 dark:border-red-500/30 w-fit whitespace-normal break-words">
                   {t.carelessMistake}
                 </div>
               )}
@@ -400,7 +418,7 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
 
             <div className="space-y-6 md:space-y-8">
               <div className="space-y-2">
-                <p className="font-black text-muted-foreground uppercase text-[9px] md:text-xs tracking-widest pl-1">{t.correctAnswer}:</p>
+                <p className="font-black text-muted-foreground uppercase text-xs tracking-wide pl-1">{t.correctAnswer}:</p>
                 <div className="p-5 md:p-8 bg-white/40 dark:bg-black/20 rounded-2xl md:rounded-[2rem] border-2 border-foreground/10">
                   <p className="text-base md:text-2xl font-bold text-foreground whitespace-normal break-words">
                     <LatexText text={currentQ.correct} />
@@ -410,14 +428,14 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
 
               <div className="space-y-4">
                 <div className="flex items-center justify-between pl-1">
-                  <span className="uppercase text-[9px] md:text-xs font-black text-muted-foreground tracking-widest">{t.explanation}:</span>
+                  <span className="uppercase text-xs font-black text-muted-foreground tracking-wide">{t.explanation}:</span>
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={handleAskGuruForDetail}
                     disabled={!!askGuruDisabledReason}
                     title={askGuruDisabledReason}
-                    className="h-8 md:h-10 rounded-lg md:rounded-xl text-[9px] md:text-xs font-black uppercase tracking-widest border-2 border-primary/20 text-primary hover:bg-primary/10 transition-all active:scale-95"
+                    className="h-8 md:h-10 rounded-lg md:rounded-xl text-xs font-black uppercase tracking-wide border-2 border-primary/20 text-primary hover:bg-primary/10 transition-all active:scale-95"
                   >
                     <Sparkles className="w-3.5 h-3.5 md:w-4 md:h-4 mr-1.5 md:mr-2 fill-current" /> {t.askShark}
                   </Button>
@@ -432,7 +450,7 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
                 <div className="text-xs md:text-lg text-primary font-black mt-4 flex items-start gap-3 md:gap-4 bg-primary/10 p-4 md:p-6 rounded-2xl md:rounded-3xl border-[3px] border-primary/20 animate-in zoom-in-95 duration-300">
                   <Sparkles className="w-5 h-5 md:w-8 md:h-8 shrink-0 mt-0.5 text-primary" />
                   <div className="text-foreground">
-                    <span className="text-primary uppercase text-[9px] md:text-[10px] tracking-widest block mb-1">{t.sharkFeedback}</span>
+                    <span className="text-primary uppercase text-xs tracking-wide block mb-1">{t.sharkFeedback}</span>
                     <div className="whitespace-normal break-words">
                       <LatexText text={currentFeedback.aiFeedback} />
                     </div>

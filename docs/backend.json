@@ -21,59 +21,85 @@
     },
     "QuizQuestion": {
       "type": "object",
+      "description": "New Short Answer keys must fit four slots and use exactly 0 for a zero result, including after rounding.",
       "properties": {
         "question": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
         },
         "section": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
         },
         "options": {
           "type": "array",
+          "maxItems": 4,
           "items": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 2000
           }
         },
         "correct": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
         },
         "explanation": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
         },
         "type": {
-          "type": "string"
+          "enum": ["Multiple Choice", "True/False", "Short Answer"]
         },
         "difficulty": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
         }
       }
     },
     "QuizResult": {
       "type": "object",
+      "description": "New Short Answer submissions use the key format, with either decimal separator. Only the single digit 0 represents zero. Expired items carry a separate Time Expired category. Legacy results retain the recorded verdict.",
       "properties": {
         "question": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
         },
         "section": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
         },
         "options": {
           "type": "array",
+          "maxItems": 4,
           "items": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 2000
           }
         },
         "correct": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
         },
         "explanation": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
         },
         "type": {
-          "type": "string"
+          "enum": ["Multiple Choice", "True/False", "Short Answer"]
         },
         "difficulty": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
         },
         "userAnswer": {
           "type": "string",
@@ -155,7 +181,7 @@
           "type": "number"
         },
         "analysis": {
-          "description": "Bilingual feedback with cognitiveMetrics and per-skill skillEvidence (observations and bandsLowered). Older records can omit skillEvidence.",
+          "description": "Bilingual feedback with cognitiveMetrics and per-skill skillEvidence (observations and bandsLowered). New feedback includes mistakes indexed by questionIndex and derived errorCategories. A wrong answered item receives one category. Timeouts and blanks are counted separately. Older records may omit mistakes or skillEvidence. Feedback that would exceed the combined record budget is held only for the current review.",
           "type": "object"
         },
         "date": {
@@ -277,6 +303,7 @@
       "title": "Saved practice session",
       "type": "object",
       "properties": {
+        "schemaVersion": { "const": 2, "description": "Absent on legacy records with full answers." },
         "writeFingerprint": {
           "type": "string",
           "description": "Server-owned canonical creation fingerprint for stable UUID replay; absent on legacy records."
@@ -295,7 +322,14 @@
         },
         "userAnswers": {
           "type": "array",
-          "description": "Exactly one answer per saved question, with matching question/type/options/key/explanation. Score is the rounded percentage of isCorrect values."
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "required": ["userAnswer", "isCorrect"],
+            "properties": { "userAnswer": { "type": "string", "minLength": 1, "maxLength": 2000 }, "isCorrect": { "type": "boolean" } }
+          },
+          "description": "One ordered answer per question. V2 allows only userAnswer and isCorrect. Legacy answers also repeat matching question fields. The API checks each verdict and the whole percentage computed as round(100 * correct / total). Both the short-answer key and the submitted answer must use the single digit 0 for zero."
         },
         "score": {
           "type": "number"
@@ -596,7 +630,7 @@
       "request": {
         "title": "trimmed string, 1 to 200 characters",
         "config": "complete Arena configuration; 1 to 50 questions and optional timer through 999 minutes",
-        "questions": "1 to 50 complete validated Arena questions; short-answer keys are numbers of up to four characters including a single optional leading ASCII minus and at most one decimal point or comma between digits. A leading zero is required for decimal fractions below one in magnitude",
+        "questions": "1 to 50 complete validated Arena questions; short-answer keys are numbers of up to four characters including a single optional leading ASCII minus and at most one decimal point or comma between digits. A leading zero is required for decimal fractions below one in magnitude. Zero must be the single digit 0.",
         "requestId": "required UUID; enables idempotent replay"
       },
       "limits": {
@@ -625,7 +659,7 @@
       "limits": {
         "body": "4096 UTF-8 bytes"
       },
-      "description": "Returns prompts without keys and server startedAtMs. Replay and distinct IDs preserve the first eligible clock; sessions are user/exam-bound, fingerprinted and logically expire after 24 hours."
+      "description": "Returns prompts without keys, startedAtMs and serverNowMs for elapsed time. Creation, start and submit each have a 30-second client deadline. Replay and distinct IDs preserve the first eligible clock; sessions are user/exam-bound, fingerprinted and logically expire after 24 hours."
     },
     "arenaSubmit": {
       "clientRecovery": "Same-tab drafts retain the request UUID, answers, date and language before submission. After a lost response, resuming replays that payload directly to submit and reads the canonical review.",
@@ -634,9 +668,10 @@
       "runtime": "nodejs",
       "authentication": "Firebase ID token in Authorization: Bearer header",
       "request": {
-        "answers": "string[]; maximum 50 entries, each maximum 2000 characters. Short answers accept numbers up to four characters with a single optional leading minus and at most one decimal point or comma between digits. The integer part is mandatory. A lone minus is reserved for expiry; streamed body maximum 128000 bytes",
+        "answers": "string[] with up to 50 entries of at most 2000 characters each. Short answers accept up to four characters including a single optional leading minus and at most one decimal point or comma between digits. Zero must be the single digit 0. Choices must match a listed option. The streamed body limit is 601000 bytes.",
         "requestId": "required UUID of an acknowledged start"
       },
+      "expiryEncoding": "Within answers, an empty string marks a timeout only after server-confirmed expiry. Older clients may send a lone minus when it is not a listed option. A listed minus is always a choice. Review represents timeouts as a minus with errorCategory Time Expired.",
       "writes": [
         "/arenaExams/{examId}/attempts/{attemptId}",
         "/arenaExams/{examId}.totalAttempts",
@@ -644,7 +679,7 @@
         "/_requestReceipts/{hash}",
         "/_arenaSessions/{hash}"
       ],
-      "description": "Canonical server grading and duration. Only a first eligible non-author completion is ranked/rewarded; authors, retakes, expired timing and migrated practice are excluded. Atomic compact result/receipt, counter and reward; canonical review follows acceptance. Only timingVersion 1/rankingVersion 2 entries rank with score DESC, duration ASC, ID ASC before limit 10."
+      "description": "Canonical server grading and duration. New scores use round(100 * correct / total). Replays retain the accepted score. Only a first eligible non-author completion is ranked/rewarded; authors, retakes, expired timing and migrated practice are excluded. Atomic compact result/receipt, counter and reward; canonical review follows acceptance. Only timingVersion 1/rankingVersion 2 entries rank with score DESC, duration ASC, ID ASC before limit 10."
     },
     "forumCreate": {
       "method": "POST",
@@ -767,11 +802,11 @@
       "model": "openai/gpt-6-luna",
       "reasoning": { "effort": "medium", "exclude": true },
       "operationLimits": {
-        "generate-questions": { "mixedTargetPercent": { "Recognition": 16, "Comprehension": 26, "Application": 36, "Advanced Application": 16, "Master": 6 }, "numericShortAnswersRequired": true, "maxKeyCharacters": 4, "decimalSeparators": [".", ","], "maxDecimalSeparators": 1, "signAndSeparatorCountTowardLimit": true, "integerPartRequired": true, "minus": "optional once at the start", "minimum": -999, "maximum": 9999 },
+        "generate-questions": { "maxSerializedInputBytes": 32768, "maxSectionCharacters": 200, "maxDifficultyCharacters": 100, "mixedTargetPercent": { "Recognition": 16, "Comprehension": 26, "Application": 36, "Advanced Application": 16, "Master": 6 }, "numericShortAnswersRequired": true, "maxKeyCharacters": 4, "decimalSeparators": [".", ","], "maxDecimalSeparators": 1, "signAndSeparatorCountTowardLimit": true, "integerPartRequired": true, "zeroRepresentation": "0", "minus": "optional once at the start", "minimum": -999, "maximum": 9999 },
         "generate-flashcards": { "maximumConsecutiveSameForm": 3, "providerOnlyField": "form", "storedCardFields": ["front", "back"] },
-        "generate-practice": { "maxSerializedInputBytes": 16384, "numericShortAnswersRequired": true, "maxKeyCharacters": 4, "decimalSeparators": [".", ","], "maxDecimalSeparators": 1, "signAndSeparatorCountTowardLimit": true, "integerPartRequired": true, "minus": "optional once at the start", "minimum": -999, "maximum": 9999, "optionalMistakeContext": { "maxExamples": 3, "questionCharacters": 500, "userAnswerCharacters": 120, "correctCharacters": 120 } },
-        "short-answer-analysis": { "answerCharacters": 4, "decimalSeparators": [".", ","], "maxDecimalSeparators": 1, "signAndSeparatorCountTowardLimit": true, "integerPartRequired": true, "minus": "optional once at the start", "feedbackCharacters": 20000, "confidenceMin": 0, "confidenceMax": 1, "numericExplanationOnly": true },
-        "personalized-quiz-feedback": { "skillEvidenceRequired": true, "observations": [0, 50], "bandsLowered": [0, 1, 2], "scoreBandMinimums": [0, 40, 65, 80, 92], "observationDiscounts": { "1-3": 2, "4-7": 1, "8+": 0 }, "unobservedScoreCap": 39, "unansweredPlaceholder": 39 },
+        "generate-practice": { "maxSerializedInputBytes": 16384, "numericShortAnswersRequired": true, "maxKeyCharacters": 4, "decimalSeparators": [".", ","], "maxDecimalSeparators": 1, "signAndSeparatorCountTowardLimit": true, "integerPartRequired": true, "zeroRepresentation": "0", "minus": "optional once at the start", "minimum": -999, "maximum": 9999, "optionalMistakeContext": { "maxExamples": 3, "questionCharacters": 500, "userAnswerCharacters": 120, "correctCharacters": 120 } },
+        "short-answer-analysis": { "answerCharacters": 4, "decimalSeparators": [".", ","], "maxDecimalSeparators": 1, "signAndSeparatorCountTowardLimit": true, "integerPartRequired": true, "zeroRepresentation": "0", "minus": "optional once at the start", "feedbackCharacters": 20000, "confidenceMin": 0, "confidenceMax": 1, "numericExplanationOnly": true },
+        "personalized-quiz-feedback": { "maxSerializedInputBytes": 131072, "encoding": "UTF-8 JSON", "abbreviationFlag": "abbreviated", "timeoutFlag": "timedOut", "mistakes": { "index": "zero-based questionIndex", "categories": ["Concept Error", "Reasoning Error", "Careless Mistake", "Misinterpretation", "Unclassified"], "derivedTotals": "errorCategories" }, "skillEvidenceRequired": true, "observations": [0, 50], "bandsLowered": [0, 1, 2], "scoreBandMinimums": [0, 40, 65, 80, 92], "observationDiscounts": { "1-3": 2, "4-7": 1, "8+": 0 }, "unobservedScoreCap": 39, "unansweredPlaceholder": 39 },
         "ai-coaching-chatbot": { "maxSerializedInputBytes": 131072, "encoding": "UTF-8 JSON" }
       },
       "validation": "Zod input/output validation plus operation-specific cross-field checks",
@@ -789,6 +824,7 @@
       "authority": "src/lib/jobs/types.ts, store.ts, queue.ts, worker.ts; owner API or exact raw-body QStash signature; minimal read-only deletion receipt",
       "admission": "Authenticated creation/list/status/download use account-traffic before private work; read controls retain consent/lock/maintenance exceptions. Receipt-only status validates a 43-character base64url HMAC before database work and charges account-receipt_global before the job lookup, without persisting a credential identifier or requiring Auth. Capacities/refill follow request-budget.ts; authentication/admission cost and edge protection remain separate.",
       "documentation": "ACCOUNT_OPERATIONS.md",
+      "backupCheckpoint": { "maxPages": 12, "maxPaths": 100, "maxPendingCollections": 2000, "maxSuspendedTokens": 100, "maxSerializedBytes": 750000, "windowMs": 300000, "onConfirmedInterruption": "Fail an active snapshot and release only its own write barrier." },
       "deletionRecovery": "After the cause of failure is addressed, a recently authenticated owner can explicitly confirm the deletion again. The matching deletion lock and journal identify the existing checkpoint and receipt. A public receipt grants status access only.",
       "clientRecovery": "Serial read-only status polling: 12-second active/15-minute quota intervals; 30-second owner and 15-second public-receipt deadlines; four transient retries after 5/15/30/60 seconds, then pause. Hidden tabs suspend reads; online/visible focus can resume with a five-second minimum interval. Terminal/unavailable and permanent denial/protocol results stop automatic checks. Auth rejection may use a currently held minimal receipt; 429 does not use that fallback. File/request generations prevent stale replacement. No job mutation is replayed automatically.",
       "artifactIntegrity": "Ciphertext and plaintext SHA-256; manifest JSON filenames match downloads; native private-prefix version cleanup is bounded and includes uncheckpointed uploads.",
@@ -946,7 +982,7 @@
     "shark.account-deletion-receipt": "Essential minimal read-only deletion receipt; no UID/content in receipt payload; server access expires seven days after completion."
   },
   "sessionStorage": {
-    "shark:draft:v1:{uid}:{kind}": "Validated same-tab Quiz/Practice/Flashcard/Arena checkpoints; 24-hour logical inactivity expiry, max 1 MB per key, removed on owner change/sign-out or explicit discard/completion. A pending Quiz save stores its complete frozen creation payload once, preserving date/locale/feedback across reload and superseding older progress without regeneration. No cross-device guarantee."
+    "shark:draft:v1:{uid}:{kind}": "Validated same-tab Quiz/Practice/Flashcard/Arena checkpoints; 24-hour logical inactivity expiry, max 1 MB per key, removed on owner change/sign-out or explicit discard/completion. A pending Quiz save stores its complete frozen creation payload once, preserving date/locale/feedback across reload and superseding older progress without regeneration. Practice stores each question once. Unsaved decks retain the original record ID and source. Arena session and progress keys include the exam ID. No cross-device guarantee."
   },
   "x-derived-data": {
     "description": "Calendar month grouping derives from users/{uid}/activity/main.activeDays. Roadmap checks and language/theme use localStorage, not these collections. Locale/theme also use the essential validated preference cookie; server and client start from the same valid cookie when present."

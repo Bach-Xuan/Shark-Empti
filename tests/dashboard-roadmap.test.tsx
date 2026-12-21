@@ -19,6 +19,22 @@ vi.mock('recharts', () => {
 });
 beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
 afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
+it('keeps the same attempt expanded when a fresh snapshot prepends another result', async () => {
+  const original = { ...history, id: 'first' };
+  const latest = { ...history, id: 'second', date: history.date + 1, config: { ...history.config, topic: 'Geometry' } };
+  const props = { personalNotes: '', notesRevision: 0, notesReady: true, onNotesChange: async () => true };
+  const page = render(<DashboardView {...props} history={[original]} t={translations.en} lang="en" />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: translations.en.totalAttempts }));
+  const dialog = within(screen.getByRole('dialog'));
+  await user.click(dialog.getByRole('button', { name: /Addition/i }));
+  page.rerender(<DashboardView {...props} history={[latest, { ...original }]} t={translations.en} lang="en" />);
+  expect(dialog.getByRole('button', { name: /Addition/i }).getAttribute('aria-expanded')).toBe('true');
+  expect(dialog.getByRole('button', { name: /Geometry/i }).getAttribute('aria-expanded')).toBe('false');
+  page.rerender(<DashboardView {...props} history={[latest]} t={translations.en} lang="en" />);
+  expect(dialog.queryByRole('button', { expanded: true })).toBeNull();
+});
+
 it('passes the original topic identity to Practice when Dashboard displays a translated label', async () => {
   const row = { ...history, config: { ...history.config, topicVi: 'Phép cộng' }, quizResults: [{ ...history.quizResults[0], isCorrect: false, userAnswer: '3' }] };
   const onFixWeakness = vi.fn();

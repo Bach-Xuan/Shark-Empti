@@ -23,6 +23,40 @@ it('keeps incomplete signs and clears incompatible input without changing it int
   }
 });
 
+it('retains an editable -0 but rejects a stale completed -0 before retrying the write', () => {
+  const id = crypto.randomUUID();
+  const short = { ...question, type: 'Short Answer', correct: '0', options: undefined };
+  const result = { ...short, userAnswer: '-0', isCorrect: true, timeTakenSeconds: 1 };
+  const config = { ...history.config, type: 'Short Answer' };
+  const completion = { config, quizResults: [result], totalTime: 1 };
+  const base = { id, index: 0, answers: [], feedback: null, input: '-0' };
+  const progress = { ...base, startedAtMs: Date.now(), questionStartedAtMs: Date.now() };
+  const practice = { ...base, concept: 'Math', questions: [{ question: '1-1?', type: 'Short Answer', correct: '0', explanation: 'Subtract.' }] };
+  expect(practiceDraftSchema.parse(practice).input).toBe('-0');
+  expect(practiceDraftSchema.safeParse({ ...practice, feedback: result }).success).toBe(false);
+  expect(quizDraftSchema.safeParse({ ...progress, feedback: result }).success).toBe(false);
+  expect(sessionDraftSchema.safeParse({ id, completion: { ...completion, date: Date.now(), lang: 'en', schemaVersion: 2 } }).success).toBe(false);
+  writeDraft('learner', 'quiz-progress', { ...progress, completion: { results: completion } });
+  render(<QuizView t={translations.en} lang="en" config={config} initialQuestions={[short]} draftOwner="learner" draftId={id} onFinish={vi.fn()} onAskGuru={vi.fn()} />);
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('-0');
+  expect((screen.getByRole('button', { name: translations.en.submitAnswer }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+it('archives the attempt once and keeps oversized feedback available for the current review', async () => {
+  const { result } = renderHook(() => useLearningSession({ uid: 'learner', getIdToken: vi.fn() }, 'en'));
+  const oversized = { ...analysis, en: { ...analysis.en, recommendations: Array(40).fill('x'.repeat(20000)) } };
+  mocks.write.mockResolvedValueOnce(undefined);
+  act(() => result.current.start(history.config, [question]));
+  await act(async () => { expect(await result.current.finish(history, oversized)).toBe(true); });
+  expect(mocks.write).toHaveBeenCalledTimes(1);
+  expect(mocks.write.mock.calls[0][3]).not.toHaveProperty('analysis');
+  expect(result.current.session.results?.analysis).toEqual(oversized);
+  expect(result.current.sessionOnlyFeedback).toBe(true);
+  act(() => result.current.start(history.config, [question]));
+  expect(result.current.sessionOnlyFeedback).toBe(false);
+});
+
 it('isolates accounts, removes previous-owner drafts at Auth boundaries, and never touches unrelated browser preferences', () => {
   const parse = (value: unknown) => typeof value === 'string' ? value : null;
   sessionStorage.setItem('unrelated', 'retained');
