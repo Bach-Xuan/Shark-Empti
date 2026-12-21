@@ -66,7 +66,7 @@ function HomeContent() {
   const historyNeeded = view === 'dashboard' || view === 'playground';
   const historyMode = historyNeeded ? 'immediate' : view === 'setup' ? 'idle' : 'off';
   const historyPage = useHistory(mounted && !authLoading ? historyMode : 'off');
-  const history = useMemo(() => newestFirst(historyPage.items), [historyPage.items]);
+  const history = useMemo(() => historyNeeded ? newestFirst(historyPage.items) : historyPage.items, [historyNeeded, historyPage.items]);
   const [chatbotTrigger, setChatbotTrigger] = useState<{ message: string, timestamp: number } | null>(null);
 
   // Playground Direct Context

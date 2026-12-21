@@ -2,7 +2,7 @@
 import { browserUuid } from '@/lib/browser-uuid';
 import Link from 'next/link';
 import { useLanguageState,useThemeState } from '@/components/app-preferences';
-import { forumSearchKey } from '@/lib/forum-search';
+import { filterForumPosts, prepareForumSearch } from '@/lib/forum-search';
 import { PageControls } from '@/components/page-controls';
 import { ReportContent } from '@/components/report-content';
 import { UiText } from "@/components/ui-text";
@@ -88,7 +88,7 @@ Star,
 Trash2
 } from 'lucide-react';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { LatexQuickToolbar } from '@/components/latex-toolbar';
 import { useForumMutation } from '@/hooks/use-forum-mutation';
@@ -140,17 +140,26 @@ export default function ForumPage() {
 
   const subjectsList = subjectOptions(t);
 
-  const searchIndex = useMemo(() => posts.map(post => ({
-    post, title: forumSearchKey(post.title), content: forumSearchKey(post.content),
-  })), [posts]);
-  const filteredPosts = useMemo(() => {
-    const term = forumSearchKey(searchQuery);
-    if (!term && filterSubject === 'all') return posts;
-    return searchIndex.filter(({ post, title, content }) =>
-      (filterSubject === 'all' || post.subject === filterSubject)
-      && (!term || title.includes(term) || content.includes(term))
-    ).map(row => row.post);
-  }, [posts, searchIndex, searchQuery, filterSubject]);
+  const searchInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const input = searchInput.current;
+    if (!input || posts.length <= 50 || searchQuery) return;
+    let cancel: (() => void) | undefined;
+    const start = () => { cancel = prepareForumSearch(posts, filterSubject); };
+    const stop = () => cancel?.();
+    if (document.activeElement === input) start();
+    input.addEventListener('focus', start);
+    input.addEventListener('blur', stop);
+    return () => {
+      stop();
+      input.removeEventListener('focus', start);
+      input.removeEventListener('blur', stop);
+    };
+  }, [posts, filterSubject, searchQuery]);
+  const filteredPosts = useMemo(
+    () => filterForumPosts(posts, searchQuery, filterSubject),
+    [posts, searchQuery, filterSubject],
+  );
 
   const handleCreatePost = async () => {
     if (publishing.current) return;
@@ -436,6 +445,7 @@ export default function ForumPage() {
             aria-label={t.searchPlaceholder}
             placeholder={t.searchPlaceholder}
             value={searchQuery}
+            ref={searchInput}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="h-11 md:h-16 pl-10 md:pl-14 pr-4 md:pr-6 rounded-xl md:rounded-3xl border-[2px] md:border-4 border-border font-black text-sm md:text-xl focus:ring-4 md:ring-8 focus:ring-primary/10 transition-all bg-card shadow-duo"
           />

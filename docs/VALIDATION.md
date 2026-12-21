@@ -68,14 +68,14 @@ All four desktop and touch-viewport scenarios passed at the lower bounds of **Ch
 
 ### PERFORMANCE REVIEW
 
-**Regression fixtures.** [P16–P21](VERIFICATION.md#performance) cover review rendering, date formatting, search, draft storage, backup and route layout. Keep the following measurements separate.
+**Regression fixtures.** [P16–P23](VERIFICATION.md#performance) cover review rendering, date formatting, search, draft storage, backup and route layout. Keep the following measurements separate.
 
 | Check | Workload | Acceptance |
 |---|---|---|
 | **Dashboard** | Open the error dialog with 51 loaded mistakes. | The first 50 appear on demand. Reveal the last one without fetching another page. |
 | **Draft storage** | Flip a card twice, interrupt a content switch and reload. | Unchanged cards are written once. The previous checkpoint remains readable. |
 | **Backup** | Process 100 simulated documents with 700,000 ASCII characters each. | The fixture requests 108 document reads across 50 parts, down from 2,550. Each path appears exactly once in order. These counts exclude inventory and child listings. |
-| **Page layout** | Run `npm run report:browser` against the optimized demo build. | Compare five fresh and five warm visits per route. Inspect the recorded element names and vertical positions for shifts. Record device and data conditions alongside results. |
+| **Page layout** | Run `npm run report:browser` against the optimized demo build. | Compare five fresh and five warm visits per route. Inspect first contentful paint, LCP candidates and the element positions behind layout shifts. Record device and data conditions alongside results. |
 | **Favicon** | Run `npm run test:production`. | The six budgeted pages declare an icon and the served bytes match [the App Router icon](../src/app/favicon.ico). |
 
 The review prioritized frequently changed quiz, coaching and Arena paths and high-impact identity, recovery and dependency boundaries. The old lock returned 39 advisory entries including 35 blocking entries. The refreshed lock returned zero active entries for 1,410 package instances. A clean install, dependency-tree check and [consumer regressions](../tests/dependency-overrides.test.ts) accompany the update. This is a registry snapshot, not a permanent assurance.
@@ -277,14 +277,14 @@ The [project targets](../README.md#browser-compatibility) describe minimum brows
 
 | Route | Initial scripts (gzip bytes) | Limit (gzip bytes) |
 |---|---:|---:|
-| `/` | 396,108 | 436,224 |
-| `/login` | 283,546 | 311,296 |
-| `/register` | 283,546 | 311,296 |
-| `/forum` | 522,429 | 572,416 |
-| `/arena` | 499,489 | 568,320 |
-| `/profile` | 520,367 | 569,344 |
+| `/` | 396,789 | 436,224 |
+| `/login` | 284,440 | 311,296 |
+| `/register` | 284,440 | 311,296 |
+| `/forum` | 523,551 | 572,416 |
+| `/arena` | 500,365 | 568,320 |
+| `/profile` | 521,226 | 569,344 |
 
-**Layout stability.** Two [P21 browser runs](VERIFICATION.md#performance) on the same optimized build covered 60 guest visits with empty demo data on Windows and Chromium at 1280 × 800. Each cell gives the median of five visits in *run 1 / run 2* order. The [runner](../scripts/browser-performance.mjs) sums shifts during a short observation window. These are local samples, separate from field CLS.
+**Earlier layout measurements.** Two [P21 browser runs](VERIFICATION.md#performance) on the same optimized build covered 60 guest visits with empty demo data on Windows and Chromium at 1280 × 800. Each cell gives the median of five visits in *run 1 / run 2* order. The [runner](../scripts/browser-performance.mjs) sums shifts during a short observation window. These are local samples, separate from field CLS.
 
 | Route | Cold shift sum | Warm shift sum | Cold LCP (ms) | Warm LCP (ms) |
 |---|---:|---:|---:|---:|
@@ -292,9 +292,27 @@ The [project targets](../README.md#browser-compatibility) describe minimum brows
 | **Forum** | 0.0051 / 0.0051 | 0.0022 / 0.0022 | 980 / 948 | 252 / 276 |
 | **Arena** | 0.0072 / 0.0051 | 0.0022 / 0.0022 | 356 / 968 | 280 / 264 |
 
-The earlier local sample recorded cold shift sums of **0.0393**, **0.1031** and **0.0859** respectively. Reserving space during loading reduced movement across all three routes. Cold LCP exceeded the earlier medians of 296, 700 and 168 ms in both runs. The first run transferred 71,144 font bytes per cold visit and zero on warm visits. Scheduling varied between runs, so the cause of the timing difference remains uncertain.
+The original local sample recorded cold shift sums of **0.0393**, **0.1031** and **0.0859** respectively. Reserving space during loading reduced movement across all three routes. Cold LCP exceeded the earlier medians of 296, 700 and 168 ms in both runs. The first run transferred 71,144 font bytes per cold visit and zero on warm visits. Scheduling varied between runs, so the cause of the timing difference remains uncertain.
 
-**Public assets.** The [artifact scan](../scripts/scan-public-build.mjs) found no violations in **152 files**, including **77 scripts**. The HTTP check also compared the served favicon with the App Router file and verified icon links on all six pages.
+**First paint and LCP.** The [P22 investigation](VERIFICATION.md#performance) covered **144 guest navigations** in two comparisons. Both used optimized demo builds, one dependency installation, empty Emulator data and Chromium on Windows at 1280 × 800. For each route and build, six fresh contexts made a cold visit followed by a warm visit. Both servers received a request for each route before browser measurement. Each visit settled for one second. The starting build alternated each round. The medians use the middle pair of observations. The standard comparison command runs builds sequentially.
+
+From `ef5c573` to `d966630`, cold LCP changed from **346 to 324 ms** on Login, **632 to 456 ms** on Forum and **460 to 450 ms** on Arena. The earlier increase across all three routes did not reproduce consistently. On both builds, Forum and Arena sometimes painted the footer or loading message first. Those visits reached LCP at **592–1,048 ms**, compared with **204–308 ms** when the heading was the first candidate. The streamed HTML placed the heading after the footer. The reveal could wait for a 300 ms scheduling window and for the main thread to become available.
+
+The second comparison used `d966630` and the revised [route provider](../src/components/route-providers.tsx). Optional widgets can now stream independently. The [authentication card](../src/components/auth-page.tsx) no longer starts with a fade. The following medians show *previous → revised* values.
+
+| Route | Cold FCP (ms) | Cold LCP (ms) | Warm LCP (ms) | Cold shift sum |
+|---|---:|---:|---:|---:|
+| **Login** | 208 → 210 | 312 → 210 | 300 → 210 | 0.0006 → 0.0006 |
+| **Forum** | 282 → 274 | 298 → 274 | 232 → 244 | 0.0051 → 0.0045 |
+| **Arena** | 208 → 262 | 840 → 262 | 246 → 260 | 0.0051 → 0.0043 |
+
+The heading was the first and final LCP candidate in all **12** revised cold Forum and Arena visits, up from **6**. The slowest of those visits reached LCP at 320 ms, down from 948 ms. Arena painted its first content later, with the heading already visible. Warm LCP rose slightly on both feeds. Initial scripts grew by 681–1,122 gzip bytes across the six budgeted routes. These small samples cannot establish field percentiles or isolate the contribution of every change.
+
+**First request.** A separate 30-visit run with the standard runner recorded matching FCP and LCP in every sample. The first Forum visit still took 872 ms to reach LCP, including **630 ms before the first response byte**. The other four cold visits had TTFB below 40 ms. This runner only warms Login and the machine also ran static checks. Measure server startup separately before attributing that outlier to client rendering.
+
+**Processing costs.** A Node fixture used 50 and 500 posts with roughly 1,800 Vietnamese characters each. Preparing all search keys on a list change took medians of 9.5 and 101 ms. The [revised filter](../src/lib/forum-search.ts) returns the original list directly for an empty search across all subjects. A first uncached body match took 8.8 and 83.5 ms. A subsequent query took less than 0.4 ms in both cases. On multi-page lists, focus starts short preparation tasks. Immediate typing can still incur the remaining work. These processing times exclude rendering.
+
+**Public assets.** The [artifact scan](../scripts/scan-public-build.mjs) found no violations in **151 files**, including **76 scripts**. The HTTP check also compared the served favicon with the App Router file and verified icon links on all six pages.
 
 **Separate browser runs.** The following observations apply to the environments and scenarios tested in each run.
 
@@ -353,6 +371,8 @@ Production HTTP smoke checks public HTML, metadata, response headers, API authen
 | `npm run report:queries` | Compare bounded/unbounded query behavior against local demo data. |
 | `npm run report:comparison` | Compare two builds; set `PERFORMANCE_BASELINE_ROOT` to a compatible source/build and installed dependency graph. |
 | `npm run audit:dependencies` | Query npm advisories and write `reports/dependency-audit.json`; names and versions are transmitted. High/critical advisories or registry errors fail policy; lower severities remain visible. |
+
+**Interpreting LCP.** The browser report records the timestamp, tag, region and area of each candidate without capturing page text. A missing tag means the element could no longer be identified. The comparison report groups final candidates by region and tag. A heading painted late after an early loading message has a different cause from a slow first response. Compare individual visits before interpreting a median.
 
 For comparisons, keep Node, dependency graph, fixture data, viewport, cache state and sampling method consistent. Report sample count, font transfer and regressions. Small-sample p95 can be the largest sample; navigation load is not LCP, and CDP node counts alone do not prove a memory leak. Refresh dependency data before making current advisory claims.
 

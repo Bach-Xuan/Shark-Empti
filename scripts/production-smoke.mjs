@@ -34,7 +34,18 @@ try {
  const routes=[];
  for(const route of ['/','/login','/register','/forum','/arena','/profile']) {
   const samples=[];let html='';
-  for(let i=0;i<3;i++){const started=performance.now();const response=await fetch(origin+route);html=await response.text();if(!response.ok)throw new Error(route+' HTTP '+response.status);samples.push(performance.now()-started);}
+  for (let i = 0; i < 3; i++) {
+    const started = performance.now();
+    const response = await fetch(origin + route);
+    html = await response.text();
+    if (!response.ok) throw new Error(route + ' HTTP ' + response.status);
+    samples.push(performance.now() - started);
+    // Check all three responses. A streamed heading after the footer leaves the initial viewport waiting.
+    if (['/login', '/register', '/forum', '/arena'].includes(route)) {
+      const heading = html.search(/<h1\b/i);
+      if (heading < 0 || heading >= html.search(/<footer\b/i)) throw new Error('Missing initial heading on ' + route);
+    }
+  }
   if (!/<link[^>]+rel="icon"[^>]*href="\/favicon\.ico(?:\?[^"]*)?"/.test(html)) throw new Error('Missing favicon metadata on ' + route);
   if(!html.includes('Shark Empti') && !html.includes('SHARK EMPTI'))throw new Error('Missing shell on '+route);
   if(/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(html))throw new Error('Remote font request');

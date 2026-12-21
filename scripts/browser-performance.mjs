@@ -37,9 +37,17 @@ try {
       const page = await context.newPage();
       await page.addInitScript(() => {
         // Short, foreground lab navigations. Do not substitute these samples for field percentiles.
-        window.labVitals = { lcpMs: null, layoutShift: 0, shifts: [] };
+        window.labVitals = { lcpMs: null, candidates: [], layoutShift: 0, shifts: [] };
         new PerformanceObserver(list => {
-          for (const entry of list.getEntries()) window.labVitals.lcpMs = entry.startTime;
+          for (const entry of list.getEntries()) {
+            window.labVitals.lcpMs = entry.startTime;
+            // A larger footer or loading message can win before the destination paints.
+            // Retain geometry and semantic region only, never text or resource URLs.
+            const node = entry.element;
+            const region = node?.closest('footer') ? 'footer' : node?.closest('[aria-busy="true"]') ? 'loading'
+              : node?.closest('main') ? 'main' : 'other';
+            window.labVitals.candidates.push({ timeMs: entry.startTime, tag: node?.tagName ?? null, region, size: entry.size });
+          }
         }).observe({ type: 'largest-contentful-paint', buffered: true });
         new PerformanceObserver(list => {
           for (const entry of list.getEntries()) {
@@ -64,7 +72,8 @@ try {
         await page.waitForTimeout(1000);
         const navigation = await page.evaluate(() => {
           const n = performance.getEntriesByType('navigation')[0];
-          return { ...window.labVitals, ttfbMs: n.responseStart - n.startTime, loadMs: n.loadEventEnd - n.startTime, domContentLoadedMs: n.domContentLoadedEventEnd - n.startTime, resources: performance.getEntriesByType('resource').map(r => ({ name: new URL(r.name).pathname, transferBytes: r.transferSize, decodedBytes: r.decodedBodySize, type: r.initiatorType })) };
+          const fcpMs = performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null;
+          return { ...window.labVitals, fcpMs, ttfbMs: n.responseStart - n.startTime, loadMs: n.loadEventEnd - n.startTime, domContentLoadedMs: n.domContentLoadedEventEnd - n.startTime, resources: performance.getEntriesByType('resource').map(r => ({ name: new URL(r.name).pathname, transferBytes: r.transferSize, decodedBytes: r.decodedBodySize, type: r.initiatorType })) };
         });
         const metrics = Object.fromEntries((await client.send('Performance.getMetrics')).metrics.map(m => [m.name, m.value]));
         const counters = await client.send('Memory.getDOMCounters');

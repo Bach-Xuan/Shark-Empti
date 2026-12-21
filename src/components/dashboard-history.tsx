@@ -162,11 +162,13 @@ export function ErrorHistory({ history, lang, t }: Props) {
   const { allErrors, hasMore } = useMemo(() => {
     const allErrors = [];
     for (const session of history) {
-      const topic = studyTopic(session.config, lang, t);
-      const displayDate = formatStoredDate(session.date, lang);
+      let topic: string | undefined;
+      let displayDate: string | undefined;
       for (const [index, item] of session.quizResults.entries()) {
         if (item.isCorrect) continue;
         if (allErrors.length === limit) return { allErrors, hasMore: true };
+        topic ??= studyTopic(session.config, lang, t);
+        displayDate ??= formatStoredDate(session.date, lang);
         allErrors.push({ ...item, errorCategory: mistakeLabel(item, index, session.analysis), topic, displayDate });
       }
     }

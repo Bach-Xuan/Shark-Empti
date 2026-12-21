@@ -103,7 +103,7 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
       </header>
 
       <main className="flex-1 flex items-center justify-center p-4 pt-24 md:pt-32 md:pb-24">
-        <Card className="card-duo hover:translate-y-0 min-w-0 w-full max-w-md p-8 md:p-12 space-y-8 animate-in fade-in duration-500 bg-card">
+        <Card className="card-duo hover:translate-y-0 min-w-0 w-full max-w-md p-8 md:p-12 space-y-8 bg-card">
           <div className="flex flex-col items-center text-center space-y-4">
             <div className="w-20 h-20 md:w-24 md:h-24 bg-primary/10 rounded-[2.5rem] flex items-center justify-center shadow-[0_6px_0_0_var(--duo-shadow)] border-[4px] border-primary/20 animate-bounce-subtle">
               <LogoComponent className="w-12 h-12 md:w-16 md:h-16" />

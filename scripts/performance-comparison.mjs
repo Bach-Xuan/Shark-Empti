@@ -27,10 +27,16 @@ for (const current of after.rows) for (const cache of ['cold', 'warm']) {
     const samples = row.samples.filter(sample => sample.cache === cache);
     if (samples.length !== 5) throw new Error(`Expected five ${cache} samples for ${row.route}`);
     const metrics = {};
-    for (const key of ['ttfbMs', 'lcpMs', 'layoutShift', 'loadMs', 'domContentLoadedMs', 'heapBytes', 'domNodes', 'interactionMs']) {
+    for (const key of ['ttfbMs', 'fcpMs', 'lcpMs', 'layoutShift', 'loadMs', 'domContentLoadedMs', 'heapBytes', 'domNodes', 'interactionMs']) {
       const values = samples.map(s => s[key]).filter(Number.isFinite);
       if (values.length) metrics[key] = { p50: percentile(values, 0.5), p95: percentile(values, 0.95), samples: values.length };
     }
+    const winners = samples.map(sample => sample.candidates.at(-1));
+    metrics.lcpElements = winners.reduce((counts, element) => {
+      const label = element.region + '/' + (element.tag ?? 'unknown');
+      counts[label] = (counts[label] ?? 0) + 1;
+      return counts;
+    }, {});
     metrics.scriptDecodedBytes = { p50: percentile(samples.map(s => s.resources.filter(r => r.type === 'script').reduce((sum, r) => sum + r.decodedBytes, 0)), 0.5) };
     return metrics;
   };
@@ -39,4 +45,9 @@ for (const current of after.rows) for (const cache of ['cold', 'warm']) {
 if (before.rows.length !== after.rows.length) throw new Error('Baseline and current route inventories differ');
 const report = { measuredAt: new Date().toISOString(), baselineBuild: before.buildId, currentBuild: after.buildId, conditions: after.conditions, interpretation: 'Sequential source comparison using one installed dependency graph; cache order is controlled but machine noise remains. Five samples per cell support exploratory distributions, not statistical significance or universal speedup. Authenticated learning flows, device camera and real provider latency are outside this measurement.', rows };
 fs.writeFileSync('reports/performance-comparison.json', JSON.stringify(report, null, 2));
-console.log(JSON.stringify(rows.map(r => ({ route: r.route, cache: r.cache, baselineLoadP50: r.baseline.loadMs.p50, currentLoadP50: r.current.loadMs.p50 })), null, 2));
+console.log(JSON.stringify(rows.map(({ route, cache, baseline, current }) => ({
+  route, cache,
+  baselineLcpP50: baseline.lcpMs.p50, currentLcpP50: current.lcpMs.p50,
+  baselineElements: baseline.lcpElements, currentElements: current.lcpElements,
+  baselineLoadP50: baseline.loadMs.p50, currentLoadP50: current.loadMs.p50,
+})), null, 2));

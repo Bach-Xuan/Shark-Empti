@@ -2,7 +2,7 @@
 
 <strong>SHARK EMPTI · V2.2.0</strong>
 
-This register covers **148 findings**. **146 are resolved and 2 remain open.**
+This register covers **150 findings**. **148 are resolved and 2 remain open.**
 
 See the [product release criteria](PRD.md#release-gates), [system architecture](ARCHITECTURE.md), the [application flow guide](FLOW.md), [technical documentation](TECHNICAL_DOCUMENTATION.md), [validation guide](VALIDATION.md), [verification matrix](VERIFICATION.md), [account operations](ACCOUNT_OPERATIONS.md) and [interface design guide](DESIGN.md) for implementation and verification guidance.
 
@@ -17,7 +17,7 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | **D** | Subsequent defect | 87 | 0 |
 | **N** | Naming and readability | 4 | 0 |
 | **S** | Structure and consistency | 11 | 0 |
-| **P** | Performance opportunity | 21 | 0 |
+| **P** | Performance opportunity | 23 | 0 |
 | **V** | Validation gap | 10 | **2** |
 
 ## UNRESOLVED FINDINGS
@@ -169,6 +169,8 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | P19 | **Quiz feedback and local drafts** repeatedly serialized or copied unchanged large fields during clipping, typing and card flips, delaying interaction. | Resolved | 21 December 2026 |
 | P20 | **Backup reads** fetched the entire pending inventory again when a part filled, multiplying document reads during the bounded maintenance window. | Resolved | 21 December 2026 |
 | P21 | **Initial route layout** reserved too little vertical space while loading Forum and Arena, allowing the footer to displace visible content. | Resolved | 21 December 2026 |
+| P22 | **Forum and Arena first paint** could show the page fallback while optional widgets were loading, delaying the main heading on cold visits. | Resolved | 21 December 2026 |
+| P23 | **Forum search** normalized every loaded post when the list changed, adding work to ordinary browsing and reprocessing earlier pages during pagination. | Resolved | 21 December 2026 |
 | V01 | **WebKit coverage** omitted Firestore transport behavior during authentication and persisted learning flows | Resolved | 18 November 2026 |
 | V02 | **Browser regression coverage** lacked a repeatable way to exercise desktop and touch layouts and check camera startup, permission denial and release. *Native device acceptance is tracked under V10* | Resolved | 18 November 2026 |
 | V03 | Local checks did not distinguish verified build settings from hosted CI, deployed headers and Firestore index readiness | Resolved | 18 November 2026 |

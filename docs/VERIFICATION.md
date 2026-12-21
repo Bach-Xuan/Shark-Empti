@@ -165,6 +165,8 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | P19 | Verify the UTF-8 ceiling, one content write for repeated flips and recovery after a failed envelope switch. | [Test](../tests/learning-drafts.test.tsx) · [Implementation](../src/lib/draft-storage.ts) |
 | P20 | Process 100 large records. Assert the read count, path order and absence of duplicate or missing documents. | [Test](../tests/backup-inventory.test.ts) · [Implementation](../src/lib/jobs/backup.ts) |
 | P21 | Compare cold and warm layout shifts and inspect element geometry with the local browser benchmark. | [Comparison](../scripts/performance-comparison.mjs) · [Browser run](../scripts/browser-performance.mjs) |
+| P22 | Check that the initial heading precedes the footer on Login, Register, Forum and Arena. Inspect first paint and the sequence of LCP candidates on cold and warm visits. | [HTTP smoke](../scripts/production-smoke.mjs) · [Browser run](../scripts/browser-performance.mjs) · [Providers](../src/components/route-providers.tsx) |
+| P23 | Browse without searching, filter by subject, focus and leave a multi-page search, then search across appended and edited rows. Unchanged keys are reused and scheduled work stops on cancellation. | [Test](../tests/learning-contracts.test.ts) · [Search](../src/lib/forum-search.ts) |
 
 ## VALIDATION GAPS
 

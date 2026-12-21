@@ -10,7 +10,7 @@ import { translations } from '@/lib/translations';
 import { arenaRequest } from '@/lib/arena-request';
 import { studyTopic } from '@/lib/subjects';
 import { practiceDraftSchema } from '@/lib/learning-drafts';
-import { forumSearchKey } from '@/lib/forum-search';
+import { filterForumPosts, forumSearchKey, prepareForumSearch } from '@/lib/forum-search';
 import { practiceMistakes } from '@/lib/practice-context';
 import { roadmapTopicId } from '@/lib/roadmap-identity';
 import { validQuestionAnswer } from '@/lib/arena-scoring';
@@ -114,6 +114,43 @@ it('restores compact practice feedback and rejects a stale verdict', () => {
     answers: [], input: '', feedback: { userAnswer: '4', isCorrect: true } };
   expect(practiceDraftSchema.parse(draft).feedback).toEqual({ ...q, ...draft.feedback });
   expect(practiceDraftSchema.safeParse({ ...draft, feedback: { userAnswer: '3', isCorrect: true } }).success).toBe(false);
+});
+
+it('defers Forum text work until needed and reuses unchanged rows across pages', () => {
+  const title = vi.fn(() => 'Đồ thị');
+  const content = vi.fn(() => 'Hàm số');
+  const row = { subject: 'math', get title() { return title(); }, get content() { return content(); } };
+  const rows = [row];
+  expect(filterForumPosts(rows, ' ', 'all')).toBe(rows);
+  expect(filterForumPosts(rows, '', 'math')).toHaveLength(1);
+  expect(filterForumPosts(rows, 'ham', 'arts')).toHaveLength(0);
+  expect(title).not.toHaveBeenCalled();
+  expect(filterForumPosts(rows, 'do thi', 'all')).toHaveLength(1);
+  expect(content).not.toHaveBeenCalled();
+  const edited = { subject: 'math', title: 'Đại số', content: 'Phương trình' };
+  expect(filterForumPosts(rows, 'ham', 'math')).toHaveLength(1);
+  expect(filterForumPosts([...rows, edited], 'ham so', 'math')).toHaveLength(1);
+  expect(title).toHaveBeenCalledTimes(1);
+  expect(content).toHaveBeenCalledTimes(1);
+  expect(filterForumPosts([edited], 'ham', 'all')).toHaveLength(0);
+});
+
+it('cancels scheduled Forum work and only prepares the active subject', () => {
+  vi.useFakeTimers();
+  const title = vi.fn(() => 'Số học');
+  const content = vi.fn(() => 'Hàm số');
+  const post = { subject: 'math', get title() { return title(); }, get content() { return content(); } };
+  const posts = [post, { title: 'Other', subject: 'other', get content(): string { throw new Error('Filtered'); } }];
+  const cancel = prepareForumSearch(posts, 'math');
+  cancel();
+  vi.runAllTimers();
+  expect(title).not.toHaveBeenCalled();
+  prepareForumSearch(posts, 'math');
+  vi.runAllTimers();
+  expect(filterForumPosts(posts, 'ham', 'math')).toHaveLength(1);
+  expect(content).toHaveBeenCalledTimes(1);
+  expect(title).toHaveBeenCalledTimes(1);
+  expect(vi.getTimerCount()).toBe(0);
 });
 
 it('normalizes Vietnamese input and whitespace across loaded posts', () => {
