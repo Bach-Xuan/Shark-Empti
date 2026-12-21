@@ -19,6 +19,15 @@ export function isNonCanonicalZero(value: string) {
   return value !== '0' && /^-?0+(?:[.,]0+)?$/.test(value);
 }
 
+/** Only persisted keys from the former four-slot grammar may be upgraded. */
+export function legacyZero(value: unknown): boolean {
+  return typeof value === 'string' && isShortAnswerDraft(value) && isNonCanonicalZero(value);
+}
+
+export function normalizeStoredKey<T extends { type?: unknown; correct?: unknown }>(item: T): T {
+  return item.type === 'Short Answer' && legacyZero(item.correct) ? { ...item, correct: '0' } : item;
+}
+
 export function parseNumericAnswer(value: string): number | null {
   // A draft may end in a sign or separator. A submitted answer must end in a digit.
   if (!isShortAnswerDraft(value) || !/[0-9]$/.test(value) || isNonCanonicalZero(value)) return null;

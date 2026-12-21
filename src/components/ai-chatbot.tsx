@@ -86,13 +86,18 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
     try {
       const analysis = results?.analysis;
 
+      const errorAnalysis: Record<string, number> = Object.create(null);
+      results?.quizResults.forEach((item, index) => {
+        const category = mistakeLabel(item, index, analysis);
+        if (category) errorAnalysis[category] = (errorAnalysis[category] ?? 0) + 1;
+      });
       const summary = {
         totalQuestions: results?.quizResults?.length || 0,
         correctAnswers: results?.quizResults?.filter(r => r.isCorrect).length || 0,
         incorrectAnswers: results?.quizResults?.filter(r => !r.isCorrect).length || 0,
         ...(analysis?.cognitiveMetrics ? { cognitiveMetrics: analysis.cognitiveMetrics } : {}),
         ...(analysis?.skillEvidence ? { skillEvidence: analysis.skillEvidence } : {}),
-        errorAnalysis: analysis?.errorCategories || {}
+        errorAnalysis
       };
 
       const questions = results?.quizResults?.map((r, index) => ({

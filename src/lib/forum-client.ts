@@ -1,3 +1,4 @@
+import { authenticatedRequest } from './authenticated-request';
 import { browserUuid } from '@/lib/browser-uuid';
 import type { User } from 'firebase/auth';
 
@@ -6,16 +7,8 @@ export async function communityRequest(user: Pick<User, 'getIdToken'>, path: str
   const cancel = () => controller.abort();
   if (signal?.aborted) throw { code: 'APP-UNAVAILABLE', values: {} };
   signal?.addEventListener('abort', cancel, { once: true });
-  const timer = setTimeout(cancel, 30_000);
-  let rejectAbort!: (reason: unknown) => void;
-  const aborted = new Promise<never>((_, reject) => { rejectAbort = reject; });
-  const failAbort = () => rejectAbort({ code: 'APP-UNAVAILABLE', values: {} });
-  controller.signal.addEventListener('abort', failAbort, { once: true });
   try {
-    const token = await Promise.race([user.getIdToken(), aborted]);
-    if (controller.signal.aborted) throw { code: 'APP-UNAVAILABLE', values: {} };
-    const response = await fetch(path, { method, signal: controller.signal, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, ...(method === 'GET' ? {} : { body: JSON.stringify(body) }) });
-    const payload: unknown = await response.json().catch(() => null);
+    const { response, payload } = await authenticatedRequest(controller, () => user.getIdToken(), path, body, method);
     if (!response.ok) {
       const code = payload && typeof payload === 'object' && 'code' in payload && typeof payload.code === 'string' && /^(?:APP|AUTH|FORUM|COMMUNITY)-[A-Z0-9-]{1,60}$/.test(payload.code) ? payload.code : 'APP-REQUEST-FAILED';
       throw { code, status: response.status, message: 'The community request could not be completed.', values: {} };
@@ -26,9 +19,7 @@ export async function communityRequest(user: Pick<User, 'getIdToken'>, path: str
     if (controller.signal.aborted) throw { code: 'APP-UNAVAILABLE', values: {} };
     throw error;
   } finally {
-    clearTimeout(timer);
     signal?.removeEventListener('abort', cancel);
-    controller.signal.removeEventListener('abort', failAbort);
   }
 }
 

@@ -1,4 +1,5 @@
 'use client';
+import { matchesAttempt } from '@/lib/analysis-schema';
 import { jsonBytes } from '@/lib/learning-payload';
 import { LEARNING_LIMITS } from '@/lib/data-limits';
 import { browserUuid } from '@/lib/browser-uuid';
@@ -11,7 +12,7 @@ import { FirestorePermissionError } from '@/firebase/errors';
 import { initialSession, learningSessionReducer, type QuizQuestion } from '@/lib/learning-session';
 import type { Language, QuizAnalysis, QuizConfig, QuizHistoryItem } from '@/lib/types';
 import type { PersonalizedQuizFeedbackOutput } from '@/ai/client-flows';
-import { readDraft, writeDraft, removeDraft, parseWith, sessionDraftSchema } from '@/lib/learning-drafts';
+import { readDraft, writeDraft, removeDraft, restoreQuizSession } from '@/lib/learning-drafts';
 /** Owns session transitions and persistence. A reset invalidates all pending saves.
  * Quiz owns generation/answer feedback UI; navigation owns only non-session sections. */
 export function useLearningSession(user: Pick<User, 'uid' | 'getIdToken'> | null, lang: Language) {
@@ -29,12 +30,16 @@ export function useLearningSession(user: Pick<User, 'uid' | 'getIdToken'> | null
 
   useEffect(() => {
     if (!userId) return;
-    const draft = readDraft(userId, 'quiz-session', parseWith(sessionDraftSchema));
+    const draft = readDraft(userId, 'quiz-session', restoreQuizSession);
     if (draft) {
       saveId.current = draft.id;
       setDraftId(draft.id);
-      if ('completion' in draft) {
-        pendingPayload.current = draft.completion;
+      if (draft.progress) {
+        setDraftAvailable(writeDraft(userId, 'quiz-progress', draft.progress));
+      }
+      if (draft.completion) {
+        const { analysis, ...core } = draft.completion;
+        pendingPayload.current = analysis && !matchesAttempt(core.quizResults, analysis) ? core : draft.completion;
         setRestoredCompletion(draft.completion);
       }
       dispatch({ type: 'start', config: draft.config, questions: draft.questions });
@@ -95,7 +100,7 @@ export function useLearningSession(user: Pick<User, 'uid' | 'getIdToken'> | null
       };
       const withFeedback = { ...payload, analysis: feedback };
       pendingPayload.current = JSON.parse(JSON.stringify(
-        feedback && jsonBytes(withFeedback) <= LEARNING_LIMITS.recordBytes ? withFeedback : payload,
+        feedback && matchesAttempt(payload.quizResults, feedback) && jsonBytes(withFeedback) <= LEARNING_LIMITS.recordBytes ? withFeedback : payload,
       )) as QuizHistoryItem;
     }
     const combined = pendingPayload.current;

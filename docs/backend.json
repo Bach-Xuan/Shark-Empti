@@ -611,15 +611,15 @@
       "method": "PUT",
       "path": "/api/learning/{kind}/{recordId}",
       "authentication": "Owner Firebase bearer token with current consent; account locks and maintenance checked again transactionally",
-      "request": "kind history/flashcards/practice; stable UUID; strict nested payload from learning-records.ts; caller must omit userId, writeFingerprint and server creation metadata",
+      "request": "kind history/flashcards/practice; stable UUID; strict nested payload from learning-records.ts with matching fixed quiz settings and evidence-backed feedback; caller must omit userId, writeFingerprint and server creation metadata",
       "limits": { "bodyBytes": 800000, "payloadBytes": 750000, "items": 50 },
-      "description": "Canonical fingerprint and count/byte admission commit with creation. Unchanged retry returns 200 without another business-write reservation; creation returns 201; changed payload or occupied legacy ID returns 409. Native history Timestamp preserves submitted completion milliseconds; Flashcard/Practice creation uses server Timestamp. Provisional learning-traffic 180/user and 1800/global per minute; learning-write 120/user and 1200/global per hour with 24/240 MB byte ceilings."
+      "description": "Canonical fingerprint and count/byte admission commit with creation. Unchanged retry returns 200 without another business-write reservation; creation returns 201; an equivalent compact Practice retry matches the reconstructed legacy fingerprint using either rounding order. A changed result or unverifiable occupied ID returns 409. Native history Timestamp preserves submitted completion milliseconds; Flashcard/Practice creation uses server Timestamp. Provisional learning-traffic 180/user and 1800/global per minute; learning-write 120/user and 1200/global per hour with 24/240 MB byte ceilings."
     },
     "historyFeedback": {
       "method": "PATCH",
       "path": "/api/learning/history/{recordId}",
       "authentication": "Owner Firebase bearer token with current consent and transactional write-barrier checks",
-      "request": "Strict bounded analysis, topicEn and topicVi; legacy document IDs supported",
+      "request": "Strict bounded analysis with indexed mistakes, matching totals and skillEvidence, topicEn and topicVi; legacy document IDs supported",
       "description": "Validates existing history core; preserves completion, answers, creation fingerprint and unknown configuration fields. Identical replay is a no-op. Traffic/business budgets apply."
     },
     "arenaCreate": {
@@ -659,7 +659,7 @@
       "limits": {
         "body": "4096 UTF-8 bytes"
       },
-      "description": "Returns prompts without keys, startedAtMs and serverNowMs for elapsed time. Creation, start and submit each have a 30-second client deadline. Replay and distinct IDs preserve the first eligible clock; sessions are user/exam-bound, fingerprinted and logically expire after 24 hours."
+      "description": "Returns prompts without keys, startedAtMs and serverNowMs for elapsed time. Creation, start and submit each have a 30-second client deadline. Replay preserves the original clock. A new request shares the eligible clock until the deadline, then starts unranked practice with a fresh clock. The five-second submission allowance does not reopen eligibility. Older four-slot zero keys retain their original fingerprint and grade against canonical zero. All sessions are user/exam-bound, fingerprinted and logically expire after 24 hours."
     },
     "arenaSubmit": {
       "clientRecovery": "Same-tab drafts retain the request UUID, answers, date and language before submission. After a lost response, resuming replays that payload directly to submit and reads the canonical review.",
@@ -824,7 +824,7 @@
       "authority": "src/lib/jobs/types.ts, store.ts, queue.ts, worker.ts; owner API or exact raw-body QStash signature; minimal read-only deletion receipt",
       "admission": "Authenticated creation/list/status/download use account-traffic before private work; read controls retain consent/lock/maintenance exceptions. Receipt-only status validates a 43-character base64url HMAC before database work and charges account-receipt_global before the job lookup, without persisting a credential identifier or requiring Auth. Capacities/refill follow request-budget.ts; authentication/admission cost and edge protection remain separate.",
       "documentation": "ACCOUNT_OPERATIONS.md",
-      "backupCheckpoint": { "maxPages": 12, "maxPaths": 100, "maxPendingCollections": 2000, "maxSuspendedTokens": 100, "maxSerializedBytes": 750000, "windowMs": 300000, "onConfirmedInterruption": "Fail an active snapshot and release only its own write barrier." },
+      "backupCheckpoint": { "maxPages": 12, "maxPaths": 100, "initialReadBatch": 10, "maxReadBatch": 25, "pendingBatchHint": "cursor.readBatch", "maxPendingCollections": 2000, "maxSuspendedTokens": 100, "maxSerializedBytes": 750000, "windowMs": 300000, "onConfirmedInterruption": "Fail an active snapshot and release only its own write barrier." },
       "deletionRecovery": "After the cause of failure is addressed, a recently authenticated owner can explicitly confirm the deletion again. The matching deletion lock and journal identify the existing checkpoint and receipt. A public receipt grants status access only.",
       "clientRecovery": "Serial read-only status polling: 12-second active/15-minute quota intervals; 30-second owner and 15-second public-receipt deadlines; four transient retries after 5/15/30/60 seconds, then pause. Hidden tabs suspend reads; online/visible focus can resume with a five-second minimum interval. Terminal/unavailable and permanent denial/protocol results stop automatic checks. Auth rejection may use a currently held minimal receipt; 429 does not use that fallback. File/request generations prevent stale replacement. No job mutation is replayed automatically.",
       "artifactIntegrity": "Ciphertext and plaintext SHA-256; manifest JSON filenames match downloads; native private-prefix version cleanup is bounded and includes uncheckpointed uploads.",
@@ -982,7 +982,7 @@
     "shark.account-deletion-receipt": "Essential minimal read-only deletion receipt; no UID/content in receipt payload; server access expires seven days after completion."
   },
   "sessionStorage": {
-    "shark:draft:v1:{uid}:{kind}": "Validated same-tab Quiz/Practice/Flashcard/Arena checkpoints; 24-hour logical inactivity expiry, max 1 MB per key, removed on owner change/sign-out or explicit discard/completion. A pending Quiz save stores its complete frozen creation payload once, preserving date/locale/feedback across reload and superseding older progress without regeneration. Practice stores each question once. Unsaved decks retain the original record ID and source. Arena session and progress keys include the exam ID. No cross-device guarantee."
+    "shark:draft:v1:{uid}:{kind}": "Validated same-tab Quiz/Practice/Flashcard/Arena checkpoints; 24-hour logical inactivity expiry, max 1,000,000 bytes for the active envelope and referenced content, removed on owner change/sign-out or explicit discard/completion. A pending Quiz save stores its complete frozen creation payload once, preserving date/locale/feedback across reload and superseding older progress without regeneration. Progress envelopes reference one of two owner-scoped content slots (content:0:{kind} or content:1:{kind}) for unchanged answers, questions or cards. Legacy inline drafts remain readable. Obsolete zero answers require re-entry. Later valid answers retain their indices. Practice stores each question once. Unsaved decks retain the original record ID and source. Arena session and progress keys include the exam ID. No cross-device guarantee."
   },
   "x-derived-data": {
     "description": "Calendar month grouping derives from users/{uid}/activity/main.activeDays. Roadmap checks and language/theme use localStorage, not these collections. Locale/theme also use the essential validated preference cookie; server and client start from the same valid cookie when present."

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { canonicalJson } from '@/lib/canonical-json';
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { Timestamp } from 'firebase-admin/firestore';
 vi.mock('server-only', () => ({}));
@@ -9,7 +11,7 @@ import { history, assessed as analysis } from '../fixtures/quiz';
 let uid: string, token: string, otherUid: string, otherToken: string;
 const question = { question: '2+2?', correct: '4', explanation: 'Addition', type: 'Multiple Choice', options: ['4', '3', '2', '1'] };
 const bodies = {
-  history: { ...history, schemaVersion: 2 },
+  history: { ...history, schemaVersion: 2, analysis },
   flashcards: { sourceType: 'manual', sourceValue: 'Addition', cards: [{ front: '2+2?', back: '4' }] },
   practice: { concept: 'Addition', questions: [question], userAnswers: [{ ...question, userAnswer: '4', isCorrect: true }], score: 100 },
 };
@@ -71,7 +73,7 @@ it('requires a single zero in Quiz and both Practice formats before consuming th
 it('saves four-slot decimal answers with equivalent separators for Quiz and Practice', async () => {
   const short = { ...question, question: '2.5 - 4?', options: undefined, type: 'Short Answer', correct: '-1.5' };
   const response = { ...short, userAnswer: '-1,5', isCorrect: true };
-  const record = { ...bodies.history, quizResults: [{ ...response, difficulty: 'Recognition', timeTakenSeconds: 2 }] };
+  const record = { ...bodies.history, config: { ...history.config, type: 'Short Answer' }, quizResults: [{ ...response, difficulty: 'Recognition', timeTakenSeconds: 2 }] };
   const practice = { ...bodies.practice, questions: [short], userAnswers: [response], score: 100 };
   expect((await PUT(request(record), context('history', crypto.randomUUID()))).status).toBe(201);
   expect((await PUT(request(practice), context('practice', crypto.randomUUID()))).status).toBe(201);
@@ -79,7 +81,7 @@ it('saves four-slot decimal answers with equivalent separators for Quiz and Prac
 it.each(['four', '.5', ',5', '-.25', '-,25', '1-2', '0.-5', '4.', '4,.0', '-1.25', '+4', '00004', '-1000', '-'])('denies invalid short answer %s in personal history and practice', async userAnswer => {
   const short = { ...question, options: undefined, type: 'Short Answer' };
   const response = { ...short, userAnswer, isCorrect: false };
-  const record = { ...bodies.history, quizResults: [{ ...response, difficulty: 'Recognition', timeTakenSeconds: 2 }] };
+  const record = { ...bodies.history, config: { ...history.config, type: 'Short Answer' }, quizResults: [{ ...response, difficulty: 'Recognition', timeTakenSeconds: 2 }] };
   expect((await PUT(request(record), context('history', crypto.randomUUID()))).status).toBe(400);
   const practice = { ...bodies.practice, questions: [short], userAnswers: [response], score: 0 };
   expect((await PUT(request(practice), context('practice', crypto.randomUUID()))).status).toBe(400);
@@ -164,4 +166,37 @@ it('reserves the last write allowance atomically across owners and leaves reject
   expect(results.map(response => response.status).sort()).toEqual([201, 429]);
   const saved = await Promise.all([uid, otherUid].map(owner => db.collection(`users/${owner}/history`).get()));
   expect(saved.reduce((sum, page) => sum + page.size, 0)).toBe(1);
+});
+
+it('accepts the same legacy Practice under compact replay without overwriting it', async () => {
+  const id = crypto.randomUUID(), ctx = context('practice', id);
+  expect((await PUT(request(bodies.practice), ctx)).status).toBe(201);
+  const compact = { ...bodies.practice, schemaVersion: 2, userAnswers: [{ userAnswer: '4', isCorrect: true }] };
+  expect((await PUT(request(compact), ctx)).status).toBe(200);
+  expect((await PUT(request({ ...compact, userAnswers: [{ userAnswer: '3', isCorrect: false }], score: 0 }), ctx)).status).toBe(409);
+  expect((await getAdminDb().doc(`users/${uid}/practice/${id}`).get()).get('userAnswers')).toEqual(bodies.practice.userAnswers);
+});
+
+it('requires fixed settings, evidence and consistent item labels on new history writes', async () => {
+  const missed = { ...history.quizResults[0], userAnswer: '3', isCorrect: false, errorCategory: 'Concept Error' };
+  const mismatched = { ...analysis, mistakes: [{ questionIndex: 0, category: 'Reasoning Error' }], errorCategories: { 'Reasoning Error': 1 } };
+  for (const change of [
+    { config: { ...history.config, difficulty: 'Master' } },
+    { config: { ...history.config, type: 'Short Answer' } },
+    { analysis: history.analysis },
+    { quizResults: [missed], analysis: mismatched },
+  ]) expect((await PUT(request({ ...bodies.history, ...change }), context('history', crypto.randomUUID()))).status).toBe(400);
+});
+
+it('recognizes the former 23/40 fingerprint without rewriting a historical percentage', async () => {
+  const id = crypto.randomUUID();
+  const ref = getAdminDb().doc(`users/${uid}/practice/${id}`);
+  const questions = Array(40).fill(question);
+  const userAnswers = questions.map((_, i) => ({ userAnswer: i < 23 ? '4' : '3', isCorrect: i < 23 }));
+  const original = { concept: 'Math', questions, userAnswers: userAnswers.map(answer => ({ ...question, ...answer })), score: 57 };
+  const writeFingerprint = createHash('sha256').update(canonicalJson([uid, 'practice', id, original])).digest('hex');
+  await ref.set({ ...original, userId: uid, writeFingerprint, createdAt: Timestamp.now() });
+  const replay = { ...original, schemaVersion: 2, userAnswers, score: 58 };
+  expect((await PUT(request(replay), context('practice', id))).status).toBe(200);
+  expect((await ref.get()).get('score')).toBe(57);
 });

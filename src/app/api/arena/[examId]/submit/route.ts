@@ -38,7 +38,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       const parsed = readArenaExam(examId, exam.data());
       if (!parsed || parsed.schemaVersion !== 2 || parsed.totalAttempts >= Number.MAX_SAFE_INTEGER) throw new ApiError('ARENA-LEGACY-EXAM', 409, 'This exam needs a secure migration.');
       const key = await transaction.get(adminDb.collection('_arenaAnswerKeys').doc(examId));
-      const questions = readArenaKey(key.data(), parsed.authorId, Number(parsed.config.numQuestions));
+      const { questions, examFingerprint } = readArenaKey(key.data(), parsed.authorId, Number(parsed.config.numQuestions));
       if (questions.length !== payload.answers!.length) throw new ApiError('APP-INVALID-INPUT', 400, 'Answers do not match this exam.');
 
       const sessionRef = adminDb.collection('_arenaSessions').doc(arenaSessionId(uid, examId, payload.requestId));
@@ -47,7 +47,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       if (!timing || timing.protocolVersion !== 2 || timing.uid !== uid || timing.examId !== examId
         || !Number.isSafeInteger(timing.startedAtMs) || receivedAt < timing.startedAtMs
         || receivedAt - timing.startedAtMs >= ARENA_SESSION_TTL_MS
-        || timing.examFingerprint !== arenaFingerprint(questions)) {
+        || timing.examFingerprint !== examFingerprint) {
         throw new ApiError('APP-REQUEST-CONFLICT', 409, 'Start a new attempt before submitting.');
       }
       const answerFingerprint = arenaFingerprint(payload.answers);
@@ -96,7 +96,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return result;
     });
     const key = await adminDb.collection('_arenaAnswerKeys').doc(examId).get();
-    const questions = readArenaKey(key.data(), key.get('authorId'), payload.answers.length);
+    const { questions } = readArenaKey(key.data(), key.get('authorId'), payload.answers.length);
     // The receipt/session stores only the compact result, not a duplicate answer bank.
     if (!Array.isArray(questions) || questions.length !== payload.answers.length) throw new ApiError('ARENA-REVIEW-UNAVAILABLE', 503, 'Your result was saved; retry the same submission to recover review.');
     const reviewResults = questions.map((question, index) => {

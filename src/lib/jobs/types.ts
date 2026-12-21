@@ -15,7 +15,7 @@ export const jobMessageSchema = z.object({
 export type JobMessage = z.infer<typeof jobMessageSchema>;
 
 export type Artifact = { fileId: string; name: string; bytes: number; sha256: string; plaintextSha256: string; records: number; expiresAtMs: number };
-export type JobCursor = { phase: number; after?: string; collections?: string[]; collectionIndex?: number; pending?: string[]; resumes?: { path: string; token: string }[] };
+export type JobCursor = { phase: number; after?: string; collections?: string[]; collectionIndex?: number; pending?: string[]; readBatch?: number; resumes?: { path: string; token: string }[] };
 export type StepResult = { cursor: JobCursor; processed: number; artifact?: Artifact; complete?: boolean };
 export type JobRecord = {
   kind: JobKind; ownerUid?: string; status: JobStatus; environment: JobMessage['environment'];
@@ -46,6 +46,7 @@ const artifactSchema = z.object({ fileId: z.string().min(1).max(200), name: z.st
 export const jobRecordSchema = z.object({
   kind: z.enum(jobKinds), ownerUid: z.string().min(1).max(128).optional(), status: z.enum(jobStatuses), environment: z.enum(['staging', 'production', 'test']),
   cursor: z.object({
+    readBatch: z.number().int().min(1).max(25).optional(),
     resumes: z.array(z.object({ path: z.string().max(6000), token: z.string().max(6000) })).max(100).optional(),
     phase: z.number().int().nonnegative(), after: z.string().max(6000).optional(), collections: z.array(z.string().max(6000)).max(2000).optional(), collectionIndex: z.number().int().nonnegative().optional(), pending: z.array(z.string().max(6000)).max(100).optional() }),
   artifacts: z.array(artifactSchema).max(5000), processed: z.number().int().nonnegative(), receiptHash: z.string().regex(/^[a-f0-9]{64}$/).optional(),

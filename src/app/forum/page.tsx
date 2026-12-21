@@ -13,7 +13,7 @@ import { COMMUNITY_PRIVACY_VERSION, PUBLIC_FORUM_COLLECTION } from '@/lib/commun
 import { useForumReactions } from '@/hooks/use-forum-reactions';
 import { ForumReactionButton } from '@/components/forum-reaction-button';
 import { ReactionStatus } from '@/components/reaction-status';
-import { deleteForumPost, communityRequest, mutateForum } from '@/lib/forum-client';
+import { deleteForumPost, communityRequest } from '@/lib/forum-client';
 import { isDocumentId } from '@/lib/document-id';
 import { uiMessage } from '@/lib/i18n';
 import { publicAuthorName } from '@/lib/i18n/public';
@@ -69,7 +69,6 @@ import { ForumPost } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import {
 collection,
-doc,
 orderBy,
 query,
 where
@@ -92,12 +91,12 @@ Trash2
 import { useMemo, useRef, useState } from 'react';
 
 import { LatexQuickToolbar } from '@/components/latex-toolbar';
-import { useMutation } from '@/hooks/use-mutation';
+import { useForumMutation } from '@/hooks/use-forum-mutation';
 
 export default function ForumPage() {
   const { user, loading: authLoading } = useUser();
   const db = useFirestore();
-  const mutation = useMutation();
+  const mutation = useForumMutation();
 
   const { toast } = useToast();
 
@@ -141,23 +140,17 @@ export default function ForumPage() {
 
   const subjectsList = subjectOptions(t);
 
+  const searchIndex = useMemo(() => posts.map(post => ({
+    post, title: forumSearchKey(post.title), content: forumSearchKey(post.content),
+  })), [posts]);
   const filteredPosts = useMemo(() => {
-    let result = posts;
-
-    if (filterSubject !== 'all') {
-      result = result.filter(post => post.subject === filterSubject);
-    }
-
-    const lowerQuery = forumSearchKey(searchQuery);
-    if (lowerQuery) {
-      result = result.filter(post =>
-        forumSearchKey(post.title).includes(lowerQuery) ||
-        forumSearchKey(post.content).includes(lowerQuery)
-      );
-    }
-
-    return result;
-  }, [posts, searchQuery, filterSubject]);
+    const term = forumSearchKey(searchQuery);
+    if (!term && filterSubject === 'all') return posts;
+    return searchIndex.filter(({ post, title, content }) =>
+      (filterSubject === 'all' || post.subject === filterSubject)
+      && (!term || title.includes(term) || content.includes(term))
+    ).map(row => row.post);
+  }, [posts, searchIndex, searchQuery, filterSubject]);
 
   const handleCreatePost = async () => {
     if (publishing.current) return;
@@ -205,16 +198,13 @@ export default function ForumPage() {
     if (!user || !db || !editingPost) return;
     if (!newTitle.trim() || !newContent.trim()) return;
 
-    const postRef = doc(db, 'posts', editingPost.id);
     const updateData = {
       title: newTitle,
       content: newContent,
       subject: newSubject,
     };
 
-    const result = await mutation.run(() => mutateForum(user, editingPost.id, { action: 'edit-post', ...updateData }), cause => {
-      errorEmitter.emit('permission-error', new FirestorePermissionError({ path: postRef.path, operation: 'update', requestResourceData: updateData }, cause));
-    });
+    const result = await mutation.changePost(user, editingPost.id, updateData);
     if (result.ok) { setEditingPost(null);
         toast({ title: uiMessage(lang, "forum.updated_successfully") });
         setNewTitle("");
@@ -228,10 +218,7 @@ export default function ForumPage() {
   const handleDeletePost = async () => {
     if (!user || !db || !postToDelete) return;
 
-    const postRef = doc(db, 'posts', postToDelete.id);
-    const result = await mutation.run(() => deleteForumPost(user, postToDelete.id), cause => {
-      errorEmitter.emit('permission-error', new FirestorePermissionError({ path: postRef.path, operation: 'delete' }, cause));
-    });
+    const result = await mutation.changePost(user, postToDelete.id, null);
     if (result.ok) { setPostToDelete(null);
         toast({ title: uiMessage(lang, "forum.post_deleted") });
 

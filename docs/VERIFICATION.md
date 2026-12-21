@@ -112,7 +112,13 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | D78 | Select a non-default topic, change language and generate a deck. Change language again before retrying the save and compare the record ID and body. | [Playground](../tests/playground.test.tsx) · [Flashcards](../src/components/playground/flashcard-game.tsx) |
 | D79 | Submit only `0` for zero. Keep `-0` editable for `-0,5`. Reject invalid keys, completed drafts and writes without consuming the attempt. | [Input](../tests/numeric-answer.test.tsx) · [AI](../tests/ai-flows.test.ts) · [drafts](../tests/learning-drafts.test.tsx) · [writes](../tests/integration/learning-writes.test.ts) · [Arena](../tests/integration/api.test.ts) |
 | D80 | Check every score for 1–50 questions. Resume Practice at 23/40 and confirm that both the archive and result show 58%. Replay an older Arena receipt at its original score. | [Scoring](../tests/arena-scoring.test.ts) · [Practice](../tests/playground.test.tsx) · [review](../tests/result-feedback-recovery.test.tsx) |
-| D81 | Expand an attempt, prepend a newer row and refresh the original object. Verify that the same ID remains expanded and that removing it leaves other rows closed. | [Dashboard](../tests/dashboard-roadmap.test.tsx) · [history view](../src/components/dashboard-view.tsx) |
+| D81 | Expand an attempt, prepend a newer row and refresh the original object. Verify that the same ID remains expanded and that removing it leaves other rows closed. | [Dashboard](../tests/dashboard-roadmap.test.tsx) · [history view](../src/components/dashboard-history.tsx) |
+| D82 | Reopen the first obsolete zero, reload again and verify that later valid positions survive without resubmitting the obsolete answer. | [Test](../tests/learning-drafts.test.tsx) · [Implementation](../src/lib/learning-drafts.ts) |
+| D83 | Read the original key, submit only canonical zero and verify the stored spelling and original session identity. | [Test](../tests/integration/api.test.ts) · [Implementation](../src/lib/arena-keys.ts) |
+| D84 | Replay a full write in compact form under the same UUID. Reject changed answers and preserve the original document. | [Test](../tests/integration/learning-writes.test.ts) · [Implementation](../src/app/api/learning/[kind]/[recordId]/route.ts) |
+| D85 | Reject a different fixed level or format, missing skill evidence and mismatched mistake labels. Keep older history readable. | [Test](../tests/integration/learning-writes.test.ts) · [Implementation](../src/lib/learning-records.ts) |
+| D86 | Replay the same request after expiry, then use a fresh UUID. Confirm a full practice clock, no ranking and no coins. | [Test](../tests/integration/api.test.ts) · [Implementation](../src/app/api/arena/[examId]/start/route.ts) |
+| D87 | Compare answer surfaces in both themes and enter `-0.5` without moving the submit button or submitting an incomplete zero. | [Test](../tests/numeric-answer.test.tsx) · [Implementation](../src/components/dashboard-history.tsx) |
 
 ## CODE QUALITY
 
@@ -121,6 +127,7 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | N01 | Check module ownership and import references against the maintained source tree. | [check-maintenance.mjs](../scripts/check-maintenance.mjs) |
 | N02 | Separate persisted records, recoverable drafts and invalid configurations. | [history-schema](../tests/history-schema.test.ts) · [learning-drafts](../tests/learning-drafts.test.tsx) |
 | N03 | Check import declarations, ignored artifacts and compiler scope. | [check-maintenance.mjs](../scripts/check-maintenance.mjs) |
+| N04 | Compare the served icon with the App Router file and check the icon link in each budgeted route. | [Test](../tests/maintenance.test.ts) · [Implementation](../scripts/production-smoke.mjs) |
 | S01 | Verify independent camera lifecycle and report rendering responsibilities. | [focus-tracker-widget](../tests/focus-tracker-widget.test.tsx) · [profile-report](../tests/profile-report.test.tsx) |
 | S02 | Apply shared error, time and preference semantics. | [app-error](../tests/app-error.test.ts) · [date-format](../tests/date-format.test.ts) · [preferences](../tests/preferences.test.tsx) |
 | S03 | Keep one active session transition and discard stale completions. | [learning-session](../tests/learning-session.test.ts) · [quiz-lifecycle](../tests/quiz-lifecycle.test.tsx) |
@@ -131,6 +138,7 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | S08 | Check caption sizing, chart labels and keyboard card controls in narrow layouts. | [playground.test.tsx](../tests/playground.test.tsx) · [tailwind.config.mts](../tailwind.config.mts) |
 | S09 | Check both commands under the same workflow condition. Verify fresh target and deletion counts separately. | [restore-recovery.ts](../scripts/restore-recovery.ts) · [ci.yml](../.github/workflows/ci.yml) |
 | S10 | Compare the report digest and policy with current inputs before relying on an advisory result. | [maintenance.test.ts](../tests/maintenance.test.ts) · [check-maintenance.mjs](../scripts/check-maintenance.mjs) |
+| S11 | Stall token, request and body promises. Verify cancellation, timeout cleanup and the existing retry classification. | [Test](../tests/forum-client.test.ts) · [Implementation](../src/lib/authenticated-request.ts) |
 
 ## PERFORMANCE
 
@@ -151,6 +159,12 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | P13 | Fit 50 multilingual rows in the byte budget. Preserve verdicts and flag shortened evidence. | [learning-contracts.test.ts](../tests/learning-contracts.test.ts) · [learning-payload.ts](../src/lib/learning-payload.ts) |
 | P14 | Read compact and unversioned answers, restore feedback and reject a stale verdict. | [learning-contracts.test.ts](../tests/learning-contracts.test.ts) · [learning-drafts.ts](../src/lib/learning-drafts.ts) |
 | P15 | Pack small pages, drain pending paths and restore the correct parent token after processing children. | [backup-inventory.test.ts](../tests/backup-inventory.test.ts) · [backup.ts](../src/lib/jobs/backup.ts) |
+| P16 | Keep both dialogs closed, open the error list, then request the next batch and check the expanded attempt identity. | [Test](../tests/dashboard-roadmap.test.tsx) · [Implementation](../src/components/dashboard-history.tsx) |
+| P17 | Check chronological ordering, equal timestamps and language-specific dates after switching languages. | [Ordering](../tests/learning-contracts.test.ts) · [Dates](../tests/date-format.test.ts) · [Implementation](../src/lib/date-format.ts) |
+| P18 | Search with and without Vietnamese marks, change the subject and refresh the loaded posts. | [Test](../tests/learning-contracts.test.ts) · [Implementation](../src/app/forum/page.tsx) |
+| P19 | Verify the UTF-8 ceiling, one content write for repeated flips and recovery after a failed envelope switch. | [Test](../tests/learning-drafts.test.tsx) · [Implementation](../src/lib/draft-storage.ts) |
+| P20 | Process 100 large records. Assert the read count, path order and absence of duplicate or missing documents. | [Test](../tests/backup-inventory.test.ts) · [Implementation](../src/lib/jobs/backup.ts) |
+| P21 | Compare cold and warm layout shifts and inspect element geometry with the local browser benchmark. | [Comparison](../scripts/performance-comparison.mjs) · [Browser run](../scripts/browser-performance.mjs) |
 
 ## VALIDATION GAPS
 

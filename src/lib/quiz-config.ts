@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import type { QuizConfig } from './types';
-export type QuizConfigDraft = QuizConfig;
+/** Mixed is a selection mode. A fixed choice must match every generated item. */
+export function matchesQuizConfig(config: { type: string; difficulty: string }, item: { type: string; difficulty: string }) {
+  return (config.type === 'Mixed' || item.type === config.type)
+    && (config.difficulty === 'Mixed' || item.difficulty === config.difficulty);
+}
+
 // Keep the range already offered by Setup and supported by stored Arena exams.
 export const QUIZ_LIMITS = { questions: 50, minutes: 999 } as const;
 

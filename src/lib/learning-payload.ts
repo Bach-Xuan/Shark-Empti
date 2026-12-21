@@ -3,7 +3,8 @@ import { AI_IO_LIMITS } from '@/ai/config/limits';
 import { LEARNING_LIMITS } from './data-limits';
 import { isTimeout } from './mistakes';
 
-export const jsonBytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).byteLength;
+const encoder = new TextEncoder();
+export const jsonBytes = (value: unknown) => encoder.encode(JSON.stringify(value)).byteLength;
 
 // Keep every verdict and its position. Drop explanations before abbreviating evidence.
 export function feedbackInput({ originalTopic, quizResults }: PersonalizedQuizFeedbackInput) {
@@ -12,11 +13,19 @@ export function feedbackInput({ originalTopic, quizResults }: PersonalizedQuizFe
     return { question, correct, userAnswer, isCorrect, timeTakenSeconds, explanation, type, difficulty, timedOut: isTimeout(item) };
   });
   const fits = (rows: typeof compact) => jsonBytes({ originalTopic, quizResults: rows }) <= AI_IO_LIMITS.feedbackInputBytes;
-  if (fits(compact)) return { originalTopic, quizResults: compact };
+  // UTF-8 JSON cannot be shorter than its unescaped string fields.
+  const minimum = compact.reduce((n, row) => n + row.question.length + row.correct.length + row.userAnswer.length, 0);
+  const fullMinimum = compact.reduce((n, row) => n + row.explanation.length, minimum);
+  if (fullMinimum <= AI_IO_LIMITS.feedbackInputBytes && fits(compact)) return { originalTopic, quizResults: compact };
   const stripped = compact.map(item => ({ ...item, explanation: '' }));
-  if (fits(stripped)) return { originalTopic, quizResults: stripped };
+  if (minimum <= AI_IO_LIMITS.feedbackInputBytes && fits(stripped)) return { originalTopic, quizResults: stripped };
   for (let length = 512; length >= 16; length /= 2) {
-    const clip = (text: string) => Array.from(text).slice(0, length).join('');
+    const clip = (text: string) => {
+      if (text.length <= length) return text;
+      let end = 0;
+      for (let i = 0; i < length && end < text.length; i++) end += text.codePointAt(end)! > 0xffff ? 2 : 1;
+      return text.slice(0, end);
+    };
     const rows = stripped.map(item => {
       const question = clip(item.question), correct = clip(item.correct), userAnswer = clip(item.userAnswer);
       return { ...item, question, correct, userAnswer,

@@ -17,3 +17,16 @@ it('falls back safely for non-JSON and untrusted codes', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, json: async () => ({ code: 'raw/private' }) }));
   await expect(deleteForumPost({ getIdToken: async () => 'token' }, 'post')).rejects.toMatchObject({ code: 'APP-REQUEST-FAILED' });
 });
+
+it.each(['token', 'headers', 'body'])('ends stalled %s without depending on fetch cancellation', async stage => {
+  vi.useFakeTimers();
+  try {
+    const stall = () => new Promise<never>(() => {});
+    vi.stubGlobal('fetch', stage === 'headers' ? stall : vi.fn().mockResolvedValue({ ok: true, json: stall }));
+    const result = communityRequest({ getIdToken: stage === 'token' ? stall : async () => 'token' }, '/api/forum', {});
+    const failed = expect(result).rejects.toMatchObject({ code: 'APP-UNAVAILABLE' });
+    await vi.advanceTimersByTimeAsync(30_000);
+    await failed;
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { vi.useRealTimers(); }
+});

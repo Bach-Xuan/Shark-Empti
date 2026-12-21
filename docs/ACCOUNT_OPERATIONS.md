@@ -115,6 +115,10 @@ AI/session lifetime is 24 hours; request receipts seven days; export processing 
 
 ## BACKUP AND ISOLATED RESTORE
 
+**Read budget.** The [Firestore backup worker](../src/lib/jobs/backup.ts) inventories up to **100 paths** across at most **12 pages** per checkpoint. It starts with ten document reads and adjusts subsequent batches to the remaining part budget, up to 25 at a time. Only consumed paths advance the cursor. A pending page retains its batch hint and parent tokens. Missing parents still require descendant discovery.
+
+Monitor document reads, part count and time inside the **five-minute** maintenance window separately. The [large-record regression](../tests/backup-inventory.test.ts) measures requested reads against a fixture. Use the [restore acceptance checks](VALIDATION.md#v09-recovery-time) for hosted timing evidence.
+
 The scheduler reserves four internal delivery credits per dispatch, covering the first send and up to three retries. The credit transaction and the worker both check the job's processing deadline. The sweep moves overdue backups and exports into terminal cleanup and gives due deletions first access to the five dispatch slots. Unfinished deletions remain eligible after the original deadline. Provider billing is measured separately. Deploy the account-job indexes alongside the scheduler. The expiry query combines two job kinds with three pending states, yielding six of the 30 disjunctions supported in Firestore Standard edition. [Firestore query limits](https://firebase.google.com/docs/firestore/query-data/queries#limits_on_or_queries)
 
 When `ACCOUNT_BACKUPS_ENABLED=true`, an hourly sweep creates a daily encrypted backup. A five-minute write barrier blocks business writes while Firestore and Google Auth/claims are captured; its final checkpoint/release is atomic, and expiry invalidates the backup. Freeze operator changes to Auth, claims, Rules and stored data. Auth and Firestore lack a cross-service atomic Spark snapshot; assess consistency at scale.

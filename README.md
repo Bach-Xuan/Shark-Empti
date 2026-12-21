@@ -72,6 +72,8 @@ The [CI matrix](docs/VALIDATION.md#prerequisites-and-isolation) distinguishes pu
 
 Authenticated account-data controls at `/account/data` remain accessible without renewed learning-policy acceptance or profile provisioning. Learning and community operations require explicit current acknowledgement through the server; age eligibility remains self-declared. Export/deletion services must be configured separately.
 
+[Same-tab recovery](docs/FLOW.md#leaving-returning-and-retrying) preserves valid answers when an older draft needs correction. Dashboard loads detailed review lists on demand. After a timed Arena challenge expires, a new attempt is available for unranked practice.
+
 Quiz, Flashcard and Practice saves use authenticated, schema-validated APIs with stable retry identity and count/byte admission. Profile, notes and activity SDK writes have bounded Rules; owner legacy reads and explicit record deletion remain available. Client/server/Rules changes require a coordinated rollout; see [configuration](docs/CONFIGURATION.md#learning-write-validation-rollout).
 
 The interface supports Vietnamese and English; preferences persist between pages and tabs. Camera access requires HTTPS or localhost and explicit permission. The academic report loads learning history when the learner opens its selection dialog. Lists expose 50 records per page. Client-side search and statistics reflect the exposed records. Quiz history uses one Firestore Timestamp query. Complete and verify the [timestamp migration](docs/CONFIGURATION.md#timestamp-migration) before deploying this reader.

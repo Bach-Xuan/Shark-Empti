@@ -100,7 +100,7 @@ export default function FlashcardGame({ t, lang, weakPoints, history = [], histo
   const draft = useLearningDraft(user?.uid, 'flashcards', draftValue, parseWith(flashcardDraftSchema), value => {
     setArchive(value.archive);
     setDeckTopic(value.topic); setCards(value.cards); setCurrentIndex(value.index); setIsFlipped(value.flipped);
-  });
+  }, 'cards');
   const discard = () => {
     const confirmed = archive ? window.confirm(lang === 'vi'
       ? 'Chưa xác nhận lưu bộ thẻ. Bỏ bản nháp và dừng thử lưu?'

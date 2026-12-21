@@ -27,7 +27,8 @@ export function RouteSkeleton({ view, onRetry }: { view?: SkeletonView; onRetry?
     return () => clearTimeout(timer);
   }, [destination, attempt]);
   const cards = destination === 'dashboard' ? 3 : destination === 'auth' ? 1 : 2;
-  return <div className="mx-auto min-h-[70vh] w-full max-w-6xl space-y-8 px-4 py-6 md:px-8" aria-busy={!stalled}>
+  const fullHeight = destination === 'forum' || destination === 'arena' || destination === 'auth';
+  return <div className={`mx-auto w-full max-w-6xl space-y-8 px-4 py-6 md:px-8 ${fullHeight ? 'min-h-screen' : 'min-h-[70vh]'}`} aria-busy={!stalled}>
     <div role={stalled ? 'alert' : 'status'} className="flex flex-wrap items-center gap-3 text-primary">
       <Logo className="h-6 w-6" /><span className="font-headline text-sm font-bold uppercase tracking-wide">{publicCopy.brand}</span>
       <span className="text-sm font-medium text-muted-foreground">{stalled ? copy.stalled : copy.loading}</span>

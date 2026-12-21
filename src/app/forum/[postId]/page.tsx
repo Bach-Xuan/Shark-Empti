@@ -13,7 +13,7 @@ import { COMMUNITY_PRIVACY_VERSION, PUBLIC_FORUM_COLLECTION } from '@/lib/commun
 import { useForumReactions } from '@/hooks/use-forum-reactions';
 import { ForumReactionButton } from '@/components/forum-reaction-button';
 import { ReactionStatus } from '@/components/reaction-status';
-import { deleteForumPost, mutateForum } from '@/lib/forum-client';
+import { mutateForum } from '@/lib/forum-client';
 import { ReportContent } from '@/components/report-content';
 import { isDocumentId } from '@/lib/document-id';
 import { uiMessage } from '@/lib/i18n';
@@ -90,13 +90,13 @@ import { useParams,useRouter } from 'next/navigation';
 import { useRef,useState } from 'react';
 
 import { LatexQuickToolbar } from '@/components/latex-toolbar';
-import { useMutation } from '@/hooks/use-mutation';
+import { useForumMutation } from '@/hooks/use-forum-mutation';
 import { DataNotice } from '@/components/data-notice';
 
 export default function PostDetailPage() {
   const { user } = useUser();
   const db = useFirestore();
-  const mutation = useMutation();
+  const mutation = useForumMutation();
   const router = useRouter();
   const params = useParams();
   const postId = params.postId as string;
@@ -170,16 +170,13 @@ export default function PostDetailPage() {
 
   const handleUpdatePost = async () => {
     if (!user || !db || !post) return;
-    const postRef = doc(db, 'posts', post.id);
     const updateData = {
       title: tempTitle,
       content: tempContent,
       subject: tempSubject,
     };
 
-    const result = await mutation.run(() => mutateForum(user, post.id, { action: 'edit-post', ...updateData }), cause => {
-      errorEmitter.emit('permission-error', new FirestorePermissionError({ path: postRef.path, operation: 'update', requestResourceData: updateData }, cause));
-    });
+    const result = await mutation.changePost(user, post.id, updateData);
     if (result.ok) { setEditingPost(null);
         toast({ title: uiMessage(lang, "forum.updated") });
 
@@ -189,11 +186,8 @@ export default function PostDetailPage() {
 
   const handleDeletePost = async () => {
     if (!user || !db || !postToDelete) return;
-    const postRef = doc(db, 'posts', postToDelete.id);
 
-    const result = await mutation.run(() => deleteForumPost(user, postToDelete.id), cause => {
-      errorEmitter.emit('permission-error', new FirestorePermissionError({ path: postRef.path, operation: 'delete' }, cause));
-    });
+    const result = await mutation.changePost(user, postToDelete.id, null);
     if (result.ok) { setPostToDelete(null);
         toast({ title: uiMessage(lang, "forum.post_deleted") });
         router.push('/forum');

@@ -5,7 +5,7 @@ import { historyWriteSchema, practiceWriteSchema } from '@/lib/learning-records'
 import { feedbackInput, fitsLearningRecord, jsonBytes } from '@/lib/learning-payload';
 import { AI_IO_LIMITS } from '@/ai/config/limits';
 import { countMistakes, mistakeLabel } from '@/lib/mistakes';
-import { calculateDashboardStats } from '@/lib/stats-utils';
+import { calculateDashboardStats, newestFirst } from '@/lib/stats-utils';
 import { translations } from '@/lib/translations';
 import { arenaRequest } from '@/lib/arena-request';
 import { studyTopic } from '@/lib/subjects';
@@ -50,12 +50,13 @@ it('keeps a selected minus as evidence and accepts old timeout markers only afte
 });
 
 it('preserves every index in large multilingual feedback without sending private notes or invalid UTF-16', () => {
-  const large = { ...missed, question: '数学'.repeat(10000), explanation: 'a'.repeat(20000), aiFeedback: 'private' };
+  const large = { ...missed, question: '数\u{1D465}'.repeat(10000), explanation: 'a'.repeat(20000), aiFeedback: 'private' };
   const quizResults = [...Array(49).fill(large), timeout];
   const payload = feedbackInput({ originalTopic: 'Math', quizResults });
   expect(jsonBytes(payload)).toBeLessThanOrEqual(AI_IO_LIMITS.feedbackInputBytes);
   expect(payload.quizResults).toHaveLength(50);
   expect(payload.quizResults[0]).toMatchObject({ abbreviated: true, explanation: '', isCorrect: false });
+  expect(payload.quizResults[0].question).toMatch(/^(?:数\u{1D465})+$/u);
   expect(payload.quizResults[49].timedOut).toBe(true);
   expect(JSON.stringify(payload)).not.toContain('private');
   expect(fitsLearningRecord(quizResults)).toBe(false);
@@ -79,6 +80,14 @@ it('validates compact and legacy practice without repeating question data in new
   expect(practiceWriteSchema.safeParse({ ...base, userAnswers: [{ ...q, ...answer }] }).success).toBe(true);
   expect(practiceWriteSchema.safeParse({ ...compact, userAnswers: [{ ...answer, userAnswer: '3' }] }).success).toBe(false);
   expect(practiceWriteSchema.safeParse({ ...compact, score: 0 }).success).toBe(false);
+});
+
+it('reuses ordered history and resolves equal timestamps without mutating the caller', () => {
+  const rows = ['a', 'c', 'b'].map(id => ({ ...history, id }));
+  const sorted = newestFirst(rows);
+  expect(sorted.map(item => item.id)).toEqual(['c', 'b', 'a']);
+  expect(rows.map(item => item.id)).toEqual(['a', 'c', 'b']);
+  expect(newestFirst(sorted)).toBe(sorted);
 });
 
 it('keeps the newest distinct insights even if an older session used the same wording', () => {

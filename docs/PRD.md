@@ -41,6 +41,8 @@ Use the [flow guide](FLOW.md) for entry points, HTTP methods and retry transitio
 
 ## SYSTEM AND DATA REQUIREMENTS
 
+**Continuity across versions.** Preserve valid progress when a numeric rule changes. Require explicit re-entry for affected answers. An equivalent Practice retry must acknowledge the existing result without changing its score. A new Arena request after the ranking deadline must allow a full unranked practice session. See [recovery checks](VERIFICATION.md#defects).
+
 - **Identity and persistence.** Firebase Auth identifies the owner. Firestore Rules constrain browser access. Next.js validates protected requests and rechecks authorization inside business transactions. History, practice and flashcards use stable record IDs. Keep private records separate from versioned public projections.
 - **AI.** The server owns the OpenRouter key and fixes all seven operations to `openai/gpt-6-luna` with medium reasoning effort. Use the [system prompts](AI_PROMPTS.md) and validate input and output per operation. Each eligible attempt makes at most one provider call. Bound retries, respect cancellation and recover a lost response from the owner’s ledger before retrying.
 - **Continuity.** Bound subscriptions, retries and worker leases. Allow meaningful progress during optional-service failures. Never grant a permission, award a coin or confirm a destructive operation from an optimistic or cached value.

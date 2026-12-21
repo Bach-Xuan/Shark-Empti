@@ -2,8 +2,8 @@ import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@t
 import { afterEach, expect, it, vi } from 'vitest';
 import QuizView from '@/components/quiz-view';
 import { useLearningSession } from '@/hooks/use-learning-session';
-import { DRAFT_TTL_MS, readDraft, writeDraft, pruneDraftsForOwner } from '@/lib/draft-storage';
-import { parseWith, practiceDraftSchema, quizDraftSchema, sessionDraftSchema } from '@/lib/learning-drafts';
+import { createProgressWriter, removeDraft, DRAFT_TTL_MS, readDraft, writeDraft, pruneDraftsForOwner } from '@/lib/draft-storage';
+import { advanceAnswers, recoverZeroProgress, restoreQuizSession, restorePractice, parseWith, practiceDraftSchema, quizDraftSchema, sessionDraftSchema } from '@/lib/learning-drafts';
 import { translations } from '@/lib/translations';
 import { history, question, analysis } from './fixtures/quiz';
 const mocks = vi.hoisted(() => ({ feedback: vi.fn(), write: vi.fn() }));
@@ -144,4 +144,53 @@ it('prefers a frozen completion over older progress without generating another a
  await waitFor(() => expect(finish).toHaveBeenCalledOnce());
  expect(finish.mock.calls[0][0]).toEqual(history);
  expect(mocks.feedback).not.toHaveBeenCalled();
+});
+
+it('retains the answers around legacy zeroes through a second reload', () => {
+  const id = crypto.randomUUID();
+  const questions = ['1', '0.0', '2', '3', '4'].map((correct, i) =>
+    ({ type: 'Short Answer', question: 'Q' + i, correct, explanation: 'Calculate.' }));
+  const answers = questions.map((item, i) => ({ ...item, userAnswer: ['1', '-0', '2', '00', '4'][i],
+    difficulty: 'Recognition', isCorrect: i !== 3, timeTakenSeconds: 2 }));
+  const raw = { id, index: 4, answers: answers.slice(0, 4), feedback: answers[4],
+    input: '4', startedAtMs: 1, questionStartedAtMs: 1 };
+  const quiz = quizDraftSchema.parse(recoverZeroProgress(raw, questions));
+  const practice = restorePractice({ ...raw, questions, concept: 'Math' })!;
+  expect(quiz.index).toBe(1);
+  expect(practice.index).toBe(1);
+  expect(practice.questions[1].correct).toBe('0');
+  const fixed = { ...answers[1], userAnswer: '0', correct: '0', type: 'Short Answer' as const };
+  const prefix = advanceAnswers(quiz.answers, fixed, quiz.retained);
+  expect(prefix.map(row => row.userAnswer)).toEqual(['1', '0', '2']);
+  const again = quizDraftSchema.parse({ ...quiz, answers: prefix, index: 3 });
+  expect(advanceAnswers(again.answers, { ...fixed, userAnswer: '3', correct: '3' }, again.retained)
+    .map(row => row.userAnswer)).toEqual(['1', '0', '2', '3', '4']);
+  expect(advanceAnswers(practice.answers, fixed, practice.retained)).toHaveLength(3);
+});
+
+it('writes unchanged content once, survives a failed pointer switch, and removes both slots', () => {
+  const save = createProgressWriter();
+  const cards = [{ front: 'F', back: 'B' }];
+  const original = Storage.prototype.setItem;
+  const spy = vi.spyOn(Storage.prototype, 'setItem');
+  for (const flipped of [true, false]) expect(save('owner', 'flashcards', { cards, flipped }, 'cards')).toBe(true);
+  expect(spy.mock.calls.filter(([key]) => key.includes(':content:'))).toHaveLength(1);
+  spy.mockImplementation(function(this: Storage, key, value) {
+    if (key === 'shark:draft:v1:owner:flashcards') throw new Error('quota');
+    original.call(this, key, value);
+  });
+  expect(save('owner', 'flashcards', { cards: [], flipped: true }, 'cards')).toBe(false);
+  expect(readDraft('owner', 'flashcards', data => data)).toEqual({ cards, flipped: false });
+  removeDraft('owner', 'flashcards');
+  expect(Object.keys(sessionStorage).filter(key => key.includes(':owner:') && key.endsWith(':flashcards'))).toEqual([]);
+});
+
+it('reopens a frozen obsolete zero as progress without silently changing the learner answer', () => {
+  const id = crypto.randomUUID();
+  const item = { ...history.quizResults[0], type: 'Short Answer', correct: '00', userAnswer: '-0', options: undefined };
+  const completion = { ...history, schemaVersion: 2, date: Date.now(), config: { ...history.config, type: 'Short Answer' }, quizResults: [item] };
+  const restored = restoreQuizSession({ id, completion });
+  expect(restored).toMatchObject({ id, questions: [{ correct: '0' }], progress: { index: 0, answers: [], input: '' } });
+  expect(restored).not.toHaveProperty('completion');
+  expect(item.userAnswer).toBe('-0');
 });

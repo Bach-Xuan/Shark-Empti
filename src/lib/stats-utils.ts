@@ -65,6 +65,14 @@ const createEmptyTopicInsight = (): TopicInsight => ({
   totalQuestions: 0,
 });
 
+function byRecency(a: QuizHistoryItem, b: QuizHistoryItem) {
+  return b.date - a.date || (b.id ?? JSON.stringify(b.config)).localeCompare(a.id ?? JSON.stringify(a.config));
+}
+export function newestFirst(history: QuizHistoryItem[]) {
+  return history.some((item, i) => i > 0 && byRecency(history[i - 1], item) > 0)
+    ? [...history].sort(byRecency) : history;
+}
+
 export function calculateDashboardStats(
   history: QuizHistoryItem[],
   t: TranslationSet,
@@ -89,8 +97,7 @@ export function calculateDashboardStats(
   const topicInsights = new Map<string, TopicInsight>();
 
   // Deterministic recency ordering also makes capped lists independent of fetch order.
-  [...history].sort((a, b) => b.date - a.date ||
-    (b.id ?? JSON.stringify(b.config)).localeCompare(a.id ?? JSON.stringify(a.config))).forEach(session => {
+  newestFirst(history).forEach(session => {
     const topic = studyTopic(session.config, currentLang, t);
 
     const topicId = roadmapTopicId(session.config);

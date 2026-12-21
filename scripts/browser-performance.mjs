@@ -37,13 +37,18 @@ try {
       const page = await context.newPage();
       await page.addInitScript(() => {
         // Short, foreground lab navigations. Do not substitute these samples for field percentiles.
-        window.labVitals = { lcpMs: null, layoutShift: 0 };
+        window.labVitals = { lcpMs: null, layoutShift: 0, shifts: [] };
         new PerformanceObserver(list => {
           for (const entry of list.getEntries()) window.labVitals.lcpMs = entry.startTime;
         }).observe({ type: 'largest-contentful-paint', buffered: true });
         new PerformanceObserver(list => {
           for (const entry of list.getEntries()) {
-            if (!entry.hadRecentInput) window.labVitals.layoutShift += entry.value;
+            if (entry.hadRecentInput) continue;
+            window.labVitals.layoutShift += entry.value;
+            // Only geometry and element names, never account data or page copy.
+            window.labVitals.shifts.push({ value: entry.value, sources: entry.sources.map(source => ({
+              tag: source.node?.nodeName, from: source.previousRect.y, to: source.currentRect.y,
+            })) });
           }
         }).observe({ type: 'layout-shift', buffered: true });
       });

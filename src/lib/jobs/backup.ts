@@ -57,19 +57,38 @@ export async function backupStep(id: string, job: JobRecord): Promise<StepResult
   if (job.cursor.phase === 1) {
     const inventory = await backupInventory(job.cursor);
     const { collections } = inventory;
-    const snapshots = inventory.paths.length ? await db.getAll(...inventory.paths.map(path => db.doc(path))) : [];
+    // Read only what the current part is likely to fit. Never advance past a
+    // document we did not export, including missing parents with descendants.
+    const snapshots = [];
     const documents = [];
     let bytes = 0, consumed = 0;
-    for (const document of snapshots) {
-      if (document.ref.path === '_accountJobs/' + id) { consumed++; continue; }
-      if (document.exists) {
-        const item = { path: document.ref.path, data: exportValue(document.data()) };
-        const length = Buffer.byteLength(JSON.stringify(item));
-        if (bytes + length > JOB_LIMITS.partBytes && consumed) break;
-        if (bytes + length > JOB_LIMITS.objectBytes - 1000) throw new ApiError('APP-EXPORT-LIMIT', 413, 'A backup record exceeds its bounded capacity.');
-        documents.push(item); bytes += length;
+    let readBatch = job.cursor.readBatch ?? JOB_LIMITS.pageSize;
+    const started = Date.now();
+    while (consumed < inventory.paths.length) {
+      const paths = inventory.paths.slice(consumed, consumed + readBatch);
+      const batch = await db.getAll(...paths.map(path => db.doc(path)));
+      let overflow = false;
+      for (const document of batch) {
+        if (document.ref.path !== '_accountJobs/' + id && document.exists) {
+          const item = { path: document.ref.path, data: exportValue(document.data()) };
+          const length = Buffer.byteLength(JSON.stringify(item));
+          if (bytes + length > JOB_LIMITS.partBytes && consumed) {
+            readBatch = Math.max(1, Math.min(readBatch, Math.floor(JOB_LIMITS.partBytes / length)));
+            overflow = true;
+            break;
+          }
+          if (length > JOB_LIMITS.objectBytes - 1000) throw new ApiError('APP-EXPORT-LIMIT', 413, 'A backup record exceeds its bounded capacity.');
+          documents.push(item);
+          bytes += length;
+        }
+        snapshots.push(document);
+        consumed++;
       }
-      consumed++;
+      if (overflow || bytes >= JOB_LIMITS.partBytes || Date.now() - started >= 4000) break;
+      const average = bytes / Math.max(1, documents.length);
+      const remaining = Math.floor((JOB_LIMITS.partBytes - bytes) / Math.max(1, average));
+      if (!remaining) break;
+      readBatch = Math.min(25, remaining);
     }
     // Include missing parents. Their descendants may still be present.
     const descendants = new Set<string>();
@@ -84,7 +103,7 @@ export async function backupStep(id: string, job: JobRecord): Promise<StepResult
     if (collections.length > 2000 || inventory.resumes.length > 100) throw new ApiError('APP-EXPORT-LIMIT', 413, 'Backup inventory exceeds its bounded capacity.');
     const pending = inventory.paths.slice(consumed);
     return { cursor: pending.length || collections.length ? { phase: 1, collections, collectionIndex: 0,
-      ...(inventory.resumes.length ? { resumes: inventory.resumes } : {}), ...(pending.length ? { pending } : {}) } : { phase: 2 },
+      ...(inventory.resumes.length ? { resumes: inventory.resumes } : {}), ...(pending.length ? { pending, readBatch } : {}) } : { phase: 2 },
       processed: documents.length, ...(documents.length ? { artifact: await part(id, job, { kind: 'firestore', documents }, documents.length) } : {}) };
   }
   if (job.cursor.phase === 2) {

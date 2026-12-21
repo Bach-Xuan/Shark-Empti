@@ -15,7 +15,8 @@ export function answeredItem(item: Verdict) {
 export function mistakeLabel(item: Verdict, index: number, analysis?: QuizAnalysis) {
   if (item.isCorrect) return null;
   if (isTimeout(item)) return 'Time Expired';
-  return analysis?.mistakes?.find(m => m.questionIndex === index)?.category ?? item.errorCategory ?? 'Unclassified';
+  const label = analysis?.mistakes?.find(m => m.questionIndex === index)?.category ?? item.errorCategory;
+  return mistakeCategories.find(category => category === label) ?? 'Unclassified';
 }
 
 export function countMistakes(items: Verdict[], mistakes: Mistake[]) {

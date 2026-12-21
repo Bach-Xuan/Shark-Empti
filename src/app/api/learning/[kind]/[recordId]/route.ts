@@ -37,13 +37,24 @@ export async function PUT(request: Request, { params }: Context) {
     const data = JSON.parse(JSON.stringify(parsed)); // Omit optional undefined properties.
     if (kind === 'history' && data.date > Date.now() + 300_000) throw new ApiError('APP-INVALID-INPUT', 400, 'Completion time is invalid.');
     const bytes = checkSize(data);
-    const fingerprint = createHash('sha256').update(canonicalJson([uid, kind, recordId, data])).digest('hex');
+    const fingerprintOf = (value: unknown) => createHash('sha256').update(canonicalJson([uid, kind, recordId, value])).digest('hex');
+    const fingerprint = fingerprintOf(data);
+    // A lost acknowledgement may straddle the transition to compact answers.
+    // Rebuild the exact former write, including its original rounding order.
+    const replaysLegacyPractice = (stored: unknown) => {
+      if (kind !== 'practice' || data.schemaVersion !== 2) return false;
+      const { concept, questions, userAnswers, score } = learningWriteSchemas.practice.parse(data);
+      const expanded = userAnswers.map((answer, i) => ({ ...questions[i], ...answer }));
+      const oldScore = Math.round(expanded.filter(item => item.isCorrect).length / questions.length * 100);
+      return [...new Set([score, oldScore])].some(value =>
+        stored === fingerprintOf({ concept, questions, userAnswers: expanded, score: value }));
+    };
     const db = getAdminDb(), ref = db.collection('users').doc(uid).collection(kind).doc(recordId);
     const created = await db.runTransaction(async transaction => {
       await assertWritable(transaction, uid);
       const previous = await transaction.get(ref);
       if (previous.exists) {
-        if (previous.get('writeFingerprint') !== fingerprint) throw new ApiError('APP-REQUEST-CONFLICT', 409, 'This record identifier already contains another result.');
+        if (previous.get('writeFingerprint') !== fingerprint && !replaysLegacyPractice(previous.get('writeFingerprint'))) throw new ApiError('APP-REQUEST-CONFLICT', 409, 'This record identifier already contains another result.');
         const field = kind === 'history' ? 'date' : 'createdAt';
         const normalized = legacyTimestamp(previous.get(field));
         if (normalized) transaction.update(ref, { [field]: normalized });

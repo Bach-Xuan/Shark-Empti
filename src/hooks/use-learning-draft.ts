@@ -1,10 +1,11 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { readDraft, removeDraft, writeDraft } from '@/lib/draft-storage';
+import { readDraft, removeDraft, createProgressWriter } from '@/lib/draft-storage';
 import type { Language } from '@/lib/types';
 
 /** The account provider remounts this owner-scoped hook on UID changes. */
-export function useLearningDraft<T, Restored = T>(owner: string | undefined, kind: string, value: T | null, parse: (value: unknown) => Restored | null, restore: (value: Restored) => void) {
+export function useLearningDraft<T, Restored = T>(owner: string | undefined, kind: string, value: T | null, parse: (value: unknown) => Restored | null, restore: (value: Restored) => void, field?: 'questions' | 'answers' | 'cards') {
+  const [writeProgress] = useState(createProgressWriter);
   const [restored, setRestored] = useState(false);
   const [available, setAvailable] = useState(true);
   const handlers = useRef({ parse, restore, value });
@@ -20,15 +21,15 @@ export function useLearningDraft<T, Restored = T>(owner: string | undefined, kin
     if (!owner || !loaded.current) return;
     if (skipWrite.current) { skipWrite.current = false; return; }
     if (!value) { removeDraft(owner, kind); return; }
-    setAvailable(writeDraft(owner, kind, value));
-  }, [owner, kind, value]);
+    setAvailable(writeProgress(owner, kind, value, field));
+  }, [owner, kind, value, field, writeProgress]);
   useEffect(() => {
     if (!owner) return;
-    const flush = () => { if (handlers.current.value) writeDraft(owner, kind, handlers.current.value); };
+    const flush = () => { if (handlers.current.value) writeProgress(owner, kind, handlers.current.value, field); };
     window.addEventListener('beforeunload', flush);
     document.addEventListener('visibilitychange', flush);
     return () => { window.removeEventListener('beforeunload', flush); document.removeEventListener('visibilitychange', flush); };
-  }, [owner, kind]);
+  }, [owner, kind, field, writeProgress]);
   return { restored, available };
 }
 

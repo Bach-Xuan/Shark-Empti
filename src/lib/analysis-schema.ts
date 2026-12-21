@@ -44,19 +44,16 @@ type Analysis = {
 };
 
 export function matchesAttempt(items: EvidenceItem[], result: Analysis) {
-  if (result.mistakes && !result.skillEvidence) return false;
+  if (!result.mistakes || !result.skillEvidence) return false;
   const answered = items.filter(answeredItem).length;
-  if (result.skillEvidence && !consistentEvidence(result.cognitiveMetrics, result.skillEvidence, answered)) return false;
-  if (result.skillEvidence && answered < KEEP_BAND_AT &&
+  if (!consistentEvidence(result.cognitiveMetrics, result.skillEvidence, answered)) return false;
+  if (answered < KEEP_BAND_AT &&
     [result.en, result.vi].some(language => language.strengths.length || language.weaknesses.length)) return false;
-  if (!result.mistakes) {
-    // Older clients supplied only aggregate counts. Never invent item assignments.
-    return Object.entries(result.errorCategories).every(([key]) =>
-      key === 'Time Expired' || mistakeCategories.some(name => name === key))
-      && Object.values(result.errorCategories).reduce((n, count) => n + count, 0) <= items.filter(i => !i.isCorrect).length;
-  }
   const pending = new Set(items.flatMap((item, i) => answeredItem(item) && !item.isCorrect ? [i] : []));
-  for (const mistake of result.mistakes) if (!pending.delete(mistake.questionIndex)) return false;
+  for (const mistake of result.mistakes) {
+    const label = items[mistake.questionIndex]?.errorCategory;
+    if (!pending.delete(mistake.questionIndex) || (label && label !== mistake.category)) return false;
+  }
   const counts = countMistakes(items, result.mistakes);
   return !pending.size && Object.keys(counts).length === Object.keys(result.errorCategories).length &&
     Object.entries(counts).every(([key, count]) => result.errorCategories[key] === count);

@@ -288,3 +288,35 @@ it('creates one validated Arena exam for concurrent retries', async () => {
   expect(await responses[1].json()).toEqual(first);
   expect((await getAdminDb().collection('arenaExams').get()).size).toBe(2);
 });
+
+it('preserves an expired ranked session but gives a new request a full practice clock and no award', async () => {
+  const db = getAdminDb();
+  await db.doc('arenaExams/exam').update({ 'config.timeLimit': '1' });
+  const original = crypto.randomUUID();
+  await startAttempt(request({ requestId: original }), params);
+  const expired = Date.now() - 120_000;
+  const eligibility = (await db.collection('_arenaEligibility').get()).docs[0].ref;
+  await eligibility.update({ firstStartedAtMs: expired });
+  await db.doc(`_arenaSessions/${arenaSessionId(uid, 'exam', original)}`).update({ startedAtMs: expired });
+  expect((await (await startAttempt(request({ requestId: original }), params)).json()).startedAtMs).toBe(expired);
+  const requestId = crypto.randomUUID();
+  const now = Date.now();
+  const timing = await (await startAttempt(request({ requestId }), params)).json();
+  expect(timing.startedAtMs).toBeGreaterThanOrEqual(now);
+  const result = await (await submit(request({ requestId, answers: ['4'] }), params)).json();
+  expect(result).toMatchObject({ score: 100, ranked: false, coinsAwarded: 0 });
+  expect((await eligibility.get()).get('firstStartedAtMs')).toBe(expired);
+});
+
+it('reads an old zero key without changing its stored spelling or accepting it as a submission', async () => {
+  const ref = getAdminDb().doc('_arenaAnswerKeys/exam');
+  const requestId = crypto.randomUUID();
+  await ref.update({ questions: [{ ...question, correct: '0.0' }] });
+  const started = await startAttempt(request({ requestId }), params);
+  expect(started.status).toBe(200);
+  expect((await started.json()).questions[0]).not.toHaveProperty('correct');
+  expect((await submit(request({ requestId, answers: ['0.0'] }), params)).status).toBe(400);
+  const response = await submit(request({ requestId, answers: ['0'] }), params);
+  expect(await response.json()).toMatchObject({ score: 100, reviewResults: [{ correct: '0' }] });
+  expect((await ref.get()).get('questions')[0].correct).toBe('0.0');
+});

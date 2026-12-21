@@ -8,7 +8,7 @@ import type { DashboardStats } from '@/lib/stats-utils';
 import { generatePractice,validateAcademicTopic } from '@/ai/client-flows';
 import { useAiRequestScope } from '@/hooks/use-ai-request-scope';
 import { useLearningDraft, useLearningLeaveGuard } from '@/hooks/use-learning-draft';
-import { practiceDraftSchema, parseWith, removeDraft } from '@/lib/learning-drafts';
+import { advanceAnswers, restorePractice, removeDraft } from '@/lib/learning-drafts';
 import { DraftNotice } from '@/components/draft-notice';
 import { NumericAnswer } from '@/components/numeric-answer';
 import { scoreAlert } from '@/components/score-style';
@@ -84,6 +84,7 @@ export default function PracticeMode({
   const [questions, setQuestions] = useState<PracticeQuestion[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<PracticeFeedback[]>([]);
+  const [retained, setRetained] = useState<(PracticeFeedback | null)[]>();
   const [currentFeedback, setCurrentFeedback] = useState<PracticeFeedback | null>(null);
   const [shortAnswer, setShortAnswer] = useState("");
   const [isFinishing, setIsFinishing] = useState(false);
@@ -96,12 +97,14 @@ export default function PracticeMode({
   const confirmLeave = useLearningLeaveGuard(questions.length > 0 && !isFinishing, lang);
   const draftValue = useMemo(() => questions.length && !isFinishing && draftSessionId ? ({
     id: draftSessionId, concept, questions, index: currentIndex, answers: answers.map(compactAnswer),
+    retained: retained?.map(item => item && compactAnswer(item)),
     feedback: currentFeedback && compactAnswer(currentFeedback), input: shortAnswer,
-  }) : null, [questions, isFinishing, concept, currentIndex, answers, currentFeedback, shortAnswer, draftSessionId]);
-  const draft = useLearningDraft(user?.uid, 'practice', draftValue, parseWith(practiceDraftSchema), value => {
+  }) : null, [questions, isFinishing, concept, currentIndex, answers, currentFeedback, shortAnswer, draftSessionId, retained]);
+  const draft = useLearningDraft(user?.uid, 'practice', draftValue, restorePractice, value => {
+    setRetained(value.retained);
     sessionId.current = value.id; setDraftSessionId(value.id); setConcept(value.concept); setTopicId(undefined); setQuestions(value.questions);
     setCurrentIndex(value.index); setAnswers(value.answers); setCurrentFeedback(value.feedback); setShortAnswer(value.input);
-  });
+  }, 'questions');
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   useEffect(() => {
@@ -160,7 +163,7 @@ export default function PracticeMode({
       setConcept(targetConcept);
       setQuestions(result.data.questions);
       setCurrentIndex(0);
-      setAnswers([]);
+      setAnswers([]); setRetained(undefined);
     } catch (e) {
       console.error(e);
       showErrorToast(getAiError(e), lang);
@@ -177,7 +180,7 @@ export default function PracticeMode({
     sessionId.current = browserUuid();
     setDraftSessionId(sessionId.current);
     setCurrentIndex(0);
-    setAnswers([]);
+    setAnswers([]); setRetained(undefined);
     setCurrentFeedback(null);
     setIsFinishing(false);
     setShortAnswer("");
@@ -194,8 +197,8 @@ export default function PracticeMode({
   const handleNext = async () => {
     if (!currentFeedback || isFinishing || advancing.current) return false;
     advancing.current = true;
-    const updated = [...answers, currentFeedback];
-    const last = currentIndex + 1 === questions.length;
+    const updated = advanceAnswers(answers, currentFeedback, retained);
+    const last = updated.length === questions.length;
     if (last && user) {
       const recordId = sessionId.current ??= browserUuid();
       try {
@@ -209,8 +212,9 @@ export default function PracticeMode({
       }
       if (!mounted.current) return false;
     }
+    if (retained) setRetained(retained.map((item, i) => i < updated.length ? null : item));
     setAnswers(updated); setCurrentFeedback(null); setShortAnswer(''); answerPending.current = false;
-    if (last) setIsFinishing(true); else setCurrentIndex(currentIndex + 1);
+    if (last) setIsFinishing(true); else setCurrentIndex(updated.length);
     return true;
   };
 
@@ -226,7 +230,7 @@ export default function PracticeMode({
     if (user) removeDraft(user.uid, 'practice');
     aiRequest.cancel(); answerPending.current = false;
     setQuestions([]);
-    setAnswers([]);
+    setAnswers([]); setRetained(undefined);
     setCurrentIndex(0);
     setCurrentFeedback(null);
     setIsFinishing(false);

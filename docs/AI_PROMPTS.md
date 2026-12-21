@@ -127,6 +127,8 @@ Only label strengths or weaknesses for groups with at least 8 relevant answers. 
 Return only a JSON object matching the requested result. Do not use Markdown fences or add prose.
 ```
 
+**Validation after generation.** The [attempt validator](../src/lib/analysis-schema.ts) checks each mistake against the answered question and derives the expected totals. New saved feedback includes both `mistakes` and `skillEvidence`. Older summaries remain readable. Coaching uses item labels to build its error counts and leaves unsupported classifications *Unclassified*.
+
 ## AI COACHING CHATBOT
 
 [`ai-coaching-chatbot`](../src/ai/flows/ai-coaching-chatbot-flow.ts) · Vietnamese · [English](#chat-language)

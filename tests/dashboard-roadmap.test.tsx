@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import DashboardView from '@/components/dashboard-view';
+import { uiMessage } from '@/lib/i18n';
 import { translations } from '@/lib/translations';
 import { readRoadmapChecks } from '@/lib/roadmap-storage';
 import { calculateDashboardStats } from '@/lib/stats-utils';
@@ -89,3 +90,19 @@ it('pins the Dashboard edit base and retains the draft until a conflicting save 
   expect(save).toHaveBeenLastCalledWith('My edit', { content: 'Quick Notes edit', revision: 2 });
   expect(editor.queryByRole('textbox')).toBeNull();
 });
+
+it('only builds error details on demand and expands the loaded history in batches', async () => {
+  const rows = Array.from({ length: 51 }, (_, i) => ({
+    ...history, id: String(i), date: history.date - i,
+    quizResults: [{ ...history.quizResults[0], question: 'Mistake ' + i, isCorrect: false, userAnswer: '3' }],
+  }));
+  const user = userEvent.setup();
+  render(<DashboardView history={rows} t={translations.en} lang="en" personalNotes="" notesRevision={0} notesReady onNotesChange={async () => true} />);
+  expect(screen.queryByText('Mistake 0')).toBeNull();
+  await user.click(screen.getByRole('button', { name: translations.en.totalErrors }));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByText('Mistake 49')).toBeTruthy();
+  expect(dialog.queryByText('Mistake 50')).toBeNull();
+  await user.click(dialog.getByRole('button', { name: uiMessage('en', 'pagination.more') }));
+  expect(dialog.getByText('Mistake 50')).toBeTruthy();
+}, 15000);

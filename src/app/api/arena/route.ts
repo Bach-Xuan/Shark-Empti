@@ -1,3 +1,4 @@
+import { matchesQuizConfig } from '@/lib/quiz-config';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import { arenaConfigSchema, arenaExamSchema, arenaQuestionSchema } from '@/lib/public-firestore-schema';
 import { apiFailure, idempotentTransaction } from '@/lib/server-api';
@@ -12,7 +13,7 @@ const createSchema = z.object({
   title: z.string().trim().min(1).max(200), config: arenaConfigSchema,
   questions: z.array(arenaQuestionSchema).min(1).max(50),
   requestId: z.string().uuid(),
-}).strict();
+}).strict().refine(({ config, questions }) => questions.every(item => matchesQuizConfig(config, item)));
 
 export async function POST(request: NextRequest) {
   try {

@@ -15,7 +15,7 @@ The [system architecture](ARCHITECTURE.md#data-boundaries) describes which data 
 Quiz, Practice and Arena share the [numeric answer field](../src/components/numeric-answer.tsx). **Four fixed squares** share one text field, a decimal keypad on mobile and **one tab stop**.
 
 - **Format.** A minus can appear once, only in the first square. The sign and decimal separator each take one square. Keep the zero in `-0,5` and `0.25`. Reject edits that would leave a separator without a digit before it or a misplaced minus. Preserve the typed separator. Allow one separator. Submission requires a final digit and a valid number.
-- **Zero.** Only `0` can be submitted for zero. For `-0`, `00` or `0.0`, disable the button and explain the rule beside the field. Keep the entry editable so the learner can finish `-0.5` or `-0,5`. Associate the message with the field for screen readers.
+- **Zero.** Only `0` can be submitted for zero. For `-0`, `00` or `0.0`, disable the button immediately. Reserve space below the squares and show the reason after a half-second pause, on blur or when all four slots are occupied. Keep the entry editable so the learner can finish `-0.5` or `-0,5`. Associate the message with the field for screen readers.
 - **Editing.** A tap selects a character for replacement and typing moves the highlight automatically. On touch devices, holding the first square for half a second while the field is empty enters a minus if the keypad lacks one.
 - **Submission.** The field rejects clipboard and drop events, replacement text and bulk insertion. Only the answer button submits. Enter and the fourth character leave the answer editable. The stem provides units and any rounding instruction. See the [numeric contract](TECHNICAL_DOCUMENTATION.md#ai-request-lifecycle).
 
@@ -57,6 +57,8 @@ Inter is the body face. Space Grotesk is the headline face. Both are self-hosted
 Rounded cards, thick borders and offset shadows give buttons and panels depth. Use the shared button, card and dialog components so hover, active, disabled and keyboard-focus states remain consistent. Reserve hover effects for enhancement. Touch and keyboard users must be able to perform the same action. [UI primitives](../src/components/ui)
 
 ## LAYOUT, OVERLAYS AND PRINT
+
+**Loading and review.** Keep the Forum, Arena and authentication loading surfaces at least one viewport high so the footer stays below the content during handoff. Dashboard creates [history and error details](../src/components/dashboard-history.tsx) only when opened. Both dialogs reveal 50 items at a time. Keep correct and incorrect answers legible on opaque green and red surfaces in both themes. Always include the answer labels and verdict icons.
 
 **Compact labels.** Use `text-xs` for captions and short metadata. The [type scale](../tailwind.config.mts) keeps this size at **12 CSS px or larger** under the desktop root adjustment. Allow wrapping for translated labels. On mobile, match numbered radar axes to the full skill names in the same order below the chart. Keep [Dashboard charts](../src/components/dashboard-charts.tsx) paired with text summaries and place evidence notes below the relevant scores. Each [flashcard](../src/components/playground/flashcard-face.tsx) exposes only its visible side to assistive technology.
 

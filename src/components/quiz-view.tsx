@@ -21,7 +21,7 @@ import { AlertTriangle,BookOpen,CheckCircle2,Clock,Loader2,Sparkles,XCircle } fr
 import { useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState } from 'react';
 import { useAiRequestScope } from '@/hooks/use-ai-request-scope';
 import { useLearningDraft, useLearningLeaveGuard } from '@/hooks/use-learning-draft';
-import { quizDraftSchema, removeDraft, type QuizDraft } from '@/lib/learning-drafts';
+import { advanceAnswers, recoverZeroProgress, quizDraftSchema, removeDraft, type QuizDraft } from '@/lib/learning-drafts';
 import { readHistoryItem } from '@/lib/history-schema';
 import { DraftNotice } from './draft-notice';
 import { NumericAnswer } from './numeric-answer';
@@ -39,12 +39,13 @@ interface QuizViewProps {
   draftOwner?: string;
   draftId?: string | null;
   draftAvailable?: boolean;
+  sessionCheckpoint?: boolean;
   restoredCompletion?: QuizHistoryItem | null;
   progressKey?: string;
   startedAtMs?: number;
 }
 
-export default function QuizView({ t, lang, config, initialQuestions, onFinish, onReady, onAskGuru, askGuruDisabledReason, blindAnswers = false, draftOwner, draftId, draftAvailable = true, restoredCompletion, startedAtMs, progressKey }: QuizViewProps) {
+export default function QuizView({ t, lang, config, initialQuestions, onFinish, onReady, onAskGuru, askGuruDisabledReason, blindAnswers = false, draftOwner, draftId, draftAvailable = true, sessionCheckpoint = false, restoredCompletion, startedAtMs, progressKey }: QuizViewProps) {
   useLayoutEffect(() => {
     // Stop any outstanding explicit scroll before the answer controls are painted.
     const root = document.documentElement;
@@ -56,6 +57,7 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
   const [currentIdx, setCurrentIdx] = useState(restoredCompletion ? restoredCompletion.quizResults.length - 1 : 0);
   const [questions, setQuestions] = useState<QuizQuestion[]>(initialQuestions || []);
   const [answers, setAnswers] = useState<QuizResultItem[]>(restoredCompletion?.quizResults ?? []);
+  const [retained, setRetained] = useState<(QuizResultItem | null)[]>();
   const [currentFeedback, setCurrentFeedback] = useState<QuizResultItem | null>(null);
   const [shortAnswerInput, setShortAnswerInput] = useState("");
   const [overallTimer, setOverallTimer] = useState(restoredCompletion?.totalTime ?? 0);
@@ -137,14 +139,17 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
     return validQuestionAnswer(question, answer.userAnswer) &&
       (blindAnswers || (question.correct === answer.correct && answersMatch(question, answer.userAnswer) === answer.isCorrect));
   };
-  const draftValue = useMemo<QuizDraft | null>(() => draftId && questions.length ? ({
-    id: draftId, index: currentIdx, answers, feedback: currentFeedback, input: shortAnswerInput,
+  const draftValue = useMemo<QuizDraft | null>(() => draftId && questions.length && !(failedCompletion && sessionCheckpoint && draftAvailable) ? ({
+    id: draftId, index: failedCompletion ? 0 : currentIdx,
+    answers: failedCompletion ? [] : answers, retained: failedCompletion ? undefined : retained,
+    feedback: failedCompletion ? null : currentFeedback, input: shortAnswerInput,
     startedAtMs: clockStartedAt, questionStartedAtMs: questionStartTime,
     ...(failedCompletion ? { completion: failedCompletion } : {}),
-  }) : null, [draftId, questions.length, currentIdx, answers, currentFeedback, shortAnswerInput, questionStartTime, clockStartedAt, failedCompletion]);
+  }) : null, [draftId, draftAvailable, sessionCheckpoint, questions.length, currentIdx, answers, retained, currentFeedback, shortAnswerInput, questionStartTime, clockStartedAt, failedCompletion]);
   const draft = useLearningDraft<QuizDraft>(draftOwner, draftKind, draftValue, value => {
-    const parsed = quizDraftSchema.safeParse(value);
+    const parsed = quizDraftSchema.safeParse(recoverZeroProgress(value, questions));
     if (!parsed.success || parsed.data.id !== draftId || parsed.data.index >= questions.length
+      || parsed.data.retained?.some((item, i) => item && !canResumeAnswer(item, i))
       || parsed.data.answers.length > questions.length || !parsed.data.answers.every(canResumeAnswer)
       || (parsed.data.answers.length !== parsed.data.index && parsed.data.answers.length !== questions.length)
       || (parsed.data.feedback && !canResumeAnswer(parsed.data.feedback, parsed.data.index))) return null;
@@ -156,6 +161,7 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
     const elapsed = Math.max(0, Math.floor((Date.now() - start) / 1000));
     setOverallTimer(elapsed);
     if (config.timeLimit) setRemainingTime(Math.max(0, Number(config.timeLimit) * 60 - elapsed));
+    setRetained(value.retained);
     setCurrentIdx(value.index); setAnswers(value.answers); setCurrentFeedback(value.feedback);
     setShortAnswerInput(value.input); setQuestionStartTime(value.questionStartedAtMs);
     if (value.completion && typeof value.completion === 'object' && 'results' in value.completion) {
@@ -166,7 +172,7 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
         finishingRef.current = true; setSaveFailed(true);
       }
     }
-  });
+  }, 'answers');
 
   const saveResult = useCallback(async () => {
     if (!pendingResult.current) return;
@@ -211,9 +217,9 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
 
   const handleAutoFinish = useCallback(async () => {
     const completed = currentFeedback ? [...answers, currentFeedback] : [...answers];
-    const unanswered: QuizResultItem[] = questions.slice(completed.length).map(question => ({ ...question, userAnswer: '-', isCorrect: false, timeTakenSeconds: 0, errorCategory: 'Time Expired', aiFeedback: null }));
+    const unanswered: QuizResultItem[] = questions.slice(completed.length).map((question, i) => retained?.[completed.length + i] ?? ({ ...question, userAnswer: '-', isCorrect: false, timeTakenSeconds: 0, errorCategory: 'Time Expired', aiFeedback: null }));
     await completeQuiz([...completed, ...unanswered]);
-  }, [answers, currentFeedback, questions, completeQuiz]);
+  }, [answers, currentFeedback, retained, questions, completeQuiz]);
 
   useEffect(() => {
     if (isLoading || isFinishing || saveFailed || error) return;
@@ -255,16 +261,20 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
 
   const handleNextAction = useCallback(async () => {
     if (!currentFeedback || finishingRef.current) return;
-    const updatedAnswers = [...answers, currentFeedback];
+    const updatedAnswers = advanceAnswers(answers, currentFeedback, retained);
     setAnswers(updatedAnswers);
+    if (retained) setRetained(retained.map((item, i) => i < updatedAnswers.length ? null : item));
     setCurrentFeedback(null);
     setShortAnswerInput('');
     answerPending.current = false;
-    if (currentIdx + 1 < questions.length) {
-      setCurrentIdx(currentIdx + 1);
+    if (updatedAnswers.length < questions.length) {
+      setCurrentIdx(updatedAnswers.length);
       setQuestionStartTime(Date.now());
-    } else await completeQuiz(updatedAnswers);
-  }, [answers, currentFeedback, currentIdx, questions.length, completeQuiz]);
+    } else {
+      setCurrentIdx(questions.length - 1);
+      await completeQuiz(updatedAnswers);
+    }
+  }, [answers, currentFeedback, retained, questions.length, completeQuiz]);
 
   const handleAskGuruForDetail = useCallback(() => {
     const currentQ = questions[currentIdx];
@@ -284,6 +294,7 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
 
   if (saveFailed) return <Card role="alert" className="p-8 text-center space-y-4">
     <p>{uiMessage(lang, "quizview.results_could_not_be_saved_your_answers")}</p>
+    {draftOwner && !draftAvailable && <DraftNotice {...draft} available={false} lang={lang === 'vi' ? 'vi' : 'en'} />}
     <Button onClick={saveResult}>{uiMessage(lang, "quizview.retry")}</Button>
   </Card>;
 

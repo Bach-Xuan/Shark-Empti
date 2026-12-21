@@ -93,8 +93,9 @@ it.each(['.', ','])('blocks negative zero without losing the prefix for -0%s5', 
   await user.tab();
   await user.keyboard('-0');
   expect(button.disabled).toBe(true);
+  expect(screen.queryByRole('status')).toBeNull();
+  expect((await screen.findByRole('status')).textContent).toContain('chỉ nhập 0');
   expect(input.getAttribute('aria-invalid')).toBe('true');
-  expect(screen.getByRole('status').textContent).toContain('chỉ nhập 0');
   await user.keyboard(separator + '0');
   await user.click(button);
   expect(submit).not.toHaveBeenCalled();

@@ -59,7 +59,8 @@ it('identifies legacy history while retaining absent and invalid optional analys
 it('enforces the four-character boundary without truncation or decimal tolerance', () => {
  const q = (correct: string) => ({ question: '', type: 'Short Answer', correct });
  expect(answersMatch(q('0'), '0.000001')).toBe(false);
- expect(answersMatch(q('0'), '-0')).toBe(true);
+ expect(answersMatch(q('0'), '0')).toBe(true);
+ for (const value of ['-0', '00', '0.0', '0,00']) expect(answersMatch(q('0'), value)).toBe(false);
  expect(answersMatch(q('9999'), '99999')).toBe(false);
  expect(answersMatch(q('-999'), '-999')).toBe(true);
  expect(answersMatch(q('-1000'), '-1000')).toBe(false);

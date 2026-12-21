@@ -28,7 +28,13 @@ export function NumericAnswer({ lang, t, value, disabled, onChange, onSubmit }: 
   const holdStart = useRef<number | null>(null);
   const insertedMinus = useRef(false);
   const valid = parseNumericAnswer(value) !== null;
-  const zeroError = isNonCanonicalZero(value);
+  const [warnedValue, setWarnedValue] = useState('');
+  const zeroError = isNonCanonicalZero(value) && (value.length === SHORT_ANSWER_LENGTH || warnedValue === value);
+  useEffect(() => {
+    if (!isNonCanonicalZero(value) || value.length === SHORT_ANSWER_LENGTH) return;
+    const timer = setTimeout(() => setWarnedValue(value), 500);
+    return () => clearTimeout(timer);
+  }, [value]);
 
   // Native beforeinput exposes paste variants and replacement events across keyboards.
   useEffect(() => {
@@ -87,9 +93,11 @@ export function NumericAnswer({ lang, t, value, disabled, onChange, onSubmit }: 
             const next = event.currentTarget.value;
             if (blockedInsertion(event.nativeEvent as InputEvent) ||
               next.length > value.length + 1 || !isShortAnswerDraft(next)) return;
+            setWarnedValue('');
             syncSelection(event.currentTarget);
             onChange(next);
           }}
+          onBlur={() => { if (isNonCanonicalZero(value)) setWarnedValue(value); }}
           onFocus={event => syncSelection(event.currentTarget)}
           onSelect={event => syncSelection(event.currentTarget)}
           onPointerDown={event => {
@@ -122,9 +130,11 @@ export function NumericAnswer({ lang, t, value, disabled, onChange, onSubmit }: 
           aria-describedby={zeroError ? `${hint} ${hint}-zero` : hint}
           className="absolute inset-0 h-full cursor-text opacity-0 [-webkit-touch-callout:none]" />
       </div>
-      {zeroError && <p id={`${hint}-zero`} role="status" className="text-center text-sm font-semibold text-rose-800 dark:text-rose-300">
-        {vi ? 'Nếu đáp án bằng 0, chỉ nhập 0.' : 'For a zero answer, enter only 0.'}
-      </p>}
+      <div className="min-h-5">
+        {zeroError && <p id={`${hint}-zero`} role="status" className="text-center text-sm font-semibold text-rose-800 dark:text-rose-300">
+          {vi ? 'Nếu đáp án bằng 0, chỉ nhập 0.' : 'For a zero answer, enter only 0.'}
+        </p>}
+      </div>
       {!disabled && <Button type="button" disabled={!valid} onClick={() => {
         if (valid && !disabled) onSubmit(value);
       }} className="w-full h-14 md:h-20 rounded-2xl btn-duo bg-primary text-primary-foreground font-black text-base md:text-2xl uppercase tracking-widest">

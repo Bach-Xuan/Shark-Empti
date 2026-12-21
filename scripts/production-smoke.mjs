@@ -27,10 +27,15 @@ try {
  let ready = false;
  for (let i=0;i<60;i++) { if(exited) throw new Error('Production server exited before readiness'); try { if((await fetch(origin+'/login')).ok) { ready = true; break; } } catch {} await new Promise(r=>setTimeout(r,500)); }
  if(!ready) throw new Error('Production readiness timeout');
+ const icon = await fetch(origin + '/favicon.ico');
+ if (!icon.ok || !Buffer.from(await icon.arrayBuffer()).equals(fs.readFileSync('src/app/favicon.ico'))) {
+   throw new Error('The favicon route must serve the App Router icon.');
+ }
  const routes=[];
  for(const route of ['/','/login','/register','/forum','/arena','/profile']) {
   const samples=[];let html='';
   for(let i=0;i<3;i++){const started=performance.now();const response=await fetch(origin+route);html=await response.text();if(!response.ok)throw new Error(route+' HTTP '+response.status);samples.push(performance.now()-started);}
+  if (!/<link[^>]+rel="icon"[^>]*href="\/favicon\.ico(?:\?[^"]*)?"/.test(html)) throw new Error('Missing favicon metadata on ' + route);
   if(!html.includes('Shark Empti') && !html.includes('SHARK EMPTI'))throw new Error('Missing shell on '+route);
   if(/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(html))throw new Error('Remote font request');
   const scripts=[...new Set([...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(match=>match[1]))];

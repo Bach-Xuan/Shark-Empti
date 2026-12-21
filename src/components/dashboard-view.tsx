@@ -1,71 +1,33 @@
 "use client";
-import { mistakeLabel } from '@/lib/mistakes';
 import { learningNotices } from '@/lib/i18n/learning-notices';
-import { formatStoredDate } from '@/lib/date-format';
 import { useUser } from '@/firebase';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { showUnexpectedErrorToast } from '@/lib/error-toast';
 import { uiMessage } from '@/lib/i18n';
-import { errorCategoryLabel } from '@/lib/quiz-labels';
 import { useRoadmapChecks } from '@/hooks/use-roadmap-checks';
-
 import { LatexText } from '@/components/latex-text';
 import { UiText } from "@/components/ui-text";
 import { Button } from '@/components/ui/button';
-import { Card,CardContent,CardHeader,CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-Dialog,
-DialogContent,
-DialogHeader,
-DialogTitle,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Textarea } from '@/components/ui/textarea';
 import type { SaveNote } from '@/firebase/firestore/note-version';
 import { useNoteDraft } from '@/hooks/use-note-draft';
 import { NOTES_MAX_LENGTH } from '@/lib/data-limits';
 import { useToast } from '@/hooks/use-toast';
-import { SkillSummary } from './skill-summary';
-import { skillScores } from '@/lib/skill-scores';
-import { scoreAlert } from './score-style';
 import { roundedPercent } from '@/lib/arena-scoring';
-import { studyTopic } from '@/lib/subjects';
-import { calculateDashboardStats } from '@/lib/stats-utils';
-import { BaseViewProps,QuizHistoryItem } from '@/lib/types';
+import { newestFirst, calculateDashboardStats } from '@/lib/stats-utils';
+import { BaseViewProps, QuizHistoryItem } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import {
-AlertCircle,
-BookOpen,
-BrainCircuit,
-Check,
-CheckCircle2,
-ChevronDown,ChevronUp,
-Clock,
-Copy,
-History,
-Info,
-LayoutDashboard,
-Map,
-Pencil,
-SearchX,
-Sigma,
-Sparkles,
-Star,
-StickyNote,
-Target,
-TrendingUp,
-XCircle,
-Zap
-} from 'lucide-react';
-import { useCallback,useMemo,useRef,useState } from 'react';
+import { AlertCircle, BookOpen, BrainCircuit, Check, Copy, History, Info, LayoutDashboard, Map, Pencil, SearchX, Sigma, Sparkles, Star, StickyNote, Target, TrendingUp, Zap } from 'lucide-react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { DashboardCharts } from './dashboard-charts';
 import FeatureHelp from './feature-help';
-import { Badge } from './ui/badge';
-
 import { LatexQuickToolbar } from '@/components/latex-toolbar';
-
-import { DashboardInsightList,DashboardMetricCard } from './dashboard-cards';
+import { DashboardInsightList, DashboardMetricCard } from './dashboard-cards';
+import { AttemptHistory, ErrorHistory } from './dashboard-history';
 
 interface DashboardViewProps extends BaseViewProps {
   history: QuizHistoryItem[];
@@ -86,7 +48,6 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
   const draft = useNoteDraft(personalNotes, notesRevision, onNotesChange);
   const tempNotesContent = draft.content;
   const [activeCopiedId, setActiveCopiedId] = useState<string | null>(null);
-  const [expandedAttempt, setExpandedAttempt] = useState<string | QuizHistoryItem | null>(null);
 
   const [isAttemptsOpen, setIsAttemptsOpen] = useState(false);
   const [isErrorsOpen, setIsErrorsOpen] = useState(false);
@@ -96,27 +57,7 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
 
   const dashboardStats = useMemo(() => stats === undefined ? calculateDashboardStats(history, t, lang) : stats, [stats, history, t, lang]);
 
-  const sortedHistory = useMemo(() =>
-    [...history].sort((a, b) => b.date - a.date)
-  , [history]);
-
-  const allErrors = useMemo(() => {
-    return history.flatMap(session =>
-      session.quizResults
-        .map((item, index) => ({ ...item, errorCategory: mistakeLabel(item, index, session.analysis) }))
-        .filter(r => !r.isCorrect)
-        .map(r => ({ ...r, sessionDate: session.date, topic: studyTopic(session.config, lang, t) }))
-    ).sort((a, b) => b.sessionDate - a.sessionDate);
-  }, [history, lang, t]);
-
-
-  const getStartTime = (finishDate: number, durationSeconds: number) => {
-    const finish = new Date(finishDate);
-    const start = new Date(finish.getTime() - durationSeconds * 1000);
-    return start.toLocaleTimeString(lang === 'vi' ? 'vi-VN' : 'en-US', { hour: '2-digit', minute: '2-digit' });
-  };
-
-
+  const ordered = useMemo(() => newestFirst(history), [history]);
 
   const handleCopySection = useCallback(async (sectionType: 'insights' | 'feedback' | 'notes') => {
     let copyText = "";
@@ -471,186 +412,10 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
       </Dialog>
 
       <Dialog open={isAttemptsOpen} onOpenChange={setIsAttemptsOpen}>
-        <DialogContent className="max-w-4xl w-[95vw] rounded-[1.5rem] md:rounded-[2.5rem] border-[3px] md:border-[4px] border-border shadow-2xl p-4 md:p-10 bg-background">
-          <DialogHeader className="mb-4 md:mb-8">
-            <DialogTitle className="text-lg md:text-4xl font-headline font-black text-primary uppercase tracking-tight flex items-center gap-2.5 md:gap-4 whitespace-normal break-words text-left">
-              <History className="w-5 h-5 md:w-12 md:h-12 shrink-0" /> {t.detailedSessionHistory}
-            </DialogTitle>
-          </DialogHeader>
-          <ScrollArea className="h-[55vh] md:h-[65vh] pr-1 md:pr-4 custom-scrollbar">
-            <div className="space-y-3 md:space-y-6">
-              {sortedHistory.map((item, idx) => {
-                const correct = item.quizResults.filter(result => result.isCorrect).length;
-                const score = roundedPercent(correct, item.quizResults.length);
-                const sessionTopic = studyTopic(item.config, lang, t);
-                const identity = item.id ?? item;
-                const expanded = expandedAttempt === identity;
-                return (
-                  <Card key={item.id ?? idx} className="card-duo overflow-hidden border-border bg-card hover:border-primary/30 transition-all duration-300 shadow-none">
-                    <button type="button" aria-expanded={expanded}
-                      className="w-full p-3 md:p-8 flex items-center justify-between cursor-pointer group"
-                      onClick={() => setExpandedAttempt(expanded ? null : identity)}
-                    >
-                      <span className="flex items-center gap-3 md:gap-6 flex-1 min-w-0">
-                        <span className="w-8 h-8 md:w-14 md:h-14 rounded-lg md:rounded-2xl bg-muted flex flex-col items-center justify-center border-2 border-border shrink-0">
-                          <span className="text-xs font-black uppercase tracking-tighter ">
-                            {new Date(item.date).toLocaleDateString(lang === 'vi' ? 'vi-VN' : 'en-US', { month: 'short' })}
-                          </span>
-                          <span className="text-xs md:text-xl font-black leading-none">{new Date(item.date).getDate()}</span>
-                        </span>
-                        <span className="flex flex-col gap-0.5 md:gap-1 min-w-0 flex-1 text-left">
-                          <span className="font-headline font-black text-xs md:text-xl uppercase tracking-tight text-foreground whitespace-normal break-words leading-tight">
-                            <LatexText text={sessionTopic} />
-                          </span>
-                          <span className="flex items-center gap-2 md:gap-3">
-                            <span className="text-xs font-black uppercase text-muted-foreground tracking-wide flex items-center gap-1">
-                              <Clock className="w-2 md:w-3 h-2 md:h-3" /> {getStartTime(item.date, item.totalTime)}
-                            </span>
-                            <span className="text-xs font-black uppercase text-primary tracking-wide flex items-center gap-1">
-                              <Target className="w-2 md:w-3 h-2 md:h-3" /> {correct}/{item.quizResults.length}
-                            </span>
-                          </span>
-                        </span>
-                      </span>
-                      {expanded ? <ChevronUp className="w-3 h-3 md:w-6 md:h-6 text-primary shrink-0" /> : <ChevronDown className="w-3 h-3 md:w-6 md:h-6 text-muted-foreground shrink-0" />}
-                    </button>
-                    {expanded && (
-                      <div className="px-4 md:px-8 pb-4 md:pb-8 pt-1 space-y-6 md:space-y-10 border-t-2 md:border-t-[4px] border-border/50 animate-in slide-in-from-top-2 duration-300">
-                        <div className="grid grid-cols-2 gap-2 md:gap-4 mt-4">
-                          <div className="p-2 md:p-4 rounded-lg md:rounded-2xl bg-muted/30 border-2 border-border">
-                            <span className="text-xs font-black uppercase tracking-wide text-muted-foreground block mb-1">{t.scoreLabel}</span>
-                            <span className={cn("text-sm md:text-xl font-black", scoreAlert(score)?.text ?? "text-primary")}>{score}%</span>
-                          </div>
-                          <div className="p-2 md:p-4 rounded-lg md:rounded-2xl bg-muted/30 border-2 border-border">
-                            <span className="text-xs font-black uppercase tracking-wide text-muted-foreground block mb-1">{t.duration}</span>
-                            <span className="text-sm md:text-xl font-black">{Math.floor(item.totalTime / 60)}{t.minShort} {item.totalTime % 60}{t.secShort}</span>
-                          </div>
-                        </div>
-
-                        {item.analysis && <SkillSummary scores={skillScores([item.analysis], t)} lang={lang} />}
-                        <div className="space-y-4">
-                          <h5 className="text-xs font-black uppercase text-primary tracking-wide flex items-center gap-2 text-left">
-                             <Target className="w-3 h-3 md:w-4 md:h-4" /> {uiMessage(lang, "dashboardview.question_details")}
-                          </h5>
-                          <div className="space-y-4 md:space-y-8">
-                            {item.quizResults.map((res, qIdx) => (
-                              <div key={qIdx} className="p-4 md:p-6 rounded-xl md:rounded-2xl border-2 border-border/50 bg-muted/10 space-y-4">
-                                <div className="flex items-start gap-3">
-                                  {res.isCorrect ? (
-                                    <CheckCircle2 className="w-4 h-4 md:w-6 md:h-6 text-green-600 dark:text-green-400 stroke-[3px] shrink-0 mt-1" />
-                                  ) : (
-                                    <XCircle className="w-4 h-4 md:w-6 md:h-6 text-red-500 shrink-0 mt-1" />
-                                  )}
-                                  <div className="space-y-4 flex-1 min-w-0 text-left">
-                                    <div className="flex flex-col gap-2">
-                                      {res.section && (
-                                        <Badge variant="outline" className="w-fit bg-primary/5 text-primary border-primary/10 text-xs font-black uppercase tracking-wide px-2">
-                                          <BookOpen className="w-2.5 h-2.5 mr-1" /> {res.section}
-                                        </Badge>
-                                      )}
-                                      <p className="text-xs md:text-lg font-bold text-foreground leading-snug break-words">
-                                        <span className="opacity-50 mr-2"><UiText id="questionOrdinal" /> {qIdx + 1}.</span>
-                                        <LatexText text={res.question} />
-                                      </p>
-                                    </div>
-                                    <div className="grid grid-cols-1 gap-4 pt-2">
-                                      <div className="flex flex-col gap-1.5">
-                                        <span className="text-xs font-black uppercase text-muted-foreground tracking-wide">{t.yourAnswer}:</span>
-                                        <div className={cn(
-                                          "text-xs md:text-base font-bold p-3 md:p-4 rounded-xl border-2",
-                                          res.isCorrect ? "bg-green-50/50 border-green-200 text-green-700" : "bg-red-50/50 border-red-200 text-red-700"
-                                        )}>
-                                          <LatexText text={res.userAnswer || '---'} />
-                                        </div>
-                                      </div>
-
-                                      <div className="flex flex-col gap-1.5">
-                                        <span className="text-xs font-black uppercase text-muted-foreground tracking-wide">{t.correctAnswer}:</span>
-                                        <div className="text-xs md:text-base font-bold p-3 md:p-4 rounded-xl border-2 bg-green-50/50 border-green-200 text-green-700">
-                                          <LatexText text={res.correct} />
-                                        </div>
-                                      </div>
-
-                                      {res.explanation && (
-                                        <div className="flex flex-col gap-1.5">
-                                          <span className="text-xs font-black uppercase text-muted-foreground tracking-wide">{t.explanation}:</span>
-                                          <div className="text-xs md:text-base font-bold p-3 md:p-4 rounded-xl border-2 border-primary/10 bg-primary/5 text-foreground leading-relaxed italic">
-                                            <LatexText text={res.explanation} />
-                                          </div>
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </Card>
-                );
-              })}
-            </div>
-          </ScrollArea>
-        </DialogContent>
+        {isAttemptsOpen && <AttemptHistory history={ordered} lang={lang} t={t} />}
       </Dialog>
-
       <Dialog open={isErrorsOpen} onOpenChange={setIsErrorsOpen}>
-        <DialogContent className="max-w-4xl w-[95vw] rounded-[1.5rem] md:rounded-[2.5rem] border-[3px] md:border-[4px] border-border shadow-2xl p-4 md:p-10 bg-background">
-          <DialogHeader className="mb-4 md:mb-8">
-            <DialogTitle className="text-lg md:text-4xl font-headline font-black text-destructive uppercase tracking-tight flex items-center gap-2.5 md:gap-4 whitespace-normal break-words text-left">
-              <AlertCircle className="w-5 h-5 md:w-12 md:h-12 shrink-0" /> {t.detailedErrorAnalysis}
-            </DialogTitle>
-          </DialogHeader>
-          <ScrollArea className="h-[55vh] md:h-[65vh] pr-1 md:pr-4 custom-scrollbar">
-            <div className="space-y-3 md:space-y-6">
-              {allErrors.map((error, idx) => (
-                <Card key={idx} className="card-duo p-4 md:p-8 bg-card border-border hover:border-destructive/30 transition-all duration-300 shadow-none">
-                  <div className="flex flex-col gap-3 md:gap-6">
-                    <div className="flex flex-col gap-2 md:gap-3 flex-1 min-w-0 text-left">
-                      <div className="flex flex-wrap items-center gap-1.5 md:gap-3">
-                        <div className="px-2 md:px-4 py-1 md:py-2 bg-destructive text-destructive-foreground rounded-lg md:rounded-2xl text-xs font-black uppercase tracking-wide border-2 border-white/20 shadow-duo flex items-center gap-1 md:gap-1.5">
-                          <AlertCircle className="w-2 md:w-3 h-2 md:h-3" /> {errorCategoryLabel(error.errorCategory, t, lang)}
-                        </div>
-                        <div className="px-2 md:px-4 py-1 md:py-2 bg-primary/10 text-primary rounded-lg md:rounded-2xl text-xs font-black uppercase tracking-wide border-2 border-primary/20 flex items-center gap-1 md:gap-1.5">
-                          <Target className="w-2 md:w-3 h-2 md:h-3" /> <LatexText text={error.topic} />
-                        </div>
-                        {error.section && (
-                          <div className="px-2 md:px-4 py-1 md:py-2 bg-muted text-muted-foreground rounded-lg md:rounded-2xl text-xs font-black uppercase tracking-wide border-2 border-border/50 flex items-center gap-1 md:gap-1.5">
-                            <BookOpen className="w-2 md:w-3 h-2 md:h-3" /> {error.section}
-                          </div>
-                        )}
-                        <span className="text-xs font-black uppercase text-muted-foreground tracking-wide ml-auto">
-                          {formatStoredDate(error.sessionDate, lang)}
-                        </span>
-                      </div>
-                      <h4 className="font-headline font-black text-xs md:text-xl text-foreground leading-snug whitespace-normal break-words mt-2">
-                        <LatexText text={error.question} />
-                      </h4>
-                      <div className="space-y-4 md:space-y-4 bg-muted/30 p-4 md:p-6 rounded-xl md:rounded-[2rem] border-2 md:border-[4px] border-border/50 mt-2">
-                        <div className="text-xs font-bold text-muted-foreground whitespace-normal break-words">
-                          <span className="uppercase text-xs tracking-wide mr-2  block mb-1">{t.yourAnswer}:</span>
-                          <div className="text-destructive p-3 rounded-lg bg-red-50/50 border border-red-100"><LatexText text={error.userAnswer} /></div>
-                        </div>
-                        <div className="text-xs font-bold text-green-600 whitespace-normal break-words">
-                          <span className="uppercase text-xs tracking-wide mr-2  block mb-1">{t.correctAnswer}:</span>
-                          <div className="p-3 rounded-lg bg-green-50/50 border-green-100"><LatexText text={error.correct} /></div>
-                        </div>
-                        {error.explanation && (
-                          <div className="text-xs font-bold text-foreground whitespace-normal break-words pt-2 border-t border-border/50 text-left">
-                            <span className="uppercase text-xs tracking-wide mr-2  block mb-1">{t.explanation}:</span>
-                            <div className="italic opacity-80 leading-relaxed"><LatexText text={error.explanation} /></div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </Card>
-              ))}
-            </div>
-          </ScrollArea>
-        </DialogContent>
+        {isErrorsOpen && <ErrorHistory history={ordered} lang={lang} t={t} />}
       </Dialog>
     </div>
   );

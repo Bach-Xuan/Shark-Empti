@@ -68,6 +68,16 @@ All four desktop and touch-viewport scenarios passed at the lower bounds of **Ch
 
 ### PERFORMANCE REVIEW
 
+**Regression fixtures.** [P16–P21](VERIFICATION.md#performance) cover review rendering, date formatting, search, draft storage, backup and route layout. Keep the following measurements separate.
+
+| Check | Workload | Acceptance |
+|---|---|---|
+| **Dashboard** | Open the error dialog with 51 loaded mistakes. | The first 50 appear on demand. Reveal the last one without fetching another page. |
+| **Draft storage** | Flip a card twice, interrupt a content switch and reload. | Unchanged cards are written once. The previous checkpoint remains readable. |
+| **Backup** | Process 100 simulated documents with 700,000 ASCII characters each. | The fixture requests 108 document reads across 50 parts, down from 2,550. Each path appears exactly once in order. These counts exclude inventory and child listings. |
+| **Page layout** | Run `npm run report:browser` against the optimized demo build. | Compare five fresh and five warm visits per route. Inspect the recorded element names and vertical positions for shifts. Record device and data conditions alongside results. |
+| **Favicon** | Run `npm run test:production`. | The six budgeted pages declare an icon and the served bytes match [the App Router icon](../src/app/favicon.ico). |
+
 The review prioritized frequently changed quiz, coaching and Arena paths and high-impact identity, recovery and dependency boundaries. The old lock returned 39 advisory entries including 35 blocking entries. The refreshed lock returned zero active entries for 1,410 package instances. A clean install, dependency-tree check and [consumer regressions](../tests/dependency-overrides.test.ts) accompany the update. This is a registry snapshot, not a permanent assurance.
 
 `npm run report:learning` invokes the Flashcards PUT handler with an Emulator user. Each run excludes a warm-up pair, checks 20 distinct creates and 20 replays, verifies response IDs and verifies the persisted collection size. Combining traffic admission with account checks and batching reads reduced the following local timings. The handler measurement excludes network transit to a hosted service.
@@ -89,7 +99,7 @@ At 10,000 documents, the full response contained **588,891 bytes** and the page 
 
 With dependencies held constant, the route comparison measured Arena entry scripts of 343,305 and 325,037 gzip bytes respectively. Forum changed from 348,585 to 348,583 bytes. Its principal change concerns layout stability and reaction feedback. See [performance procedures](#performance-and-dependency-checks) for comparison controls.
 
-The final demo build, including the later camera scheduling and retake styling changes, measured **325,058** gzip bytes for Arena and **348,601** for Forum. The paired browser samples below isolate the preceding route changes. The baseline used application sources from `ada81f3` with the same installed dependencies as the candidate. The [comparison runner](../scripts/performance-comparison.mjs) exercised 60 guest navigations with empty demo data on Windows and Chromium at 1280 × 800. Each route had five fresh contexts per build, each with one cold and one warm navigation. Entries show earlier → updated medians.
+The earlier demo build with camera scheduling and retake styling changes measured **325,058** gzip bytes for Arena and **348,601** for Forum. The paired browser samples below isolate the preceding route changes. The baseline used application sources from `ada81f3` with the same installed dependencies as the candidate. The [comparison runner](../scripts/performance-comparison.mjs) exercised 60 guest navigations with empty demo data on Windows and Chromium at 1280 × 800. Each route had five fresh contexts per build, each with one cold and one warm navigation. Entries show earlier → updated medians.
 
 | Route | Cache | TTFB (ms) | LCP (ms) | Layout shift sum | Decoded script bytes |
 |---|---|---:|---:|---:|---:|
@@ -257,20 +267,34 @@ The [project targets](../README.md#browser-compatibility) describe minimum brows
 
 ### RECORDED LOCAL RESULTS
 
+**Upgrade checks.** [D82–D87](VERIFICATION.md#defects) cover the earlier four-slot zero grammar, fixed quiz settings, compact Practice replay, expiry and answer visibility. Verify that a stale numeric submission never becomes a valid answer without learner input. Keep the original deadline on replay and test a different UUID after the deadline. Read an older published key without writing back to it.
+
 **Zero, rounding and live history.** [D79–D81](VERIFICATION.md#defects) cover every string of zero to four characters over the 13 permitted input characters (**30,941 cases**) and every possible correct count for attempts of one to 50 questions (**1,325 cases**). Separate checks exercise editing, stale drafts, server rejection, archive recovery and a live history reorder. The isolated input passed typed-entry checks in English and Vietnamese on Chromium, Firefox and WebKit on Windows. This leaves native mobile keyboards and device behavior within [V10](#v10-browser-and-device-coverage).
 
 **Learning and recovery review.** The run covering [D76–D78](VERIFICATION.md#defects) passed **624 unit and component cases** and **214 Rules and integration cases**. The two opt-in Chromium print cases passed separately in English and Vietnamese, each in both themes. The [public artifact scan](../scripts/scan-public-build.mjs) found no violations in 152 demo files, including 76 scripts.
 
-The [optimized demo check](../scripts/production-smoke.mjs) sums the gzip sizes of the unique script URLs in each route’s initial HTML. All six routes stayed within their [configured limits](../config/bundle-budgets.json). *These sizes exclude later downloads and do not measure hydration or interaction time.*
+**Current route budgets.** The [optimized demo check](../scripts/production-smoke.mjs) sums the gzip sizes of the unique script URLs in each route’s initial HTML. All six routes stayed within their [configured limits](../config/bundle-budgets.json). *These sizes exclude later downloads and do not measure hydration or interaction time.*
 
 | Route | Initial scripts (gzip bytes) | Limit (gzip bytes) |
 |---|---:|---:|
-| `/` | 395,639 | 436,224 |
-| `/login` | 283,055 | 311,296 |
-| `/register` | 283,055 | 311,296 |
-| `/forum` | 521,521 | 572,416 |
-| `/arena` | 498,690 | 568,320 |
-| `/profile` | 519,680 | 569,344 |
+| `/` | 396,108 | 436,224 |
+| `/login` | 283,546 | 311,296 |
+| `/register` | 283,546 | 311,296 |
+| `/forum` | 522,429 | 572,416 |
+| `/arena` | 499,489 | 568,320 |
+| `/profile` | 520,367 | 569,344 |
+
+**Layout stability.** Two [P21 browser runs](VERIFICATION.md#performance) on the same optimized build covered 60 guest visits with empty demo data on Windows and Chromium at 1280 × 800. Each cell gives the median of five visits in *run 1 / run 2* order. The [runner](../scripts/browser-performance.mjs) sums shifts during a short observation window. These are local samples, separate from field CLS.
+
+| Route | Cold shift sum | Warm shift sum | Cold LCP (ms) | Warm LCP (ms) |
+|---|---:|---:|---:|---:|
+| **Login** | 0.0006 / 0.0006 | 0 / 0 | 308 / 408 | 340 / 332 |
+| **Forum** | 0.0051 / 0.0051 | 0.0022 / 0.0022 | 980 / 948 | 252 / 276 |
+| **Arena** | 0.0072 / 0.0051 | 0.0022 / 0.0022 | 356 / 968 | 280 / 264 |
+
+The earlier local sample recorded cold shift sums of **0.0393**, **0.1031** and **0.0859** respectively. Reserving space during loading reduced movement across all three routes. Cold LCP exceeded the earlier medians of 296, 700 and 168 ms in both runs. The first run transferred 71,144 font bytes per cold visit and zero on warm visits. Scheduling varied between runs, so the cause of the timing difference remains uncertain.
+
+**Public assets.** The [artifact scan](../scripts/scan-public-build.mjs) found no violations in **152 files**, including **77 scripts**. The HTTP check also compared the served favicon with the App Router file and verified icon links on all six pages.
 
 **Separate browser runs.** The following observations apply to the environments and scenarios tested in each run.
 

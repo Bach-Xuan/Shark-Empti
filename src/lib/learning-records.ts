@@ -1,3 +1,4 @@
+import { matchesQuizConfig } from './quiz-config';
 import { z } from 'zod';
 import { questionContentSchema, questionMetadata } from '@/ai/question-schema';
 import { matchesAttempt, mistakesSchema, cognitiveMetricsSchema, skillEvidenceSchema, boundedLanguageAnalysisSchema } from './analysis-schema';
@@ -17,23 +18,28 @@ const quizQuestion = question.safeExtend({ difficulty: questionMetadata.difficul
 const resultFields = { userAnswer: z.string().max(LEARNING_LIMITS.answer), isCorrect: z.boolean(), timeTakenSeconds: duration,
   errorCategory: z.string().max(LEARNING_LIMITS.label).nullable().optional(), aiFeedback: z.string().max(LEARNING_LIMITS.text).nullable().optional() };
 export function consistentAnswer(item: z.infer<typeof question> & { userAnswer: string; isCorrect: boolean; errorCategory?: string | null }) {
+  if (item.isCorrect && item.errorCategory) return false;
   if (item.errorCategory === 'Time Expired') return item.userAnswer === '-' && !item.isCorrect;
   return validQuestionAnswer(item, item.userAnswer) && answersMatch(item, item.userAnswer) === item.isCorrect;
 }
-export const savedAnalysisSchema = z.object({
+const checkpointAnalysisSchema = z.object({
   en: boundedLanguageAnalysisSchema, vi: boundedLanguageAnalysisSchema,
   errorCategories: z.record(text(LEARNING_LIMITS.label), z.number().int().min(0).max(LEARNING_LIMITS.items)).refine(value => Object.keys(value).length <= 100),
   cognitiveMetrics: cognitiveMetricsSchema.strict(),
   mistakes: mistakesSchema.optional(),
   skillEvidence: skillEvidenceSchema.optional(),
 }).strict();
-export const historyWriteSchema = z.object({
+export const savedAnalysisSchema = checkpointAnalysisSchema.extend({ mistakes: mistakesSchema, skillEvidence: skillEvidenceSchema });
+export const checkpointHistorySchema = z.object({
   schemaVersion: z.literal(2), config: arenaConfigSchema.strict(),
   quizResults: z.array(quizQuestion.safeExtend(resultFields).strict().refine(consistentAnswer)).min(1).max(LEARNING_LIMITS.items),
   totalTime: duration, date: z.number().int().nonnegative().max(253_402_300_799_999), lang: z.enum(['en', 'vi']),
-  analysis: savedAnalysisSchema.optional(),
-}).strict().refine(value => !value.analysis || matchesAttempt(value.quizResults, value.analysis), { message: 'Analysis must match this attempt.' })
+  analysis: checkpointAnalysisSchema.optional(),
+}).strict()
 .refine(value => value.quizResults.length === Number(value.config.numQuestions), { message: 'Result count must match the configuration.' });
+export const historyWriteSchema = checkpointHistorySchema.safeExtend({ analysis: savedAnalysisSchema.optional() })
+  .refine(({ config, quizResults }) => quizResults.every(item => matchesQuizConfig(config, item)), { message: 'Results must match the selected type and difficulty.' })
+  .refine(({ quizResults, analysis }) => !analysis || matchesAttempt(quizResults, analysis), { message: 'Analysis must match this attempt.' });
 export const historyFeedbackSchema = z.object({ analysis: savedAnalysisSchema, topicEn: text(LEARNING_LIMITS.label), topicVi: text(LEARNING_LIMITS.label) }).strict();
 export const flashcardWriteSchema = z.object({
   sourceType: z.enum(['manual', 'weak_point']), sourceValue: text(LEARNING_LIMITS.label),

@@ -1,4 +1,4 @@
-import { ARENA_SESSION_TTL_MS, arenaFingerprint, arenaSessionId } from '@/lib/arena-session';
+import { ARENA_SESSION_TTL_MS, arenaSessionId } from '@/lib/arena-session';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { requireDocumentId } from '@/lib/forum-deletion';
 import { readArenaExam } from '@/lib/public-firestore-schema';
@@ -28,13 +28,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       const parsed = readArenaExam(examId, exam.data());
       if (!parsed || parsed.schemaVersion !== 2) throw new ApiError('ARENA-LEGACY-EXAM', 409, 'This exam needs a secure migration.');
       const key = await transaction.get(db.collection('_arenaAnswerKeys').doc(examId));
-      const questions = readArenaKey(key.data(), parsed.authorId, Number(parsed.config.numQuestions));
+      const { questions, examFingerprint } = readArenaKey(key.data(), parsed.authorId, Number(parsed.config.numQuestions));
       const session = await transaction.get(sessionRef);
       const now = Date.now();
       if (session.exists) {
         const previous = session.data()!;
         if (previous.result || now - previous.startedAtMs >= ARENA_SESSION_TTL_MS
-          || previous.protocolVersion !== 2 || previous.examFingerprint !== arenaFingerprint(questions)) {
+          || previous.protocolVersion !== 2 || previous.examFingerprint !== examFingerprint) {
           throw new ApiError('APP-REQUEST-CONFLICT', 409, 'This attempt is no longer available. Start a new attempt.');
         }
         return { questions: publicPrompts(questions), startedAtMs: previous.startedAtMs }; // A replay never resets the clock.
@@ -44,12 +44,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       const eligibility = await transaction.get(eligibilityRef);
       const rank = await transaction.get(db.collection('arenaExams').doc(examId).collection('attempts').doc(createHash('sha256').update(uid).digest('hex')));
       const firstStartedAtMs = eligibility.get('firstStartedAtMs') ?? now;
+      // A fresh request after the exam deadline is practice. The submission grace
+      // applies only to an existing ranked session and never extends its clock.
+      const rankingWindow = parsed.config.timeLimit ? Number(parsed.config.timeLimit) * 60_000 : ARENA_SESSION_TTL_MS;
       const eligibleForRanking = !parsed.practiceOnly && parsed.authorId !== uid && !rank.exists
-        && Number.isSafeInteger(firstStartedAtMs) && firstStartedAtMs <= now && now - firstStartedAtMs < ARENA_SESSION_TTL_MS;
+        && Number.isSafeInteger(firstStartedAtMs) && firstStartedAtMs <= now && now - firstStartedAtMs < rankingWindow;
       commitBudget();
       if (!eligibility.exists && !parsed.practiceOnly && parsed.authorId !== uid) transaction.create(eligibilityRef, { uid, examId, firstStartedAtMs: now });
       transaction.create(sessionRef, {
-        uid, examId, protocolVersion: 2, eligibleForRanking, startedAtMs: eligibleForRanking ? firstStartedAtMs : now, examFingerprint: arenaFingerprint(questions),
+        uid, examId, protocolVersion: 2, eligibleForRanking, startedAtMs: eligibleForRanking ? firstStartedAtMs : now, examFingerprint,
         expiresAt: new Date(now + ARENA_SESSION_TTL_MS),
       });
       return { questions: publicPrompts(questions), startedAtMs: eligibleForRanking ? firstStartedAtMs : now };

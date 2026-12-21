@@ -20,7 +20,7 @@ import { Tooltip,TooltipContent,TooltipProvider,TooltipTrigger } from '@/compone
 import { useUser } from '@/firebase';
 import { useUserNotes } from '@/firebase/firestore/use-user-notes';
 import { type QuizQuestion } from '@/lib/learning-session';
-import { calculateDashboardStats } from '@/lib/stats-utils';
+import { newestFirst, calculateDashboardStats } from '@/lib/stats-utils';
 import { translations,TranslationSet } from '@/lib/translations';
 import { AppView,Language,QuizConfig } from '@/lib/types';
 import { BarChart3,BrainCircuit,LayoutDashboard,Star,StickyNote } from 'lucide-react';
@@ -66,7 +66,7 @@ function HomeContent() {
   const historyNeeded = view === 'dashboard' || view === 'playground';
   const historyMode = historyNeeded ? 'immediate' : view === 'setup' ? 'idle' : 'off';
   const historyPage = useHistory(mounted && !authLoading ? historyMode : 'off');
-  const history = historyPage.items;
+  const history = useMemo(() => newestFirst(historyPage.items), [historyPage.items]);
   const [chatbotTrigger, setChatbotTrigger] = useState<{ message: string, timestamp: number } | null>(null);
 
   // Playground Direct Context
@@ -179,7 +179,7 @@ function HomeContent() {
           <QuizView
             t={t} lang={lang} config={quizConfig}
             initialQuestions={activeQuestions}
-            draftOwner={user?.uid} draftId={draftId} draftAvailable={draftAvailable} restoredCompletion={restoredCompletion}
+            sessionCheckpoint draftOwner={user?.uid} draftId={draftId} draftAvailable={draftAvailable} restoredCompletion={restoredCompletion}
             onFinish={finishQuiz} onReady={questionsReady} onAskGuru={handleAskGuru}
           />
           </div>
