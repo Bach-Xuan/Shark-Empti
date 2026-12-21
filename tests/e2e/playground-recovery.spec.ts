@@ -1,3 +1,4 @@
+import { readProgress } from './draft-progress';
 import { expect, test } from './fixtures';
 import { signInDemoUid } from './auth';
 import { getApps, initializeApp } from 'firebase-admin/app';
@@ -37,10 +38,7 @@ for (const mode of ['flashcards', 'practice'] as const) {
       await page.getByRole('button', { name: '4', exact: true }).click();
       await page.getByRole('button', { name: translations.en.continue, exact: true }).click();
     }
-    const progress = () => page.evaluate(kind => {
-      const key = Object.keys(sessionStorage).find(name => name.startsWith('shark:draft:v1:') && name.endsWith(`:${kind}`));
-      return key ? JSON.parse(sessionStorage.getItem(key)!).data : null;
-    }, mode);
+    const progress = () => readProgress(page, uid, mode);
     await expect.poll(async () => (await progress())?.index).toBe(1);
     const before = await progress();
     const paidCreates = creations.length;
@@ -52,6 +50,8 @@ for (const mode of ['flashcards', 'practice'] as const) {
     expect(restored.index).toBe(1);
     expect(creations).toHaveLength(paidCreates);
     if (mode === 'flashcards') {
+      expect(restored.cards).toHaveLength(2);
+      expect(restored.cards).toEqual(before.cards);
       expect(restored.flipped).toBe(true);
       await expect(page.getByRole('button', { name: uiMessage('en', 'playgroundview.reverse'), exact: true })).toHaveAttribute('aria-pressed', 'true');
       expect((await db.collection(`users/${uid}/flashcards`).get()).size).toBe(1);
@@ -59,7 +59,9 @@ for (const mode of ['flashcards', 'practice'] as const) {
       await page.getByRole('button', { name: translations.en.finishSession, exact: true }).click();
     } else {
       expect(restored.id).toBe(before.id);
-      expect(restored.answers).toHaveLength(1);
+      expect(restored.questions).toHaveLength(2);
+      expect(restored.questions).toEqual(before.questions);
+      expect(restored.answers).toEqual([{ userAnswer: '4', isCorrect: true }]);
       await page.getByRole('button', { name: '4', exact: true }).click();
       await page.getByRole('button', { name: translations.en.finish, exact: true }).click();
       await expect(page.getByText('100%', { exact: true })).toBeVisible();

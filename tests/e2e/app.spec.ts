@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 import { publishForumFixture } from './community-fixtures';
-import { signInDemo as signIn } from './auth';
+import { history as quizHistory } from '../fixtures/quiz';
+import { signInDemo as signIn, signInDemoUid } from './auth';
 import { translations } from '../../src/lib/translations';
 import { randomUUID } from 'node:crypto';
 import { getApps,initializeApp } from 'firebase-admin/app';
@@ -62,8 +63,14 @@ test('account isolation, quiz, history, notes and preferences', async ({ page })
 });
 
 test('dashboard boundary isolates a browser failure and recovers on retry', async ({ page }) => {
-  await signIn(page);
+  // Only a populated dashboard mounts the chart's responsive layout effect.
+  const uid = await signInDemoUid(page);
+  const db = getFirestore(getApps()[0] ?? initializeApp({ projectId: 'demo-shark-empti' }));
+  await db.doc(`users/${uid}/history/dashboard-boundary`).set({
+    ...quizHistory, userId: uid, schemaVersion: 2, date: Timestamp.now(),
+  });
   await page.evaluate(() => {
+    localStorage.setItem('shark_help_dashboard_seen', 'true');
     const original = window.matchMedia.bind(window);
     window.matchMedia = query => {
       if (query === '(max-width: 767px)') {
@@ -78,7 +85,11 @@ test('dashboard boundary isolates a browser failure and recovers on retry', asyn
   await expect(page.getByRole('navigation').filter({ has: page.getByRole('button', { name: 'Overview', exact: true }) })).toBeVisible();
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(page.getByText('Unable to display this content.', { exact: true })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'No history available yet.', exact: true })).toBeVisible();
+  await expect(page.locator('#overview-header h1')).toContainText(translations.en.dashboard);
+  const attempts = page.locator('#overview-metrics > div').filter({
+    has: page.getByRole('button', { name: translations.en.totalAttempts, exact: true }),
+  });
+  await expect(attempts.getByText('1', { exact: true })).toBeVisible();
 });
 
 test('Forum comment and Arena submission use real demo APIs', async ({ page, faultRoutes }) => {

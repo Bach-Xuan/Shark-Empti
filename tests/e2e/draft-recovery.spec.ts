@@ -1,3 +1,4 @@
+import { readProgress } from './draft-progress';
 import { expect, test } from './fixtures';
 import { signInDemoUid } from './auth';
 import { getApps, initializeApp } from 'firebase-admin/app';
@@ -27,10 +28,7 @@ test('999-minute quiz restores its original history ID, answers and clock withou
   await expect(page.getByText(/^99[0-9]:[0-5][0-9]$/)).toBeVisible();
   await page.getByRole('button', { name: '4', exact: true }).click();
   await page.getByRole('button', { name: translations.en.continue, exact: true }).click();
-  const progress = () => page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find(name => name.startsWith('shark:draft:v1:') && name.endsWith(':quiz-progress'));
-    return key ? JSON.parse(sessionStorage.getItem(key)!).data : null;
-  });
+  const progress = () => readProgress(page, uid, 'quiz-progress');
   await expect.poll(async () => (await progress())?.index).toBe(1);
   const before = await progress();
   const paidCreates = creations.length;
@@ -42,6 +40,8 @@ test('999-minute quiz restores its original history ID, answers and clock withou
   expect(restored.id).toBe(before.id);
   expect(restored.startedAtMs).toBe(before.startedAtMs);
   expect(restored.answers).toHaveLength(1);
+  expect(restored.answers).toEqual(before.answers);
+  expect(restored.answers[0]).toMatchObject({ userAnswer: '4', isCorrect: true });
   expect(creations).toHaveLength(paidCreates);
   await page.getByRole('button', { name: '4', exact: true }).click();
   await page.getByRole('button', { name: translations.en.finish, exact: true }).click();
@@ -64,10 +64,8 @@ test('a committed save with two lost responses replays after locale change and r
   await page.getByLabel(translations.en.numQuestions, { exact: true }).fill('1');
   await page.getByRole('button', { name: /start learning/i }).click();
   await expect(page.getByText('2 + 2 = ?', { exact: true })).toBeVisible();
-  const id = await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find(name => name.endsWith(':quiz-session'))!;
-    return JSON.parse(sessionStorage.getItem(key)!).data.id as string;
-  });
+  await expect.poll(async () => (await readProgress(page, uid, 'quiz-session'))?.id).toBeTruthy();
+  const { id } = await readProgress(page, uid, 'quiz-session');
   const path = '/api/learning/history/' + id;
   const statuses: number[] = [];
   faultRoutes.set(path, async route => {

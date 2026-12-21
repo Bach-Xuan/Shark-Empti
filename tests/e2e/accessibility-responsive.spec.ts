@@ -28,7 +28,7 @@ test('responsive utilities and named keyboard controls work in both themes and l
         }
         // Exercise the actual emitted stylesheet, including all repaired typography tokens.
         const sizes = await page.evaluate(() => {
-          const classes = ['text-[9px] md:text-sm', 'text-xs md:text-lg', 'text-xs md:text-base', 'text-[9px] md:text-xs', 'text-[8px] md:text-[10px]', 'hidden sm:inline'];
+          const classes = ['text-xs md:text-sm', 'text-xs md:text-lg', 'text-xs md:text-base', 'text-xs md:text-xl', 'text-sm md:text-xl', 'hidden sm:inline'];
           return classes.map(className => {
             const node = document.createElement('span'); node.className = className;
             node.textContent = 'Nội dung tiếng Việt dài để kiểm tra hiển thị'; document.body.append(node);
@@ -36,7 +36,7 @@ test('responsive utilities and named keyboard controls work in both themes and l
           });
         });
         const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
-        const expected = width >= 768 ? [0.875 * rem, 1.125 * rem, rem, 0.75 * rem, 10] : [9, 0.75 * rem, 0.75 * rem, 9, 8];
+        const expected = width >= 768 ? [0.875 * rem, 1.125 * rem, rem, 1.25 * rem, 1.25 * rem] : [0.75 * rem, 0.75 * rem, 0.75 * rem, 0.75 * rem, 0.875 * rem];
         sizes.slice(0, 5).forEach((style, index) => expect(parseFloat(style[0])).toBeCloseTo(expected[index], 2));
         expect(sizes[5][1]).toBe(width >= 640 ? 'inline' : 'none');
       }

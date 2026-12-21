@@ -168,6 +168,8 @@ When reusing the browser runtimes already installed under this checkout's `.tool
 
 Integration/browser tests use Firebase Auth and Firestore Emulators under `demo-shark-empti`, with the deterministic AI fixture. App, Firestore, Auth and AI fixture normally use ports 9002, 8080, 9099 and 9098. Avoid concurrent suites on those ports. Integration requires both Emulators; browser tests permit read-only Google popup bootstrap scripts on apis.google.com. A network interruption during bootstrap can cause the popup wait to expire before the Emulator receives a sign-in request. Application data and AI fixtures stay local.
 
+**Desktop Chromium fixtures.** The [responsive check](../tests/e2e/accessibility-responsive.spec.ts) measures the typography utilities in the compiled application at five viewport widths. The [Dashboard boundary check](../tests/e2e/app.spec.ts) seeds one history record so the chart mounts before the simulated failure. After retry, the overview and attempt count must return. [Quiz](../tests/e2e/draft-recovery.spec.ts) and [Playground](../tests/e2e/playground-recovery.spec.ts) recovery checks read the signed-in owner’s exact checkpoint and follow its active content slot before comparing progress across reloads.
+
 | CI trigger | Checks selected by the workflow |
 |---|---|
 | **Every push, pull request and manual run** | Lint, typecheck, repository contracts, build, bundle budgets, optimized HTTP smoke, performance baseline and dependency audit |
