@@ -16,7 +16,7 @@ If you discover a security vulnerability in this project, **please do not open a
 Instead, please report it privately through one of the following channels:
 
 1. **GitHub Security Advisories (preferred):** Go to the **Security** tab of this repository → **Advisories** → **Report a vulnerability**.
-2. **Direct contact:** Email `[your-email@example.com]` with the subject `[Security] Shark-Empti Vulnerability Report`.
+2. **Direct contact:** Email `bachlxbach@gmail.com` with the subject `[Security] Shark-Empti Vulnerability Report`.
 
 Please include in your report:
 - A clear description of the vulnerability and its potential impact.
