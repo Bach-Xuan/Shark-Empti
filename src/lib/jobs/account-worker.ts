@@ -6,6 +6,7 @@ import { exportValue } from '../export-value';
 import { getAdminAuth, getAdminDb } from '../firebase-admin';
 import { ApiError } from '../server-api';
 import { anonymizeContributions, continuation, hiddenReportControl, isCommunityRecordPath, isOwnedRecordPath, OWNED_RECORDS, ownedQuery, redactExport, userBudgetPaths } from './catalog';
+import { archiveCollections, archiveSubjects, coverageMarker, indexedArchive, overflowMarker, subjectField } from './archive-subjects';
 import { digest } from './crypto';
 import { JOB_LIMITS } from './config';
 import { PrivateJobStorage } from './storage';
@@ -160,9 +161,10 @@ async function deleteOrAnonymize(id: string, job: JobRecord, snapshot: DocumentS
       publication.write({ ...current.data(), ...patch });
     }
     else if (source.collection === '_communityReports' && current.get('status') === 'hidden') transaction.set(snapshot.ref, hiddenReportControl(current.data()!));
-    else if (action === 'archive') transaction.set(snapshot.ref, anonymizeContributions(current.data(), new Set([uid])) as Record<string, unknown>);
+    else if (action === 'archive' || action === 'moderator') {
+      transaction.set(snapshot.ref, indexedArchive(anonymizeContributions(current.data(), new Set([uid])) as Record<string, unknown>));
+    }
     else if (action === 'actor') transaction.update(snapshot.ref, { actorId: '__deleted__' });
-    else if (action === 'moderator') transaction.update(snapshot.ref, { hiddenBy: '__deleted__' });
     else if (action === 'attempt') {
       const anonymousRef = snapshot.ref.parent.doc(digest(id + ':' + snapshot.ref.path));
       const anonymous = { ...current.data(), userId: '__deleted__', userName: 'Former member', userPhoto: '' };
@@ -232,17 +234,44 @@ export async function deletionStep(id: string, job: JobRecord): Promise<StepResu
     return { cursor: advanced(job, documents.more ? { after: documents.at(-1)!.ref.path } : { phase: job.cursor.phase + 1 }), processed: documents.length };
   }
   const archiveIndex = likesIndex - 3;
-  if (archiveIndex < 2) {
-    const collection = ['_moderationArchives', '_arenaLegacyBackups'][archiveIndex];
-    const documents = await page(continuation(db.collection(collection).orderBy(FieldPath.documentId()), job.cursor.after));
-    for (const document of documents) await db.runTransaction(async transaction => {
-      await assertJobLease(transaction, id, job);
-      const current = await transaction.get(document.ref);
-      if (current.exists) transaction.set(document.ref, anonymizeContributions(current.data(), new Set([uid])) as Record<string, unknown>);
+  if (archiveIndex < archiveCollections.length) {
+    const collection = db.collection(archiveCollections[archiveIndex]);
+    // Compare counts at one read time. Never switch query modes mid-page,
+    // including when resuming a cursor written by an older worker.
+    const archiveIndexed = job.cursor.after ? job.cursor.archiveIndexed === true : await db.runTransaction(async transaction => {
+      const total = await transaction.get(collection.count());
+      const covered = await transaction.get(collection.where(subjectField, 'array-contains', coverageMarker).count());
+      return total.data().count === covered.data().count;
+    }, { readOnly: true }).catch(() => {
+      console.warn(JSON.stringify({ event: 'archive-coverage-unavailable', collection: collection.id }));
+      return false;
     });
-    return { cursor: advanced(job, documents.more ? { after: documents.at(-1)!.ref.path } : { phase: job.cursor.phase + 1 }), processed: documents.length };
+    const key = digest(uid);
+    const source = archiveIndexed ? collection.where(subjectField, 'array-contains-any', [key, overflowMarker]) : collection;
+    const documents = await page(continuation(source.orderBy(FieldPath.documentId()), job.cursor.after));
+    for (const document of documents) {
+      const keys = document.get(subjectField);
+      // Overflow and uncovered pages can contain unrelated large rows. Avoid
+      // rewriting them, and reconcile stale keys while a scan is necessary.
+      if (!archiveIndexed || keys.includes(overflowMarker)) {
+        const data = document.data()!;
+        if (!archiveSubjects(data).has(uid) &&
+            (archiveIndexed || JSON.stringify(keys) === JSON.stringify(indexedArchive(data)[subjectField]))) continue;
+      }
+      await db.runTransaction(async transaction => {
+        await assertJobLease(transaction, id, job);
+        const current = await transaction.get(document.ref);
+        if (!current.exists) return;
+        const data = anonymizeContributions(current.data(), new Set([uid])) as Record<string, unknown>;
+        transaction.set(document.ref, indexedArchive(data));
+      });
+    }
+    const cursor = documents.more
+      ? { phase: job.cursor.phase, after: documents.at(-1)!.ref.path, archiveIndexed }
+      : { phase: job.cursor.phase + 1 };
+    return { cursor, processed: documents.length };
   }
-  if (archiveIndex === 2) {
+  if (archiveIndex === archiveCollections.length) {
     // Append after all historical phases so persisted deletion cursors retain their meaning.
     return db.runTransaction(async transaction => {
       await assertJobLease(transaction, id, job);

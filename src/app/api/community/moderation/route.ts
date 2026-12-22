@@ -1,5 +1,6 @@
+import { archiveSubjects, indexedArchive } from '@/lib/jobs/archive-subjects';
 import { NextRequest, NextResponse } from 'next/server';
-import { FieldPath, FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { FieldPath, FieldValue, Timestamp, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { ApiError, apiFailure, idempotentTransaction } from '@/lib/server-api';
@@ -17,6 +18,23 @@ const Cursor = z.object({ status: z.enum(['open', 'hidden']), seconds: z.number(
 function ownsArchive(status: unknown, reportId: string, archived: { exists: boolean; get(field: string): unknown }) {
   return status === 'hidden' && archived.exists && (archived.get('reportId') === undefined || archived.get('reportId') === reportId);
 }
+// A restore can move a record behind the deletion worker's live-data cursor.
+// Check the actual snapshot, including legacy archives without subject keys.
+async function assertRestorable(transaction: Transaction, snapshot: unknown) {
+  const pending = getAdminDb().collection('_accountLocks').where('status', '==', 'deleting')
+    .orderBy(FieldPath.documentId()).select().limit(32);
+  let page = await transaction.get(pending);
+  if (page.empty) return;
+  const subjects = archiveSubjects(snapshot);
+  while (true) {
+    if (page.docs.some(lock => subjects.has(lock.id))) {
+      throw new ApiError('APP-REQUEST-CONFLICT', 409, 'Retry restoration after account deletion finishes.');
+    }
+    if (page.size < 32) return;
+    page = await transaction.get(pending.startAfter(page.docs[page.size - 1]));
+  }
+}
+
 export async function GET(request: NextRequest) {
   try {
     await authenticatedModerator(request);
@@ -80,10 +98,11 @@ export async function POST(request: NextRequest) {
       if (input.action === 'restore' && (!ownsHiddenContent || current.exists || tombstone?.exists || (parentRef && !parent?.exists))) throw new ApiError('APP-REQUEST-CONFLICT', 409, 'Content cannot be restored over a deletion or an existing item.');
       if (input.action === 'restore' && target.kind !== 'exam' && archive.get('privacyReady') !== true) throw new ApiError('APP-REQUEST-CONFLICT', 409, 'This archive requires a privacy migration before restoration.');
       if (target.kind === 'comment' && input.action !== 'dismiss' && (!Number.isSafeInteger(count) || count < 0 || count >= Number.MAX_SAFE_INTEGER)) throw new ApiError('APP-REQUEST-CONFLICT', 409, 'The parent counter requires repair.');
+      if (input.action === 'restore') await assertRestorable(transaction, archive.get('snapshot'));
       const commitBudget = await prepareRequestBudget(transaction, uid, 'community-mutate', Buffer.byteLength(input.reason));
       commitBudget();
       if (input.action === 'hide') {
-        transaction.create(archiveRef, { reportId: report.id, target, snapshot: current.data(), hiddenBy: uid, reason: input.reason, hiddenAt: FieldValue.serverTimestamp(), ...(target.kind !== 'exam' ? { privacyReady: publication.published } : {}) });
+        transaction.create(archiveRef, indexedArchive({ reportId: report.id, target, snapshot: current.data(), hiddenBy: uid, reason: input.reason, hiddenAt: FieldValue.serverTimestamp(), ...(target.kind !== 'exam' ? { privacyReady: publication.published } : {}) }));
         transaction.delete(ref);
         publication.remove();
         if (parentRef) transaction.update(parentRef, { commentsCount: Math.max(0, count - 1) });

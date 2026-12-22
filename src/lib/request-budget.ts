@@ -1,4 +1,5 @@
 import 'server-only';
+import { runAdmissionTransaction } from './admission-transaction';
 import { createHash } from 'node:crypto';
 import { Timestamp, type Transaction } from 'firebase-admin/firestore';
 import { getAdminDb } from './firebase-admin';
@@ -65,7 +66,7 @@ export async function prepareRequestBudget(transaction: Transaction, uid: string
 }
 
 export async function enforceRequestBudget(uid: string, scope: BudgetScope, access: { allowLocked?: boolean; allowMaintenance?: boolean } = {}) {
-  return getAdminDb().runTransaction(async transaction => {
+  return runAdmissionTransaction(getAdminDb(), scope, async transaction => {
     const commit = await prepareRequestBudget(transaction, uid, scope, 0, Date.now(), access);
     commit();
   });
@@ -84,7 +85,7 @@ export async function admitTraffic(request: Request, scope: 'community-traffic' 
  * header. Public status admission has no UID/account-write precondition. */
 export async function enforceReceiptRequestBudget(receipt: string) {
   if (!/^[A-Za-z0-9_-]{43}$/.test(receipt)) throw new ApiError('APP-NOT-FOUND', 404, 'Job not found.');
-  return getAdminDb().runTransaction(async transaction => {
+  return runAdmissionTransaction(getAdminDb(), 'account-receipt', async transaction => {
     const commit = await prepareBuckets(transaction, 'account-receipt', null, REQUEST_BUDGETS['account-traffic'], 0, Date.now());
     commit();
   });

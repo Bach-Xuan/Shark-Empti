@@ -1,3 +1,5 @@
+import { indexedArchive, archiveCollections } from '@/lib/jobs/archive-subjects';
+import { enforceRequestBudget } from '@/lib/request-budget';
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
@@ -677,4 +679,85 @@ it('resumes a terminal deletion with the original lock, receipt and cursor after
   expect((await db.doc('_accountLocks/' + uid).get()).get('jobId')).toBe(original.id);
   expect((await db.doc('_deletionJournal/' + uid).get()).get('jobId')).toBe(original.id);
   expect((await db.collection('_accountJobs').get()).size).toBe(1);
+});
+
+it.each(archiveCollections)('limits fully indexed deletion to related rows in %s', async name => {
+  const db = getAdminDb(), collection = db.collection(name);
+  const batch = db.batch();
+  for (let i = 0; i < 15; i++) batch.set(collection.doc('other-' + i), indexedArchive({ snapshot: { uid: 'foreign' } }));
+  const related = collection.doc('related');
+  batch.set(related, indexedArchive({ snapshot: { comments: [{ actorId: uid, likedBy: [uid, 'other'] }] } }));
+  await batch.commit();
+  const created = await createAccountJob(uid, 'deletion', randomUUID());
+  const job = (await claimJob(created.id))!;
+  const phase = 2 + OWNED_RECORDS.length + 3 + archiveCollections.indexOf(name);
+  const step = await deletionStep(created.id, { ...job, cursor: { phase } });
+  expect(step).toEqual({ processed: 1, cursor: { phase: phase + 1 } });
+  const saved = await related.get();
+  expect(saved.get('snapshot.comments')).toEqual([{ actorId: '__deleted__', likedBy: ['other'], likesCount: 1 }]);
+  expect(saved.get('deletionSubjectsV1')).not.toContain(digest(uid));
+  expect((await deletionStep(created.id, { ...job, cursor: { phase } })).processed).toBe(0);
+});
+
+it('backfills missing archive coverage without rewriting unrelated indexed rows', async () => {
+  const db = getAdminDb(), collection = db.collection('_moderationArchives');
+  const other = collection.doc('a'), legacy = collection.doc('z');
+  const initial = await other.set(indexedArchive({ snapshot: { uid: 'foreign' } }));
+  await legacy.set({ snapshot: { nested: { ownerUid: uid } } });
+  const created = await createAccountJob(uid, 'deletion', randomUUID());
+  const job = (await claimJob(created.id))!;
+  const phase = 2 + OWNED_RECORDS.length + 3;
+  expect((await deletionStep(created.id, { ...job, cursor: { phase } })).processed).toBe(2);
+  expect((await other.get()).updateTime).toEqual(initial.writeTime);
+  expect((await legacy.get()).data()).toEqual({ snapshot: { nested: { ownerUid: '__deleted__' } }, deletionSubjectsV1: ['v1', digest('__deleted__')] });
+});
+
+it('shares bounded retention batches, reports the remaining oldest candidate and drains the next sweep', async () => {
+  const db = getAdminDb(), batch = db.batch();
+  for (let i = 0; i < 220; i++) batch.set(db.doc('_arenaSessions/' + i), { expiresAt: new Date(i) });
+  batch.set(db.doc('_requestReceipts/old'), { expiresAt: new Date(1) });
+  await batch.commit();
+  expect((await maintenanceSweep()).removed).toBe(200);
+  const progress = db.doc('_serviceState/retention');
+  expect((await progress.get()).data()).toMatchObject({ pendingCollections: ['_arenaSessions'],
+    stats: { _arenaSessions: { removed: 199, oldestExpiredAtMs: 199 }, _requestReceipts: { removed: 1 } } });
+  expect((await maintenanceSweep()).removed).toBe(21);
+  expect((await progress.get()).get('pendingCollections')).toEqual([]);
+});
+
+it('measures concurrent admission without logging request identities', async () => {
+  const owners = Array.from({ length: 8 }, () => randomUUID());
+  await seedServiceConsent(...owners);
+  vi.stubEnv('ADMISSION_METRICS_ENABLED', 'true');
+  const spy = vi.spyOn(console, 'info').mockImplementation(() => {});
+  await Promise.all(owners.map(owner => enforceRequestBudget(owner, 'community-traffic')));
+  const metrics = spy.mock.calls.map(([entry]) => JSON.parse(entry));
+  spy.mockRestore();
+  expect(metrics).toHaveLength(8);
+  for (const metric of metrics) expect(metric).toEqual({ event: 'admission-transaction', scope: 'community-traffic',
+    outcome: 'ok', attempts: expect.any(Number), retries: metric.attempts - 1, durationMs: expect.any(Number) });
+  console.info('Emulator concurrent admission', { retries: metrics.reduce((sum, entry) => sum + entry.retries, 0),
+    maxMs: Math.max(...metrics.map(entry => entry.durationMs)) });
+});
+
+it('resumes an indexed page across deleted cursor keys and includes overflow rows', async () => {
+  const db = getAdminDb(), collection = db.collection('_arenaLegacyBackups');
+  const batch = db.batch();
+  for (let i = 0; i < 10; i++) batch.set(collection.doc('a' + i), indexedArchive({ snapshot: { likedBy: [uid] } }));
+  batch.set(collection.doc('b'), indexedArchive({ snapshot: { uid: 'other' } }));
+  const large = collection.doc('c');
+  batch.set(large, indexedArchive({ snapshot: { likedBy: [...Array.from({ length: 513 }, (_, i) => 'u' + i), uid] } }));
+  await batch.commit();
+  const created = await createAccountJob(uid, 'deletion', randomUUID());
+  const job = (await claimJob(created.id))!;
+  const phase = 2 + OWNED_RECORDS.length + 4;
+  // Removing subject keys changes index membership between pages.
+  const first = await deletionStep(created.id, { ...job, cursor: { phase } });
+  expect(first.cursor).toMatchObject({ phase, archiveIndexed: true, after: collection.doc('a9').path });
+  const cursor = readJob({ ...job, cursor: first.cursor }).cursor;
+  expect(await deletionStep(created.id, { ...job, cursor })).toEqual({ processed: 1, cursor: { phase: phase + 1 } });
+  const scrubbed = await large.get();
+  expect(scrubbed.get('snapshot.likedBy')).not.toContain(uid);
+  await deletionStep(created.id, { ...job, cursor: { phase } });
+  expect((await large.get()).updateTime).toEqual(scrubbed.updateTime);
 });

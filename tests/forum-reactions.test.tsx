@@ -153,3 +153,27 @@ it('retains all three live listeners, hashes and liked state when 61 targets reo
   act(() => live.next(empty()));
   expect(hook.result.current.isLiked(comment)).toBe(false);
 });
+
+it('reuses complete groups as ten pages arrive and discards stale listeners when shrinking', async () => {
+  const targets = Array.from({ length: 500 }, (_, n) => ({ postId: 'post' + n }));
+  const digest = vi.spyOn(webcrypto.subtle, 'digest');
+  const hook = renderHook(({ count }) => useForumReactions(db, 'owner', targets.slice(0, count)), { initialProps: { count: 0 } });
+  for (let count = 50; count <= 500; count += 50) {
+    const previous = mocks.listeners.length;
+    hook.rerender({ count });
+    const needed = Math.ceil(count / 30);
+    await waitFor(() => expect(mocks.listeners).toHaveLength(previous + needed - Math.floor((count - 50) / 30)));
+    act(() => mocks.listeners.slice(previous).forEach(listener => listener.next(empty())));
+    const active = mocks.listeners.filter(listener => !listener.stop.mock.calls.length);
+    expect(active).toHaveLength(needed);
+    expect(new Set(active.flatMap(listener => listener.source.ids)).size).toBe(count);
+    expect(hook.result.current.loading).toBe(false);
+  }
+  expect(mocks.listeners).toHaveLength(23);
+  expect(digest).toHaveBeenCalledTimes(500);
+  const stale = mocks.listeners.at(-1)!;
+  hook.rerender({ count: 0 });
+  act(() => stale.fail());
+  expect(mocks.listeners.every(listener => listener.stop.mock.calls.length === 1)).toBe(true);
+  expect(hook.result.current.error).toBe(false);
+});

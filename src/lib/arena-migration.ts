@@ -1,4 +1,5 @@
 import 'server-only';
+import { indexedArchive } from '@/lib/jobs/archive-subjects';
 import type { Firestore } from 'firebase-admin/firestore';
 import { FieldPath, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { readArenaExam } from './public-firestore-schema';
@@ -37,7 +38,7 @@ export async function migrateLegacyArena(db: Firestore, apply = false) {
           throw new Error('Migration cannot run during deletion or a backup write barrier.');
         }
         const { id: _id, questions, ...metadata } = exam;
-        transaction.create(backup, { snapshot: fresh.data(), backedUpAt: FieldValue.serverTimestamp() });
+        transaction.create(backup, indexedArchive({ snapshot: fresh.data(), backedUpAt: FieldValue.serverTimestamp() }));
         transaction.create(keys, { schemaVersion: 2, authorId: exam.authorId, questions, createdAt: FieldValue.serverTimestamp() });
         transaction.set(row.ref, { ...metadata, createdAt: metadata.createdAt === null ? null : Timestamp.fromMillis(metadata.createdAt), schemaVersion: 2, questionCount: questions.length, practiceOnly: true, firstRewardClaimed: true });
         return true;

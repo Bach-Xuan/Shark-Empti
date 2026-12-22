@@ -103,3 +103,63 @@ it('ends an unresponsive continuation with a recoverable error rather than an em
  expect(result.current.error?.code).toBe('FIRESTORE-TIMEOUT');
  expect(result.current.hasMore).toBe(false);
 });
+
+function ordered(value: number, likesCount = 1, nanos = 0) {
+ const head = page(0, PAGE_SIZE);
+ return { ...head, docs: head.docs.map((doc, index) => ({
+  ...doc, data: index === 0 ? () => ({ value }) : doc.data,
+  get: (field: string) => field === 'likesCount' ? likesCount : { seconds: index, nanoseconds: nanos },
+ })) };
+}
+
+it('refreshes head content and validation counts without losing a loaded tail or its end state', async () => {
+ const { result } = renderHook(() => usePagedCollection(source, (_, data) => data.value < 0 ? null : data.value, 'createdAt'));
+ act(() => mocks.callbacks[0](ordered(0)));
+ mocks.get.mockResolvedValueOnce(page(50, 2));
+ await act(() => result.current.loadMore());
+ act(() => mocks.callbacks[0](ordered(-1, 2)));
+ expect(result.current.invalidRecords).toBe(1);
+ expect(result.current.items).toHaveLength(51);
+ act(() => mocks.callbacks[0](ordered(222, 3)));
+ expect(result.current.items[0]).toBe(222);
+ expect(result.current.items.slice(-2)).toEqual([50, 51]);
+ expect(result.current.invalidRecords).toBe(0);
+ expect(result.current.hasMore).toBe(false);
+ act(() => mocks.callbacks[0](ordered(222, 3, 1)));
+ expect(result.current.items).toHaveLength(50);
+ expect(result.current.hasMore).toBe(true);
+});
+
+it('preserves an in-flight page for edits but invalidates it on popularity changes even with identical IDs', async () => {
+ const { result } = renderHook(() => usePagedCollection(source, (_, data) => data.value, 'mostLiked'));
+ act(() => mocks.callbacks[0](ordered(0)));
+ let resolve!: (value: unknown) => void;
+ mocks.get.mockReturnValueOnce(new Promise(done => { resolve = done; }));
+ let pending!: Promise<void>;
+ act(() => { pending = result.current.loadMore(); });
+ act(() => mocks.callbacks[0](ordered(70)));
+ await act(async () => { resolve(page(50, 50)); await pending; });
+ expect(result.current.items).toHaveLength(100);
+ mocks.get.mockReturnValueOnce(new Promise(done => { resolve = done; }));
+ act(() => { pending = result.current.loadMore(); });
+ act(() => mocks.callbacks[0](ordered(70, 2)));
+ await act(async () => { resolve(page(100, 2)); await pending; });
+ expect(result.current.items).toHaveLength(50);
+ expect(result.current.loading).toBe(false);
+});
+
+it('invalidates the tail for changed membership or unsafe ordering values', async () => {
+ const { result } = renderHook(() => usePagedCollection(source, id => id, 'createdAt'));
+ const head = ordered(0);
+ act(() => mocks.callbacks[0](head));
+ mocks.get.mockResolvedValueOnce(page(50, 1));
+ await act(() => result.current.loadMore());
+ head.docs[0].id = 'replacement';
+ act(() => mocks.callbacks[0](head));
+ expect(result.current.items).toHaveLength(50);
+ expect(result.current.items[0]).toBe('replacement');
+ mocks.get.mockResolvedValueOnce(page(50, 1));
+ await act(() => result.current.loadMore());
+ act(() => mocks.callbacks[0]({ ...head, docs: head.docs.map(doc => ({ ...doc, get: () => BigInt(1) })) }));
+ expect(result.current.items).toHaveLength(50);
+});

@@ -1,3 +1,4 @@
+import { runAdmissionTransaction } from '@/lib/admission-transaction';
 import { providerAvailability } from './provider-availability';
 import 'server-only';
 import { createHash,randomUUID } from 'node:crypto';
@@ -52,7 +53,7 @@ export async function createGeneration(id: string, uid: string, operation: AiOpe
   const db = getAdminDb();
   const ref = db.collection(COLLECTION).doc(id);
   const inputFingerprint = fingerprint(uid, operation, input);
-  return db.runTransaction(async transaction => {
+  return runAdmissionTransaction(db, 'ai-create', async transaction => {
     const snapshot = await transaction.get(ref);
     if (snapshot.exists) {
       const current = snapshot.data() as GenerationRecord;
@@ -73,7 +74,7 @@ export async function createGeneration(id: string, uid: string, operation: AiOpe
 export async function getGeneration(id: string, uid: string): Promise<AiProtocolResponse> {
   const db = getAdminDb();
   const ref = db.collection(COLLECTION).doc(id);
-  const settled = await db.runTransaction(async transaction => {
+  const settled = await runAdmissionTransaction(db, 'ai-status', async transaction => {
     const snapshot = await transaction.get(ref);
     if (!snapshot.exists || snapshot.get('ownerUid') !== uid) throw new ApiError('APP-NOT-FOUND', 404, 'Generation was not found.');
     const record = snapshot.data() as GenerationRecord;
@@ -126,7 +127,7 @@ async function reserveQuota(transaction: Transaction, uid: string, generationId:
 export async function claimGeneration(id: string, uid: string): Promise<{ kind: 'claimed'; record: GenerationRecord; attempt: AttemptOrdinal; leaseId: string } | { kind: 'response'; value: AiProtocolResponse }> {
   const db = getAdminDb();
   const ref = db.collection(COLLECTION).doc(id);
-  return db.runTransaction(async transaction => {
+  return runAdmissionTransaction(db, 'ai-claim', async transaction => {
     await assertWritable(transaction, uid);
     const snapshot = await transaction.get(ref);
     if (!snapshot.exists || snapshot.get('ownerUid') !== uid) throw new ApiError('APP-NOT-FOUND', 404, 'Generation was not found.');
@@ -180,7 +181,7 @@ export async function eraseOwnedGenerations(transaction: Transaction, uid: strin
 export async function finalizeGeneration(id: string, uid: string, leaseId: string, attempt: AttemptOrdinal, durationMs: number, outcome: { data: unknown } | { failure: NormalizedAiFailure; decision: RetryDecision; retryAfterMs?: number }): Promise<AiProtocolResponse> {
   const db = getAdminDb();
   const ref = db.collection(COLLECTION).doc(id);
-  return db.runTransaction(async transaction => {
+  return runAdmissionTransaction(db, 'ai-finalize', async transaction => {
     const snapshot = await transaction.get(ref);
     if (!snapshot.exists || snapshot.get('ownerUid') !== uid) throw new ApiError('APP-NOT-FOUND', 404, 'Generation was not found.');
     const record = snapshot.data() as GenerationRecord;
@@ -231,7 +232,7 @@ export async function finalizeGeneration(id: string, uid: string, leaseId: strin
 export async function cancelGeneration(id: string, uid: string): Promise<AiProtocolResponse> {
   const db = getAdminDb();
   const ref = db.collection(COLLECTION).doc(id);
-  return db.runTransaction(async transaction => {
+  return runAdmissionTransaction(db, 'ai-cancel', async transaction => {
     const snapshot = await transaction.get(ref);
     if (!snapshot.exists || snapshot.get('ownerUid') !== uid) throw new ApiError('APP-NOT-FOUND', 404, 'Generation was not found.');
     const record = snapshot.data() as GenerationRecord;

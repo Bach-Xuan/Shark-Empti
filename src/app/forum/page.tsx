@@ -123,7 +123,7 @@ export default function ForumPage() {
 
 
   const source = useMemo(() => db ? query(collection(db, PUBLIC_FORUM_COLLECTION), where('privacyVersion', '==', COMMUNITY_PRIVACY_VERSION), ...(sortType === 'mostLiked' ? [orderBy('likesCount', 'desc'), orderBy('createdAt', 'desc')] : [orderBy('createdAt', sortType === 'oldest' ? 'asc' : 'desc')])) : null, [db, sortType]);
-  const page = usePagedCollection<ForumPost>(source, readPublicForumPost);
+  const page = usePagedCollection<ForumPost>(source, readPublicForumPost, sortType === 'mostLiked' ? 'mostLiked' : 'createdAt');
   const { items: posts, loading } = page;
   const targets = useMemo(() => posts.map(post => ({ postId: post.id })), [posts]);
   const reactions = useForumReactions(db, user?.uid, targets);
@@ -452,7 +452,7 @@ export default function ForumPage() {
         </div>
 
         <PageControls lang={lang} {...page} inlineLoading />
-        {loading ? (
+        {loading && posts.length === 0 ? (
           <div className="grid grid-cols-1 gap-4 md:gap-6">
             {[1, 2, 3].map(i => (
               <Card key={i} className="card-duo h-28 md:h-48 bg-muted/20 animate-pulse border-dashed" />

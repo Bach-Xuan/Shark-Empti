@@ -1,3 +1,4 @@
+import { digest } from '@/lib/jobs/crypto';
 import { NextRequest } from 'next/server';
 import { createHash } from 'node:crypto';
 import { Timestamp } from 'firebase-admin/firestore';
@@ -171,6 +172,8 @@ it('keeps reports private, requires current moderator authority, and supports at
   expect((await moderate(request(decision))).status).toBe(200);
   expect((await moderate(request(decision))).status).toBe(200);
   expect((await getAdminDb().doc('posts/post').get()).exists).toBe(false);
+  const archive = (await getAdminDb().collection('_moderationArchives').get()).docs[0];
+  expect(archive.get('deletionSubjectsV1')).toContain(digest(uid));
   const duplicate = getAdminDb().doc('_communityReports/duplicate');
   await duplicate.set({ ...input, status: 'open', reporterId: uid, createdAt: Timestamp.now() });
   for (const action of ['hide', 'restore']) {
@@ -248,7 +251,9 @@ it('migrates legacy answer exposure atomically into non-rewarded practice and ne
   const metadata = (await db.doc('arenaExams/exam').get()).data()!;
   expect(metadata.questions).toBeUndefined(); expect(metadata.practiceOnly).toBe(true);
   expect(metadata.createdAt.toMillis()).toBe(123456);
-  expect((await db.doc('_arenaLegacyBackups/exam').get()).get('snapshot')).toEqual(legacy);
+  const backup = await db.doc('_arenaLegacyBackups/exam').get();
+  expect(backup.get('snapshot')).toEqual(legacy);
+  expect(backup.get('deletionSubjectsV1')).toContain(digest(legacy.authorId));
   const requestId = crypto.randomUUID();
   const started = await (await start(request({ requestId }), examParams)).json();
   expect(started.questions[0].correct).toBeUndefined(); expect(started.questions[0].explanation).toBeUndefined();
@@ -275,4 +280,33 @@ it('keeps the first eligible clock across distinct start IDs and excludes self-a
   const own = await (await submit(request({ requestId: selfId, answers: ['4'] }), examParams)).json();
   expect(own.coinsAwarded).toBe(0); expect(own.ranked).toBe(false);
   expect((await db.collection('arenaExams/exam/attempts').get()).size).toBe(1);
+});
+
+it.each(['author', 'legacy-like'])('keeps a hidden %s behind the deletion barrier until it is scrubbed', async kind => {
+  const db = getAdminDb();
+  await getAdminAuth().setCustomUserClaims(uid, { moderator: true });
+  const post = db.doc('posts/post');
+  const erased = 'z-deleting';
+  await post.update(kind === 'author' ? { authorId: erased } : { likedBy: [erased], likesCount: 1 });
+  const report = await (await createReport(request({ target: { kind: 'post', id: 'post' },
+    reason: 'Review this item', requestId: crypto.randomUUID() }))).json();
+  const hide = { reportId: report.id, reason: 'Temporarily hidden', requestId: crypto.randomUUID(), action: 'hide' };
+  expect((await moderate(request(hide))).status).toBe(200);
+  const archive = (await db.collection('_moderationArchives').get()).docs[0];
+  const { deletionSubjectsV1: _index, ...legacy } = archive.data();
+  if (kind === 'legacy-like') await archive.ref.set(legacy);
+  const locks = db.batch();
+  for (let i = 0; i < 32; i++) locks.set(db.doc('_accountLocks/other-' + i), { status: 'deleting' });
+  locks.set(db.doc('_accountLocks/' + erased), { status: 'deleting' });
+  await locks.commit();
+  const restore = { ...hide, action: 'restore', requestId: crypto.randomUUID() };
+  expect((await moderate(request(restore))).status).toBe(409);
+  expect((await post.get()).exists).toBe(false);
+  expect((await archive.ref.get()).exists).toBe(true);
+  expect((await db.collection('_moderationActions').get()).size).toBe(1);
+  await archive.ref.update(kind === 'author'
+    ? { 'snapshot.authorId': '__deleted__', 'snapshot.authorName': 'Former member' }
+    : { 'snapshot.likedBy': [], 'snapshot.likesCount': 0 });
+  expect((await moderate(request(restore))).status).toBe(200);
+  expect(JSON.stringify((await post.get()).data())).not.toContain(erased);
 });

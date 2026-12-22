@@ -119,6 +119,7 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | D85 | Reject a different fixed level or format, missing skill evidence and mismatched mistake labels. Keep older history readable. | [Test](../tests/integration/learning-writes.test.ts) · [Implementation](../src/lib/learning-records.ts) |
 | D86 | Replay the same request after expiry, then use a fresh UUID. Confirm a full practice clock, no ranking and no coins. | [Test](../tests/integration/api.test.ts) · [Implementation](../src/app/api/arena/[examId]/start/route.ts) |
 | D87 | Compare answer surfaces in both themes and enter `-0.5` without moving the submit button or submitting an incomplete zero. | [Test](../tests/numeric-answer.test.tsx) · [Implementation](../src/components/dashboard-history.tsx) |
+| D88 | Restore a hidden post while its author or a member of a legacy like list has a pending deletion. Verify a conflict without side effects, then scrub the snapshot and retry with unrelated deletions still active. | [Moderation](../tests/integration/community.test.ts) · [Archive coverage](ACCOUNT_OPERATIONS.md#archive-coverage) |
 
 ## CODE QUALITY
 
@@ -167,6 +168,11 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | P21 | Compare cold and warm layout shifts and inspect element geometry with the local browser benchmark. | [Comparison](../scripts/performance-comparison.mjs) · [Browser run](../scripts/browser-performance.mjs) |
 | P22 | Check that the initial heading precedes the footer on Login, Register, Forum and Arena. Inspect first paint and the sequence of LCP candidates on cold and warm visits. | [HTTP smoke](../scripts/production-smoke.mjs) · [Browser run](../scripts/browser-performance.mjs) · [Providers](../src/components/route-providers.tsx) |
 | P23 | Browse without searching, filter by subject, focus and leave a multi-page search, then search across appended and edited rows. Unchanged keys are reused and scheduled work stops on cancellation. | [Test](../tests/learning-contracts.test.ts) · [Search](../src/lib/forum-search.ts) |
+| P24 | Edit content during a continuation. Preserve the tail, validation count and end state. Invalidate on a change to membership, timestamp precision or popularity order. | [Pagination](../tests/paged-collection.test.tsx) · [History](../tests/history-pagination.test.tsx) · [Browser](../tests/e2e/community-privacy.spec.ts) |
+| P25 | Append ten pages of 50 targets. Check 500 hashes, 23 registrations and 17 live groups, then clear all targets and reject late callbacks. | [Reactions](../tests/forum-reactions.test.tsx) |
+| P26 | Index new snapshots, scrub nested IDs and verify missing coverage, cursor replay, overflow and isolation of unrelated records. | [Writers](../tests/integration/community.test.ts) · [Deletion](../tests/integration/account-jobs.test.ts) · [Restore and export](../tests/jobs.test.ts) · [Operations](ACCOUNT_OPERATIONS.md#archive-coverage) |
+| P27 | Queue 221 expired rows across two collections. Verify fair service, a 200-record cap, a remaining age marker, a second pass and protection of renewed quotas. | [Retention](../tests/integration/account-jobs.test.ts) |
+| P28 | Admit eight concurrent owners, verify identifier-free timing and retry fields, then simulate an SDK abort and confirm the original error propagates. | [Admission](../tests/admission-transaction.test.ts) · [Emulator](../tests/integration/account-jobs.test.ts) |
 
 ## VALIDATION GAPS
 

@@ -70,6 +70,8 @@ All four desktop and touch-viewport scenarios passed at the lower bounds of **Ch
 
 **Regression fixtures.** [P16–P23](VERIFICATION.md#performance) cover review rendering, date formatting, search, draft storage, backup and route layout. Keep the following measurements separate.
 
+**Pagination and worker checks.** [P24–P28](VERIFICATION.md#performance) exercise a ten-page Forum list, archive coverage, expiry rotation and transaction instrumentation. In the reaction fixture, rebuilding all groups would register **95** listeners cumulatively. The updated hook registers **23**, with **17** active at 500 targets. This measures registrations only. A separate [Chromium check](../tests/e2e/community-privacy.spec.ts) loads 51 public posts on desktop and mobile layouts. The first link stays mounted while the second page loads. Editing the first title and count preserves the last post. Moving the first post below the page boundary resets the visible list. Use [admission metrics](CONFIGURATION.md) to compare retries and elapsed time under a representative workload. Emulator timings do not establish production capacity or billed reads. Verify archive lookup indexes, scheduler delivery and alerts in the target environment.
+
 | Check | Workload | Acceptance |
 |---|---|---|
 | **Dashboard** | Open the error dialog with 51 loaded mistakes. | The first 50 appear on demand. Reveal the last one without fetching another page. |

@@ -2,7 +2,7 @@
 
 <strong>SHARK EMPTI · V2.2.0</strong>
 
-This register covers **150 findings**. **148 are resolved and 2 remain open.**
+This register covers **156 findings**. **154 are resolved and 2 remain open.**
 
 See the [product release criteria](PRD.md#release-gates), [system architecture](ARCHITECTURE.md), the [application flow guide](FLOW.md), [technical documentation](TECHNICAL_DOCUMENTATION.md), [validation guide](VALIDATION.md), [verification matrix](VERIFICATION.md), [account operations](ACCOUNT_OPERATIONS.md) and [interface design guide](DESIGN.md) for implementation and verification guidance.
 
@@ -14,10 +14,10 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 |---|---|---:|---:|
 | **M** | Major cross-system finding | 1 | 0 |
 | **F** | Initial audit finding | 14 | 0 |
-| **D** | Subsequent defect | 87 | 0 |
+| **D** | Subsequent defect | 88 | 0 |
 | **N** | Naming and readability | 4 | 0 |
 | **S** | Structure and consistency | 11 | 0 |
-| **P** | Performance opportunity | 23 | 0 |
+| **P** | Performance opportunity | 28 | 0 |
 | **V** | Validation gap | 10 | **2** |
 
 ## UNRESOLVED FINDINGS
@@ -133,6 +133,7 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | D85 | **Learning writes** accepted fixed settings that disagreed with the questions and incomplete feedback that could give Dashboard and Shark Guru different accounts of a mistake. | Resolved | 21 December 2026 |
 | D86 | **Timed Arena exams** reused a spent ranking clock for new practice requests after an abandoned attempt, causing immediate completion until session expiry. | Resolved | 21 December 2026 |
 | D87 | **Dashboard review and numeric entry** used low-contrast answer colours in dark mode and shifted the submit button while a learner typed a negative decimal. | Resolved | 21 December 2026 |
+| D88 | **Moderation restore** could return a deleted author or reaction to a live post after the account worker had scanned public content but before it reached the hidden archive | Resolved | 21 December 2026 |
 | N01 | Inconsistent domain and file names made related modules harder to identify across features | Resolved | 18 November 2026 |
 | N02 | Shared types blurred the distinction between draft sessions, validated configurations and persisted operations | Resolved | 18 November 2026 |
 | N03 | Duplicated domain logic and insufficient unused-code checks obscured active implementation paths | Resolved | 18 November 2026 |
@@ -171,6 +172,11 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | P21 | **Initial route layout** reserved too little vertical space while loading Forum and Arena, allowing the footer to displace visible content. | Resolved | 21 December 2026 |
 | P22 | **Forum and Arena first paint** could show the page fallback while optional widgets were loading, delaying the main heading on cold visits. | Resolved | 21 December 2026 |
 | P23 | **Forum search** normalized every loaded post when the list changed, adding work to ordinary browsing and reprocessing earlier pages during pagination. | Resolved | 21 December 2026 |
+| P24 | **Forum and Arena pagination** unmounted cards during continuation reads and discarded loaded pages on content edits even when ordered document IDs and sort keys were unchanged | Resolved | 21 December 2026 |
+| P25 | **Forum reactions** rebuilt all owner subscriptions and recalculated every target hash when another page was appended | Resolved | 21 December 2026 |
+| P26 | **Account deletion** reread and rewrote unrelated moderation archives and legacy Arena backups because nested identities had no searchable index | Resolved | 21 December 2026 |
+| P27 | **Hourly retention** allowed a single collection to consume the entire 100-record allowance and exposed no per-collection evidence of remaining expired records | Resolved | 21 December 2026 |
+| P28 | **Traffic and AI admission** lacked transaction timing, callback retry counts and terminal abort classification for requests sharing global quota documents | Resolved | 21 December 2026 |
 | V01 | **WebKit coverage** omitted Firestore transport behavior during authentication and persisted learning flows | Resolved | 18 November 2026 |
 | V02 | **Browser regression coverage** lacked a repeatable way to exercise desktop and touch layouts and check camera startup, permission denial and release. *Native device acceptance is tracked under V10* | Resolved | 18 November 2026 |
 | V03 | Local checks did not distinguish verified build settings from hosted CI, deployed headers and Firestore index readiness | Resolved | 18 November 2026 |

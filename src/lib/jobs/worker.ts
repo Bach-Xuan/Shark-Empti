@@ -57,24 +57,48 @@ async function cleanExpiredRecords(leaseId: string, now: number) {
   const kinds = ['export', 'backup', 'deletion'] as const;
   const previousKind = previousProgress.get('jobKindIndex');
   const kindStart = Number.isSafeInteger(previousKind) && previousKind >= 0 ? previousKind % kinds.length : 0;
+  const queue = collections.map((_, i) => collections[(start + i) % collections.length]);
+  const stats: Record<string, { inspected: number; removed: number; oldestExpiredAtMs: number | null; more: boolean }> = {};
+  const deadline = Date.now() + JOB_LIMITS.retentionMs;
   let removed = 0, inspected = 0;
-  for (let offset = 0; offset < collections.length && inspected < JOB_LIMITS.maintenanceDeletes; offset++) {
-    const name = collections[(start + offset) % collections.length];
-    const expired = await db.collection(name).where('expiresAt', '<=', new Date(now)).limit(JOB_LIMITS.maintenanceDeletes - inspected).get();
-    if (expired.size) removed += await maintenanceTransaction(leaseId, async transaction => {
-      const current = await Promise.all(expired.docs.map(document => transaction.get(document.ref)));
-      let deleted = 0;
+  // Give each collection a turn before spending unused capacity on busy ones.
+  while (queue.length && inspected < JOB_LIMITS.retentionRecords && Date.now() < deadline) {
+    const name = queue.shift()!;
+    const take = Math.min(JOB_LIMITS.retentionBatch, JOB_LIMITS.retentionRecords - inspected);
+    const expired = await db.collection(name).where('expiresAt', '<=', new Date(now))
+      .orderBy('expiresAt').select('expiresAt').limit(take + 1).get();
+    const candidates = expired.docs.slice(0, take);
+    const deleted = candidates.length ? await maintenanceTransaction(leaseId, async transaction => {
+      const current = await transaction.getAll(...candidates.map(document => document.ref), { fieldMask: ['expiresAt'] });
+      let count = 0;
       for (const document of current) {
         const expiry = document.get('expiresAt');
-        if (document.exists && typeof expiry?.toMillis === 'function' && expiry.toMillis() <= now) { transaction.delete(document.ref); deleted++; }
+        if (document.exists && typeof expiry?.toMillis === 'function' && expiry.toMillis() <= now) {
+          transaction.delete(document.ref);
+          count++;
+        }
       }
-      return deleted;
-    });
-    inspected += expired.size;
+      return count;
+    }) : 0;
+    inspected += candidates.length;
+    removed += deleted;
+    const next = expired.docs[take];
+    stats[name] = {
+      inspected: (stats[name]?.inspected ?? 0) + candidates.length,
+      removed: (stats[name]?.removed ?? 0) + deleted,
+      oldestExpiredAtMs: next?.get('expiresAt')?.toMillis() ?? null,
+      more: !!next,
+    };
+    if (next) queue.push(name);
   }
-  await maintenanceTransaction(leaseId, transaction => { transaction.set(progressRef, {
+  const checkpoint = {
     collectionIndex: (start + 1) % collections.length, jobKindIndex: (kindStart + 1) % kinds.length,
-  }, { merge: true }); });
+    lastSweepAtMs: Date.now(), inspected, removed, stats, pendingCollections: queue,
+  };
+  await maintenanceTransaction(leaseId, transaction => {
+    transaction.set(progressRef, checkpoint, { mergeFields: Object.keys(checkpoint) });
+  });
+  if (queue.length) console.warn(JSON.stringify({ event: 'retention-backlog', inspected, removed, pendingCollections: queue }));
   const journals = await db.collection('_deletionJournal').where('expiresAt', '<=', new Date(now)).limit(10).get();
   for (const journal of journals.docs) await maintenanceTransaction(leaseId, async transaction => {
     const [current, lock] = await Promise.all([transaction.get(journal.ref), transaction.get(db.collection('_accountLocks').doc(journal.id))]);

@@ -5,6 +5,8 @@ vi.mock('server-only', () => ({}));
 import { encryptArtifact, decryptArtifact, receiptFor, matchesReceipt, digest } from '@/lib/jobs/crypto';
 import { requireJobs } from '@/lib/jobs/config';
 import { verifyJobSignature } from '@/lib/jobs/queue';
+import { indexedArchive } from '@/lib/jobs/archive-subjects';
+import { retainedRecord } from '@/lib/jobs/restored-record';
 import { redactExport } from '@/lib/jobs/catalog';
 import { jobIdFor } from '@/lib/jobs/store';
 import { parsePreferences } from '@/lib/preferences';
@@ -65,4 +67,18 @@ it('does not export other members IDs, reaction membership or credentials', () =
 it('rejects malformed preference cookies including trailing or additional segments', () => {
   expect(parsePreferences('v1.vi.dark')).toEqual({ lang: 'vi', theme: 'dark' });
   for (const value of ['v1.en.light.', 'v1.en.light..extra', 'v2.vi.dark', 'v1.fr.dark']) expect(parsePreferences(value)).toBeNull();
+});
+
+it('derives private subject keys on restore, strips them on export and falls back for oversized snapshots', () => {
+  const snapshot = { authorId: 'owner', comments: [{ userId: 'removed', likedBy: ['removed', 'remaining'] }] };
+  const data = indexedArchive({ snapshot, hiddenBy: 'moderator', deletionSubjectsV1: ['v1', 'stale'] });
+  expect(data.deletionSubjectsV1).toEqual(['v1', ...['owner', 'removed', 'remaining', 'moderator'].map(digest).sort()]);
+  const restored = retainedRecord('_moderationArchives/a', data, new Set(['removed']), new Set(), 'restore')!;
+  expect(restored.data).toMatchObject({
+    deletionSubjectsV1: ['v1', ...['owner', 'moderator', '__deleted__', 'remaining'].map(digest).sort()],
+  });
+  expect(redactExport(restored.data, 'owner')).toEqual({ snapshot: { authorId: 'owner' } });
+  for (const large of [{ snapshot: { text: 'x'.repeat(850_000) } }, { legacy: 'x'.repeat(850_000) }]) {
+    expect(indexedArchive({ ...data, ...large })).not.toHaveProperty('deletionSubjectsV1');
+  }
 });

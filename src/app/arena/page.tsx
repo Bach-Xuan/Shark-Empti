@@ -95,7 +95,7 @@ export default function ArenaPage() {
 
 
   const source = usePageMemo(() => db ? query(collection(db, 'arenaExams'), where('schemaVersion', '==', 2), orderBy('createdAt', 'desc')) : null, [db]);
-  const page = usePagedCollection<ArenaExam>(source, readArenaExam);
+  const page = usePagedCollection<ArenaExam>(source, readArenaExam, 'createdAt');
   const { items: exams, loading } = page;
 
   const t: TranslationSet = translations[lang];
@@ -218,7 +218,7 @@ export default function ArenaPage() {
           </TabsList>
 
           <TabsContent value="exams" className="animate-in slide-in-from-bottom-4 duration-500">
-            {loading ? (
+            {loading && exams.length === 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {[1, 2, 3, 4].map(i => <Card key={i} className="card-duo h-48 md:h-64 bg-muted/20 animate-pulse border-dashed" />)}
               </div>

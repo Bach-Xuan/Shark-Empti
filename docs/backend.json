@@ -849,7 +849,7 @@
     },
     "/users/{uid}/forumReactions/{hash}": {
       "schema": "OwnForumReaction",
-      "description": "One flat private collection included in existing account export/deletion/backup/restore paths without a new catalog phase. Clients subscribe to unique target hashes in groups of up to 30 per owner. Reordering the same post and comment IDs preserves subscriptions and server-confirmed reactions. Public Forum documents contain metadata/counts without reaction membership."
+      "description": "One flat private collection included in existing account export/deletion/backup/restore paths without a new catalog phase. Clients subscribe to unique target hashes in groups of up to 30 per owner. Reordering preserves subscriptions. Appending retains complete groups and repacks the partial tail within one database and UID. Public Forum documents contain metadata/counts without reaction membership."
     },
     "/users/{uid}/notes/main": {
       "schema": "UserNotes",
@@ -911,7 +911,7 @@
       "description": "Admin-only uid/examId firstStartedAtMs; persists across UUID/session expiry to prevent timing eligibility reset."
     },
     "/_arenaLegacyBackups/{examId}": {
-      "description": "Admin-only pre-migration snapshot and backedUpAt; retained for operator recovery, no automatic TTL."
+      "description": "Admin-only pre-migration snapshot and backedUpAt, retained for operator recovery without automatic TTL. The optional deletionSubjectsV1 array follows the moderation archive lookup contract."
     },
     "/_communityReports/{id}": {
       "description": "Private report with reporterId, target, reason, status and decision metadata including decidedBy. Export redacts other identities. Deletion anonymizes decisions and retains a minimal queue control for a hidden report whose reporter was erased."
@@ -920,7 +920,7 @@
       "description": "Private uid/kind/pending-operator request and timestamp; owner API only, no client Rules grant. No automatic execution or configured fulfilment/retention policy."
     },
     "/_moderationArchives/{hash}": {
-      "description": "Private reversible snapshot with reportId, actor, reason and time. Restore checks the owning hidden report, live parents and deletion tombstones. Legacy archives without reportId accept a hidden report for the same target."
+      "description": "Private reversible snapshot with reportId, actor, reason and time. The optional deletionSubjectsV1 array contains v1 and nested subject digests or an overflow marker. Omit it from owner exports and rebuild it on isolated restore. Restore checks the owning hidden report, live parents, deletion tombstones and active account deletions against identities in the raw snapshot. A conflict preserves the archive. Legacy archives without reportId accept a hidden report for the same target."
     },
     "/_moderationActions/{id}": {
       "description": "Private attributable moderation action log; server-owned, no browser access or default TTL."
@@ -941,7 +941,7 @@
       "description": "Admin-only first-reservation-anchored attempt budget and active-reservation state; browser Rules explicitly deny access."
     },
     "/_requestBudgets/{scope}": {
-      "description": "Admin-only token buckets for traffic/count/byte admission. Community and moderator traffic is charged before parsing/resource work, separately from transactional business reservations. Account reads retain explicit barrier exceptions; receipt-only status uses a global bucket with no credential identifier. UID scopes follow attributable export/deletion. Token capacity/refill is not a fixed-window or spending guarantee. Ordinary expiry indexes support signed cleanup; no native TTL is requested on Spark."
+      "description": "Admin-only token buckets for traffic/count/byte admission. Community and moderator traffic is charged before parsing/resource work, separately from transactional business reservations. Account reads retain explicit barrier exceptions; receipt-only status uses a global bucket with no credential identifier. UID scopes follow attributable export/deletion. Token capacity/refill is not a fixed-window or spending guarantee. Optional ADMISSION_METRICS_ENABLED telemetry records transaction attempts, retries, outcome and elapsed time for standalone admission and AI operations. Ordinary expiry indexes support signed cleanup; no native TTL is requested on Spark."
     },
     "/users/{uid}/preferences/service": {
       "description": "Legacy owner-written acknowledgement, retained as private data but ignored for authorization. It is not automatically imported into server consent."
@@ -965,7 +965,7 @@
       "description": "Admin-only conservative daily QStash reservation including initial delivery and retries; private ordinary expiry."
     },
     "/_serviceState/{state}": {
-      "description": "Admin-only backup write barrier, rotating retention checkpoint, source deletion-admission fence and isolated restore verification marker. No browser reads or writes."
+      "description": "Admin-only backup write barrier, rotating retention checkpoint with lastSweepAtMs, per-collection stats and pendingCollections, source deletion-admission fence and isolated restore verification marker. No browser reads or writes."
     }
   },
   "localStorage": {
@@ -1010,9 +1010,9 @@
     ],
     "transport": "QStash signed ID/environment messages; durable Firestore outbox, deletion-first redispatch, transactional expiry and credit checks, per-job/global leases and checkpoints",
     "storage": "Private per-environment B2 bucket; gzip plus AES-256-GCM, filename AAD and SHA-256 integrity; 7 GB production / 1 GB staging internal ceilings",
-    "retention": "AI access rejects expired records; bounded signed Firestore cleanup via RETENTION_ENABLED independently of B2/account jobs, with transactional expiry rechecks; no native TTL",
+    "retention": "AI access rejects expired records; RETENTION_ENABLED admits an hourly sweep independent of B2/account jobs. Recheck up to 200 ordinary candidates under lease in rotating batches of 25, starting batches for up to 10 seconds; no native TTL",
     "export": "Full attributable catalog plus discovered private descendants; live paged reads; processing at most seven days, owner download access 24 hours after ready, processing object fallback expiry eight days; failed processing remains visible 24 hours; manifest declares lifetime and status gives authoritative deadline; legacy unattributable receipts excluded pending retention",
-    "deletion": "After explicit recent-auth confirmation, lock writes and erase owned AI generations with their active quota slots under the deletion worker lease. Remove private data, anonymize community records and archives, then remove Auth. Retain the receipt and tombstone for seven days and the journal for 30 days.",
+    "deletion": "After explicit recent-auth confirmation, lock writes and erase owned AI generations with their active quota slots under the deletion worker lease. Remove private data, anonymize community records and archives, then remove Auth. Use digest and overflow lookups only with complete archive coverage. Otherwise scan and backfill, preserving archiveIndexed across continuation pages. Retain the receipt and tombstone for seven days and the journal for 30 days.",
     "backup": "Daily when enabled; seven-day encrypted artifacts, bounded write barrier; isolated restore normalizes learning dates and reconciles source journals and locks under a cutover fence before verifying Auth, private records and public projections; hosted RPO/RTO unverified"
   }
 }

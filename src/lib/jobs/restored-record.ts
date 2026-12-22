@@ -1,4 +1,5 @@
 import 'server-only';
+import { archiveCollections, indexedArchive } from './archive-subjects';
 import { Timestamp, type DocumentData } from 'firebase-admin/firestore';
 import { SERVICE_CONSENT_COLLECTION } from '../service-policy';
 import { readTimeMillis } from '../time';
@@ -32,5 +33,6 @@ export function retainedRecord(path: string, data: DocumentData, deleted: Set<st
   }
   const destination = isCommunityRecordPath(path, 'attempts') && deleted.has(data.userId)
     ? parts.slice(0, -1).join('/') + '/' + digest(operationId + path) : path;
-  return { path: destination, data: anonymizeContributions(data, deleted) as DocumentData };
+  const retained = anonymizeContributions(data, deleted) as DocumentData;
+  return { path: destination, data: parts.length === 2 && archiveCollections.includes(root) ? indexedArchive(retained) : retained };
 }

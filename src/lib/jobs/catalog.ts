@@ -53,31 +53,7 @@ export function hiddenReportControl(data: Record<string, unknown>) {
   return { target: data.target, status: 'hidden', createdAt: data.createdAt, reason: '' };
 }
 
-/** Preserve Firestore values and schema shape in retained contributions and archives. */
-export function anonymizeContributions(value: unknown, deleted: ReadonlySet<string>): unknown {
-  if (Array.isArray(value)) return value.map(item => anonymizeContributions(item, deleted));
-  if (!value || typeof value !== 'object' || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) return value;
-  const record = { ...value as Record<string, unknown> };
-  for (const field of ['authorId', 'userId', 'actorId', 'hiddenBy', 'decidedBy', 'reporterId', 'uid', 'ownerUid']) {
-    const owner = record[field];
-    if (typeof owner !== 'string' || !deleted.has(owner)) continue;
-    record[field] = '__deleted__';
-    if (field === 'authorId' || field === 'userId') {
-      const prefix = field === 'authorId' ? 'author' : 'user';
-      if (Object.hasOwn(record, prefix + 'Name')) record[prefix + 'Name'] = 'Former member';
-      if (Object.hasOwn(record, prefix + 'Photo')) record[prefix + 'Photo'] = '';
-    }
-  }
-  if (Array.isArray(record.likedBy)) {
-    const remaining = record.likedBy.filter(member => typeof member !== 'string' || !deleted.has(member));
-    if (remaining.length !== record.likedBy.length) {
-      record.likedBy = remaining;
-      record.likesCount = remaining.length;
-    }
-  }
-  for (const [key, child] of Object.entries(record)) record[key] = anonymizeContributions(child, deleted);
-  return record;
-}
+export { anonymizeContributions } from './archive-subjects';
 
 /** Exports contain the owner's records, not other members' IDs or credentials. */
 export function redactExport(value: unknown, uid: string): unknown {
@@ -85,7 +61,7 @@ export function redactExport(value: unknown, uid: string): unknown {
   if (!value || typeof value !== 'object') return value;
   const result: Record<string, unknown> = Object.create(null);
   for (const [key, child] of Object.entries(value)) {
-    if (/^(passwordHash|passwordSalt|tokens|refreshToken|accessToken|authorization|receiptHash|lease|inFlight|comments)$/.test(key)) continue;
+    if (/^(passwordHash|passwordSalt|tokens|refreshToken|accessToken|authorization|receiptHash|lease|inFlight|comments|deletionSubjectsV1)$/.test(key)) continue;
     if (['authorId', 'reporterId', 'actorId', 'hiddenBy', 'decidedBy', 'userId', 'ownerUid', 'uid'].includes(key) && typeof child === 'string' && child !== uid) continue;
     if (key === 'likedBy' && Array.isArray(child)) { result[key] = child.filter(id => id === uid); continue; }
     result[key] = redactExport(child, uid);

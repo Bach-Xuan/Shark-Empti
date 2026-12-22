@@ -126,7 +126,7 @@ export default function PostDetailPage() {
 
 
   const commentSource = useMemo(() => db && post?.id === postId ? query(collection(db, PUBLIC_FORUM_COLLECTION, postId, 'comments'), where('privacyVersion', '==', COMMUNITY_PRIVACY_VERSION), orderBy('createdAt', 'asc')) : null, [db, postId, post?.id]);
-  const commentPage = usePagedCollection<ForumComment>(commentSource, readPublicForumComment);
+  const commentPage = usePagedCollection<ForumComment>(commentSource, readPublicForumComment, 'createdAt');
   const comments = commentPage.items;
   const reactions = useForumReactions(db, user?.uid, post ? [{ postId }, ...comments.map(comment => ({ postId, commentId: comment.id }))] : []);
 

@@ -4,9 +4,28 @@ import { FirestorePermissionError } from '@/firebase/errors';
 import { getDocs,limit,onSnapshot,query,startAfter,type DocumentData,type Query,type QueryDocumentSnapshot } from 'firebase/firestore';
 import { useCallback,useEffect,useRef,useState } from 'react';
 export const PAGE_SIZE = 50;
-/** One live first page; older pages are fetched only on demand. Changes to the
- * first page invalidate older cursors, avoiding gaps after insertion/reordering. */
-export function usePagedCollection<T>(source: Query<DocumentData> | null, read: (id: string, data: DocumentData) => T | null) {
+type PageOrder = 'createdAt' | 'mostLiked';
+
+// Compare raw ordering values, including Firestore timestamp nanoseconds. Two
+// identical ID lists alone cannot prove that a continuation cursor is valid.
+function pageIdentity(docs: QueryDocumentSnapshot<DocumentData>[], order: PageOrder) {
+ const keys = [];
+ for (const doc of docs) {
+  const created = doc.get('createdAt');
+  const likes = order === 'mostLiked' ? doc.get('likesCount') : 0;
+  // A malformed sort value must never preserve an unverified cursor.
+  if (!Number.isFinite(likes)) return;
+  if (created === null || typeof created === 'string' || Number.isFinite(created)) {
+   keys.push([doc.id, likes, created]);
+  } else if (Number.isInteger(created?.seconds) && Number.isInteger(created?.nanoseconds)) {
+   keys.push([doc.id, likes, created.seconds, created.nanoseconds]);
+  } else return;
+ }
+ return JSON.stringify(keys);
+}
+
+/** Opt in only for queries with known sort fields. Other sources reset on every snapshot. */
+export function usePagedCollection<T>(source: Query<DocumentData> | null, read: (id: string, data: DocumentData) => T | null, order?: PageOrder) {
  const reader = useRef(read);
  useEffect(() => { reader.current = read; }, [read]);
  const epoch = useRef(0), busy = useRef(false);
@@ -36,29 +55,44 @@ export function usePagedCollection<T>(source: Query<DocumentData> | null, read: 
   setActiveSource(source);
   busy.current = false; cursor.current = null; seenIds.current.clear(); setItems([]); setHasMore(false); setLoading(!!source); setError(null); setInvalidRecords(0);
   if (!source) return;
+  let head: { identity: string; valid: number; invalid: number } | undefined;
   const timer = setTimeout(() => {
    if (generation === epoch.current) { setError(report({ code: 'deadline-exceeded' })); setLoading(false); setHasMore(false); }
   }, 15000);
   const unsubscribe = onSnapshot(query(source, limit(PAGE_SIZE)), snapshot => {
    clearTimeout(timer);
    if (generation !== epoch.current) return;
+   const items = decode(snapshot.docs);
+   const invalid = snapshot.size - items.length;
+   const previous = head;
+   const identity = order ? pageIdentity(snapshot.docs, order) : undefined;
+   head = identity === undefined ? undefined : { identity, valid: items.length, invalid };
+   setError(null);
+   if (previous && previous.identity === identity && cursor.current) {
+    setItems(all => [...items, ...all.slice(previous.valid)]);
+    setInvalidRecords(count => count - previous.invalid + invalid);
+    return;
+   }
    cursor.current = snapshot.docs[snapshot.docs.length - 1] ?? null;
    seenIds.current = new Set(snapshot.docs.map(doc => doc.id));
-   const items = decode(snapshot.docs);
-   setItems(items); setInvalidRecords(snapshot.docs.length - items.length); setError(null); setHasMore(snapshot.size === PAGE_SIZE); setLoading(false);
+   busy.current = false;
+   setItems(items);
+   setInvalidRecords(invalid);
+   setHasMore(snapshot.size === PAGE_SIZE);
+   setLoading(false);
   }, cause => { clearTimeout(timer); if (generation === epoch.current) { setError(report(cause)); setItems([]); setHasMore(false); cursor.current = null; setLoading(false); } });
   return () => { clearTimeout(timer); lifecycle.current++; unsubscribe(); };
- }, [source, decode, report, retryEpoch]);
+ }, [source, order, decode, report, retryEpoch]);
  const retry = useCallback(() => setRetryEpoch(value => value + 1), []);
  const loadMore = useCallback(async () => {
   if (!source || !cursor.current || busy.current || !hasMore) return;
-  const generation = epoch.current, anchor = cursor.current;
+  const generation = epoch.current, anchor = cursor.current, seen = seenIds.current;
   busy.current = true; setLoading(true);
   try {
    let timer: ReturnType<typeof setTimeout> | undefined;
    const snapshot = await Promise.race([getDocs(query(source, startAfter(anchor), limit(PAGE_SIZE))), new Promise<never>((_, reject) => { timer = setTimeout(() => reject({ code: 'deadline-exceeded' }), 15000); })]).finally(() => clearTimeout(timer));
-   // First-page changes invalidate an in-flight continuation as well.
-   if (generation !== epoch.current || cursor.current !== anchor) return;
+   // Ignore continuations invalidated by a source, membership or sort-key change.
+   if (generation !== epoch.current || seen !== seenIds.current || cursor.current !== anchor) return;
    cursor.current = snapshot.docs[snapshot.docs.length - 1] ?? anchor;
    const unseen = snapshot.docs.filter(doc => !seenIds.current.has(doc.id));
    unseen.forEach(doc => seenIds.current.add(doc.id));
@@ -66,8 +100,8 @@ export function usePagedCollection<T>(source: Query<DocumentData> | null, read: 
    setInvalidRecords(previous => previous + unseen.length - additions.length);
    setItems(previous => [...previous, ...additions]);
    setHasMore(snapshot.size === PAGE_SIZE);
-  } catch (cause) { if (generation === epoch.current && cursor.current === anchor) { setError(report(cause)); setItems([]); cursor.current = null; setHasMore(false); } }
-  finally { if (generation === epoch.current) { busy.current = false; setLoading(false); } }
+  } catch (cause) { if (generation === epoch.current && seen === seenIds.current && cursor.current === anchor) { setError(report(cause)); setItems([]); cursor.current = null; setHasMore(false); } }
+  finally { if (generation === epoch.current && seen === seenIds.current) { busy.current = false; setLoading(false); } }
  }, [source, hasMore, decode, report]);
  // A newly enabled reader must not briefly expose the previous query's empty state or rows.
  if (activeSource !== source) return { items: [], loading: Boolean(source), hasMore: false, loadMore, error: null, retry, invalidRecords: 0 };

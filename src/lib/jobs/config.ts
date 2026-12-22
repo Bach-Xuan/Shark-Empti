@@ -8,7 +8,7 @@ export const JOB_LIMITS = {
   leaseMs: 60_000, stepMs: 20_000, stepsPerInvocation: 2, exportLifetimeMs: 24 * 60 * 60 * 1000,
   exportProcessingMs: 7 * 24 * 60 * 60 * 1000,
   backupLifetimeMs: 7 * 24 * 60 * 60 * 1000, journalLifetimeMs: 30 * 24 * 60 * 60 * 1000,
-  retries: 3, maintenanceDeletes: 100,
+  retries: 3, maintenanceDeletes: 100, retentionRecords: 200, retentionBatch: 25, retentionMs: 10_000,
 } as const;
 
 export function jobsEnvironment(): 'production' | 'staging' | 'test' {

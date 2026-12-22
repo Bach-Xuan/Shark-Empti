@@ -51,3 +51,37 @@ test('real post/comment likes keep the account reaction view and unlike state co
     if (uid) await Promise.all([postKey, commentKey].map(key => db.doc('users/' + uid + '/forumReactions/' + key).delete()));
   }
 });
+
+test('Forum pagination keeps existing links mounted through page loads and live content edits', async ({ page }) => {
+  const db = getFirestore(getApps()[0] ?? initializeApp({ projectId: 'demo-shark-empti' }));
+  const prefix = 'paging-' + randomUUID();
+  const rows = Array.from({ length: 51 }, (_, i) => db.doc('forumPosts/' + prefix + '-' + i));
+  const seed = db.batch(), newest = Date.now() + 60_000;
+  rows.forEach((ref, i) => seed.create(ref, {
+    authorId: 'fixture-author', authorName: 'Fixture', authorPhoto: '', privacyVersion: 1,
+    title: 'Pagination sample ' + i, content: 'Public post', subject: 'math', commentsCount: 0,
+    likesCount: 0, createdAt: Timestamp.fromMillis(newest - i),
+  }));
+  await seed.commit();
+  try {
+    await page.goto('/forum');
+    await page.getByRole('button', { name: 'GOT IT', exact: true }).click();
+    const link = (index: number) => page.locator('a[href="/forum/' + rows[index].id + '"]');
+    await expect(link(0)).toBeVisible();
+    const original = await link(0).elementHandle();
+    await expect(link(50)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Load more', exact: true }).click();
+    await expect(link(50)).toHaveCount(1);
+    expect(await original!.evaluate(node => node.isConnected)).toBe(true);
+    await rows[0].update({ title: 'Updated title', likesCount: 1 });
+    await expect(link(0)).toHaveText('Updated title');
+    await expect(link(50)).toHaveCount(1);
+    await rows[0].update({ createdAt: Timestamp.fromMillis(newest - 10_000) });
+    await expect(link(0)).toHaveCount(0);
+    await expect(link(50)).toHaveCount(1);
+  } finally {
+    const cleanup = db.batch();
+    rows.forEach(ref => cleanup.delete(ref));
+    await cleanup.commit();
+  }
+});
