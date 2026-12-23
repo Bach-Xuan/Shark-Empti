@@ -14,6 +14,9 @@ import { DEMO_ENV, verificationBuildId, requireDemoBuild, requireLocalEmulators 
 it('requires the complete CI matrix even for documentation-only changes', () => {
   const workflow = fs.readFileSync('.github/workflows/ci.yml', 'utf8');
   expect(validateWorkflow(workflow)).toEqual([]);
+  expect(validateWorkflow(workflow.replace('E2E_PRODUCTION: false', 'E2E_PRODUCTION: true'))).not.toEqual([]);
+  expect(validateWorkflow(workflow.replace('chromium webkit firefox', 'chromium'))).not.toEqual([]);
+  expect(validateWorkflow(workflow.replace('E2E_PRODUCTION: true', 'E2E_PRODUCTION: true\n          BROWSER_FLOOR_CONFIG: sample'))).not.toEqual([]);
   expect(validateWorkflow(workflow.replace('npm run test:coverage', 'npm run test:coverage\n        continue-on-error: true'))).not.toEqual([]);
   expect(validateWorkflow(workflow.replace('vitest run tests/report-print.browser.test.tsx', 'echo skip'))).not.toEqual([]);
   expect(validateWorkflow(workflow.replace('npm run test:restore', 'npm test'))).not.toEqual([]);

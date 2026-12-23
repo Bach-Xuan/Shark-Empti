@@ -2,7 +2,7 @@
 
 <strong>SHARK EMPTI · V2.2.0</strong>
 
-This register covers **169 findings**. **166 are resolved and 3 remain open.**
+This register covers **170 findings**. **168 are resolved and 2 remain open.**
 
 See the [product release criteria](PRD.md#release-gates), [system architecture](ARCHITECTURE.md), the [application flow guide](FLOW.md), [technical documentation](TECHNICAL_DOCUMENTATION.md), [validation guide](VALIDATION.md), [verification matrix](VERIFICATION.md), [account operations](ACCOUNT_OPERATIONS.md) and [interface design guide](DESIGN.md) for implementation and verification guidance.
 
@@ -18,7 +18,7 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | **N** | Naming and readability | 4 | 0 |
 | **S** | Structure and consistency | 15 | 0 |
 | **P** | Performance opportunity | 30 | 0 |
-| **V** | Validation gap | 14 | **3** |
+| **V** | Validation gap | 15 | **2** |
 
 ## UNRESOLVED FINDINGS
 
@@ -26,7 +26,6 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 |---|---|---|---|
 | V09 | **Recovery after an interrupted Auth import** has not been timed at staging scale from interruption through fresh provisioning, reimport, deletion reconciliation and verification. The [four-hour recovery objective](ACCOUNT_OPERATIONS.md#backup-and-isolated-restore) remains *unverified under staging quotas* | Open | 17 December 2026 |
 | V10 | **Browser compatibility** still requires [native verification](VALIDATION.md#v10-browser-and-device-coverage) for desktop Chrome, Safari on macOS, Chrome and Firefox on Android, and Safari, Chrome and Firefox on both iOS and iPadOS. Sign-in, saved quizzes, printing and camera release remain unconfirmed across these targets | Open | 17 December 2026 |
-| V14 | **Quiz retake contrast** was sampled during a colour transition on mobile WebKit. The updated [stability check](VERIFICATION.md#validation-gaps) still needs confirmation in the full development browser flow | Open | 23 December 2026 |
 
 ## RESOLVED FINDINGS
 
@@ -198,3 +197,5 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | V11 | **Browser performance reports** covered guest visits but lacked a reproducible authenticated workload for paginated Forum posts, mathematics and owner reactions | Resolved | 22 December 2026 |
 | V12 | **Continuous integration** selected subsets by trigger and changed paths, so a successful push or pull request could omit recovery, integration or browser coverage | Resolved | 22 December 2026 |
 | V13 | **Accessibility checks** shared a single timeout across both languages and themes. A slow mobile WebKit run could exhaust it before completing the Vietnamese screens | Resolved | 23 December 2026 |
+| V14 | **Quiz results on mobile WebKit** could fail the dark-mode contrast check when a child colour transition continued after its parent finished, leaving the retake buttons in an intermediate state during measurement | Resolved | 23 December 2026 |
+| V15 | **Emulator sign-in** could reuse an email from an earlier test. A previously accepted account bypassed the consent prompt, causing a fresh-account test to time out before reaching the feature under review | Resolved | 23 December 2026 |

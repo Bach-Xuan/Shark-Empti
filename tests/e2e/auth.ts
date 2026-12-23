@@ -1,7 +1,19 @@
+import { randomUUID } from 'node:crypto';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import type { Page } from '@playwright/test';
 import { expect } from './fixtures';
+
+// The Emulator's generated email pool can reuse a learner who already consented.
+export async function createDemoIdentity(popup: Page) {
+  await popup.waitForLoadState('load');
+  await popup.getByText('Add new account', { exact: true }).click();
+  await popup.getByText('Auto-generate user information', { exact: true }).click();
+  const email = 'learner-' + randomUUID() + '@example.com';
+  await popup.locator('#email-input').fill(email);
+  await popup.getByRole('button', { name: /sign in with google/i }).click();
+  return email;
+}
 
 export async function signInDemo(page: Page, route = '/login') {
   await page.goto(route);
@@ -9,11 +21,7 @@ export async function signInDemo(page: Page, route = '/login') {
   const ready = page.waitForEvent('popup');
   await page.getByRole('button', { name: /Google/i }).click();
   const popup = await ready;
-  await popup.waitForLoadState('load');
-  await popup.getByText('Add new account', { exact: true }).click();
-  await popup.getByText('Auto-generate user information', { exact: true }).click();
-  const email = await popup.locator('#email-input').inputValue();
-  await popup.getByRole('button', { name: /sign in with google/i }).click();
+  const email = await createDemoIdentity(popup);
   await page.getByRole('heading', { name: 'Before you continue' }).waitFor();
   await page.getByRole('checkbox', { name: /^I am at least 16/ }).check();
   await expect(page.getByRole('checkbox', { name: /^I am at least 16/ })).toBeChecked();

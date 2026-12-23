@@ -68,6 +68,8 @@ Start with the [product requirements](docs/PRD.md) for scope, acceptance criteri
 | **Configure and operate** | [Configuration](docs/CONFIGURATION.md) · [Account operations](docs/ACCOUNT_OPERATIONS.md) |
 | **Verify release readiness** | [Validation guide](docs/VALIDATION.md) · [Audit report](docs/AUDIT_REPORT.md) · [Verification matrix](docs/VERIFICATION.md) · [Outstanding recovery and browser checks](docs/VALIDATION.md#recovery-and-browser-scope) |
 
+See the [security policy](SECURITY.md) for supported versions and private reporting.
+
 The [CI matrix](docs/VALIDATION.md#prerequisites-and-isolation) runs in full on pushes, pull requests and manual runs. Review the [runner requirements](docs/CONFIGURATION.md#ci-action-governance) and [browser security policy](docs/CONFIGURATION.md#browser-security-policy) before deployment.
 
 Authenticated account-data controls at `/account/data` remain accessible without renewed learning-policy acceptance or profile provisioning. Learning and community operations require explicit current acknowledgement through the server; age eligibility remains self-declared. Export/deletion services must be configured separately.

@@ -38,7 +38,7 @@ The Emulator session uses learner ID tokens. Firebase manages sign-in persistenc
 
 ### RECOVERY AND BROWSER SCOPE
 
-The [verification matrix](VERIFICATION.md#validation-gaps) separates **repeatable local checks** from the staging and native device evidence needed for [V09 and V10](AUDIT_REPORT.md#unresolved-findings). For **V14**, rerun the development quiz results flow on mobile WebKit and confirm contrast in both settled themes.
+The [verification matrix](VERIFICATION.md#validation-gaps) separates **repeatable local checks** from the staging and native device evidence needed for [V09 and V10](AUDIT_REPORT.md#unresolved-findings). For **V14**, the [Quiz result regression](../tests/e2e/feedback-recovery.spec.ts) passed twice in development on the mobile WebKit project. Both runs checked the light and dark themes after transitions settled. Native Safari remains part of **V10**.
 
 #### V09 RECOVERY TIME
 
@@ -173,7 +173,7 @@ Integration/browser tests use Firebase Auth and Firestore Emulators under `demo-
 
 **Desktop Chromium fixtures.** The [responsive check](../tests/e2e/accessibility-responsive.spec.ts) measures the typography utilities in the compiled application at five viewport widths. The [Dashboard boundary check](../tests/e2e/app.spec.ts) seeds one history record so the chart mounts before the simulated failure. After retry, the overview and attempt count must return. [Quiz](../tests/e2e/draft-recovery.spec.ts) and [Playground](../tests/e2e/playground-recovery.spec.ts) recovery checks read the signed-in owner’s exact checkpoint and follow its active content slot before comparing progress across reloads.
 
-**Full CI applies to every push, pull request and manual dispatch**, including documentation changes. The [workflow](../.github/workflows/ci.yml) requires each group below. An interrupted or failed group leaves validation incomplete.
+**Full CI applies to each push, pull request and manual dispatch**, including documentation changes. The [workflow](../.github/workflows/ci.yml) requires each group below. An interrupted or failed group leaves validation incomplete.
 
 | Group | Required checks |
 |---|---|
@@ -183,7 +183,7 @@ Integration/browser tests use Firebase Auth and Firestore Emulators under `demo-
 | **Browsers** | Development and optimized demo E2E runs across all six [projects](../playwright.config.ts). Each language has its own [accessibility case](../tests/e2e/platform-accessibility.spec.ts) with both light and dark themes. The [accessibility helper](../tests/e2e/accessibility.ts) waits for two animation frames with no active finite transitions before measuring contrast. This checks settled colours in each theme. The DevTools Protocol check runs on Chromium projects only. |
 | **Production build** | Build, route bundle budgets, HTTP smoke and the local performance baseline |
 
-The desktop-only command is a development shortcut. A passing workflow establishes the repository checks for that revision. Hosted configuration, live identity providers, native devices and staging recovery timing require separate evidence.
+Each [new demo identity](../tests/e2e/auth.ts) uses a UUID-based email so that an earlier account cannot supply consent or profile data. The desktop-only command is a development shortcut. A passing workflow establishes the repository checks for that revision. Hosted configuration, live identity providers, native devices and staging recovery timing require separate evidence.
 
 CI's SHA-pinned actions run on Node 24 independently of the application runtime. See [action governance](CONFIGURATION.md#ci-action-governance) for reviewed manifests, minimum runner, supported inputs and update review. Local YAML/manifest inspection and application tests do not prove hosted runner startup, action post steps, cache or artifact service behavior.
 

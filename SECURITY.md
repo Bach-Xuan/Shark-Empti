@@ -1,15 +1,19 @@
-# Security Policy
+# SECURITY POLICY
 
-## Supported Versions
+<strong>SHARK EMPTI · V2.2.0</strong>
+
+See [product requirements](docs/PRD.md) and the [verification matrix](docs/VERIFICATION.md) for release criteria and test coverage.
+
+## SUPPORTED VERSIONS
 
 Only the latest version on the `main` branch is actively supported with security updates.
 
 | Version | Supported |
 | ------- | --------- |
-| `main` (latest) | :white_check_mark: |
-| Older commits / forks | :x: |
+| `main` (latest) | **Yes** |
+| Older commits / forks | No |
 
-## Reporting a Vulnerability
+## REPORTING A VULNERABILITY
 
 If you discover a security vulnerability in this project, **please do not open a public issue**.
 
@@ -23,12 +27,12 @@ Please include in your report:
 - Steps to reproduce (or a minimal proof-of-concept).
 - Affected files, endpoints, or commit hashes (if known).
 
-## Response Timeline
+## RESPONSE TIMELINE
 
 - **Acknowledgment:** Within **48–72 hours**.
 - **Triage & fix plan:** Within **7 days** for confirmed vulnerabilities.
 - Once resolved, we will coordinate disclosure and credit the reporter if desired.
 
-## Automated Security
+## AUTOMATED SECURITY
 
 This repository uses GitHub's built-in automated scanning (Dependabot and Code scanning). Please note that automated alerts are already tracked internally.

@@ -4,7 +4,7 @@
 
 Shark Empti helps learners practise a topic, review mistakes and choose what to study next in **English or Vietnamese**. This document defines **product scope**, **acceptance criteria** and **release gates**.
 
-Start with the [project overview](../README.md). For implementation details, see the [architecture](ARCHITECTURE.md), [technical reference](TECHNICAL_DOCUMENTATION.md) and [data map](backend.json). The [validation guide](VALIDATION.md) distinguishes requirements from verified results.
+Start with the [project overview](../README.md). Use the [security policy](../SECURITY.md) to report vulnerabilities privately. For implementation details, see the [architecture](ARCHITECTURE.md), [technical reference](TECHNICAL_DOCUMENTATION.md) and [data map](backend.json). The [validation guide](VALIDATION.md) distinguishes requirements from verified results.
 
 ## USERS AND SCOPE
 

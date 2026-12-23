@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
 import { publishForumFixture } from './community-fixtures';
 import { history as quizHistory } from '../fixtures/quiz';
-import { signInDemo as signIn, signInDemoUid } from './auth';
+import { createDemoIdentity, signInDemo as signIn, signInDemoUid } from './auth';
 import { translations } from '../../src/lib/translations';
 import { randomUUID } from 'node:crypto';
 import { getApps,initializeApp } from 'firebase-admin/app';
@@ -51,10 +51,7 @@ test('account isolation, quiz, history, notes and preferences', async ({ page })
   await page.getByRole('checkbox', { name: /I confirm that I am at least 16/ }).check();
   const popupReady = page.waitForEvent('popup');
   await page.getByRole('button', { name: /Google/i }).click();
-  const popup = await popupReady; await popup.waitForLoadState('load');
-  await popup.getByText('Add new account', { exact: true }).click();
-  await popup.getByText('Auto-generate user information', { exact: true }).click();
-  await popup.getByRole('button', { name: /sign in with google/i }).click();
+  await createDemoIdentity(await popupReady);
   await page.getByRole('checkbox', { name: /^I am at least 16/ }).check();
   await page.getByRole('button', { name: 'Confirm and continue' }).click();
   await expect(page).toHaveURL('http://127.0.0.1:9002/');

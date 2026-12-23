@@ -86,7 +86,7 @@ else {
   }
 }
 
-const docs = ['README.md', ...fs.readdirSync(path.join(root, 'docs')).filter(name => name.endsWith('.md')).map(name => `docs/${name}`)];
+const docs = ['README.md', 'SECURITY.md', ...fs.readdirSync(path.join(root, 'docs')).filter(name => name.endsWith('.md')).map(name => `docs/${name}`)];
 const requirements = fs.readFileSync(path.join(root, 'docs/PRD.md'), 'utf8');
 const anchorsByFile = new Map();
 function markdownAnchors(file) {
@@ -108,8 +108,9 @@ function markdownAnchors(file) {
 for (const file of docs) {
   const text = fs.readFileSync(path.join(root, file), 'utf8');
   if (file !== 'docs/PRD.md') {
-    const target = file === 'README.md' ? 'docs/PRD.md' : 'PRD.md';
-    const backlink = file === 'README.md' ? '../README.md' : path.basename(file);
+    const rootGuide = path.dirname(file) === '.';
+    const target = rootGuide ? 'docs/PRD.md' : 'PRD.md';
+    const backlink = rootGuide ? '../' + file : path.basename(file);
     if (!text.includes('](' + target + ')') && !text.includes('](' + target + '#')) problems.push('Missing requirements link: ' + file);
     if (!requirements.includes('](' + backlink + ')')) problems.push('Missing PRD reference to ' + file);
   }

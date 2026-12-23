@@ -45,6 +45,8 @@ jobs:
       - run: npm run test:recovery
       - run: npm run build
       - run: npm run test:e2e
+        env:
+          E2E_PRODUCTION: false
       - run: npm run test:e2e
         env:
           E2E_PRODUCTION: true
