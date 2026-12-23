@@ -56,7 +56,7 @@ if (-not (Test-Path -LiteralPath .env)) {
 | `NEXT_PUBLIC_USE_EMULATORS`, `FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`, `GCLOUD_PROJECT`, `OPENROUTER_TEST_URL` | Isolated local test settings supplied by test tooling; never target production. |
 | `RETENTION_ENABLED` | Enable signed Firestore-only cleanup with QStash and job origin/environment, without B2 or account jobs. Set up its hourly maintenance schedule separately. |
 | `ADMISSION_METRICS_ENABLED` | Optional, server only. Set to `true` for a bounded measurement window. Defaults to off. Each measured transaction produces one structured log entry. |
-| `ACCOUNT_JOBS_ENABLED`, `ACCOUNT_BACKUPS_ENABLED`, `JOB_ENVIRONMENT`, `JOBS_BASE_URL`, `QSTASH_*`, `B2_*`, `JOB_ENCRYPTION_KEY`, `RESTORE_ADMIN_*` | Server-only background jobs and isolated restore. Defaults remain disabled; setup and exact permissions are in [account operations](ACCOUNT_OPERATIONS.md). |
+| `ACCOUNT_JOBS_ENABLED`, `ACCOUNT_BACKUPS_ENABLED`, `JOB_ENVIRONMENT`, `JOBS_BASE_URL`, `QSTASH_*`, `B2_*`, `JOB_ENCRYPTION_KEY`, `JOB_RECEIPT_SIGNING_KEY`, `JOB_PREVIOUS_*`, `RESTORE_ADMIN_*` | Server-only background jobs and isolated restore. Defaults remain disabled; setup and exact permissions are in [account operations](ACCOUNT_OPERATIONS.md). |
 
 `NODE_ENV` is managed by Next/scripts, not `.env`. `API_KEYS`, `GEMINI_API_KEY` and `GOOGLE_GENAI_API_KEY` are not used by current source/scripts. Public Web configuration identifies the client; Rules/API authorization protect data. Do not put Admin/OpenRouter/QStash/B2/encryption credentials in `NEXT_PUBLIC_*`, source, logs, reports or screenshots.
 
@@ -167,7 +167,9 @@ Account polling recovery is defined in `src/lib/account-polling.ts`: four transi
 
 ## CI ACTION GOVERNANCE
 
-Pushes and pull requests run unit tests and the optimized desktop Chromium project. Pull requests also select Emulator integration and restore checks from the changed paths. See the [trigger matrix](VALIDATION.md#prerequisites-and-isolation). Manually dispatch the full workflow on the release candidate before promotion. A `v*` tag also runs both full browser matrices, Rules/integration, the native Emulator restore drill, coverage and cross-engine print checks. Both tiers build the application and check bundle budgets, smoke tests and dependency policy.
+Pushes, pull requests and manual runs share the [full validation matrix](VALIDATION.md#prerequisites-and-isolation). A documentation-only change takes the same path. The [workflow check](../scripts/pr-validation.mjs) guards the required commands and both server modes. Keep release evidence tied to the candidate revision.
+
+**Installation scripts.** The `allowScripts` map in [package.json](../package.json) records a decision per locked version, including optional platform builds. `core-js` has an informational postinstall and is denied. Review the source and purpose of each new or changed script before updating the map. [Maintenance](../scripts/check-maintenance.mjs) rejects missing and stale decisions. Use `npm ci --strict-allow-scripts` with a [compatible npm CLI](https://docs.npmjs.com/cli/v11/commands/npm-approve-scripts/) to verify installation.
 
 [The validation workflow](../.github/workflows/ci.yml) pins every external action to a full commit SHA with its reviewed release in a comment, following [GitHub's immutable-reference guidance](https://docs.github.com/en/actions/reference/security/secure-use#using-third-party-actions). Its token has `contents: read` and checkout does not persist credentials for later build/test steps. The reviewed action manifests are:
 

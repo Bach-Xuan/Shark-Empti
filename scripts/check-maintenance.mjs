@@ -1,3 +1,5 @@
+import { architectureGraph } from './lib/architecture.mjs';
+import { validateWorkflow } from './pr-validation.mjs';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
@@ -13,7 +15,16 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const readJson = name => JSON.parse(fs.readFileSync(path.join(root, name), 'utf8'));
 const manifest = readJson('package.json');
 const lock = readJson('package-lock.json');
-const problems = [];
+const problems = validateWorkflow(fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8'));
+const graph = architectureGraph();
+const scripts = new Set(Object.entries(lock.packages).filter(([, pkg]) => pkg.hasInstallScript)
+  .map(([name, pkg]) => (pkg.name ?? name.split('node_modules/').at(-1)) + '@' + pkg.version));
+for (const spec of scripts) {
+  if (typeof manifest.allowScripts?.[spec] !== 'boolean') problems.push('Review installation script: ' + spec);
+}
+for (const spec of Object.keys(manifest.allowScripts ?? {})) {
+  if (!scripts.has(spec)) problems.push('Stale or unpinned installation policy: ' + spec);
+}
 const reportPath = 'reports/dependency-audit.json';
 if (fs.existsSync(path.join(root, reportPath))) {
   const hash = createHash('sha256').update(fs.readFileSync(path.join(root, 'package-lock.json'))).digest('hex');
@@ -46,7 +57,9 @@ const sources = ['src', 'scripts', 'tests'].flatMap(directory => fs.readdirSync(
 sources.push(...fs.readdirSync(root).filter(file => /\.(?:[cm]?ts|mjs|js)$/.test(file)));
 for (const file of sources) {
   const source = ts.createSourceFile(file, fs.readFileSync(path.join(root, file), 'utf8'), ts.ScriptTarget.Latest, true);
-  const checkImport = specifier => {
+  graph.add(file, source);
+  const checkImport = (node, specifier) => {
+    graph.edge(file, node, specifier);
     if (!ts.isStringLiteral(specifier)) return;
     const name = specifier.text;
     if (name.startsWith('.') || name.startsWith('@/') || isBuiltin(name)) return;
@@ -54,12 +67,14 @@ for (const file of sources) {
     if (!Object.hasOwn(declared, packageName)) problems.push(`Undeclared direct import ${packageName}: ${file}`);
   };
   const visit = node => {
-    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) checkImport(node.moduleSpecifier);
-    if (ts.isCallExpression(node) && node.arguments.length && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) checkImport(node.arguments[0]);
+    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) checkImport(node, node.moduleSpecifier);
+    if (ts.isCallExpression(node) && node.arguments.length && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) checkImport(node, node.arguments[0]);
     ts.forEachChild(node, visit);
   };
   visit(source);
 }
+
+problems.push(...graph.check());
 
 const config = ts.readConfigFile(path.join(root, 'tsconfig.json'), ts.sys.readFile);
 if (config.error) problems.push('Cannot read tsconfig.json.');

@@ -13,7 +13,7 @@ it('does not render unchanged math on timer ticks and invalidates changed text',
  const renderMath = vi.spyOn(katex, 'renderToString');
  const view = render(<LatexText text="Value $x^2$" />);
  for (let tick = 0; tick < 10; tick++) view.rerender(<LatexText text="Value $x^2$" />);
- await waitFor(() => expect(renderMath).toHaveBeenCalledTimes(1));
+ await waitFor(() => expect(renderMath).toHaveBeenCalledTimes(1), { timeout: 5000 });
  view.rerender(<LatexText text="Giá trị $$x^3$$" />);
  await waitFor(() => expect(renderMath).toHaveBeenCalledTimes(2));
  expect(renderMath.mock.calls[1][1]).toMatchObject({ displayMode: true, throwOnError: false });
@@ -69,4 +69,18 @@ it('retains receipts beyond the supported retry window with explicit timestamp e
  const created = new Date('2026-09-13T00:00:00Z');
  expect(receiptExpiry(created).getTime() - created.getTime()).toBe(RECEIPT_RETENTION_MS);
  expect(created.toISOString()).toBe('2026-09-13T00:00:00.000Z');
+});
+
+it('reuses repeated math only within this render and distinguishes block math', async () => {
+  const renderMath = vi.spyOn(katex, 'renderToString');
+  const view = render(<LatexText text="Plain content" />);
+  expect(renderMath).not.toHaveBeenCalled();
+  view.rerender(<LatexText text="$x$ and $x$ and $$x$$" />);
+  await waitFor(() => expect(renderMath).toHaveBeenCalledTimes(2), { timeout: 5000 });
+  expect(view.container.querySelectorAll('.katex')).toHaveLength(3);
+  expect(view.container.querySelectorAll('.katex-display')).toHaveLength(1);
+  expect(renderMath.mock.calls.every(([, options]) => options?.trust === false)).toBe(true);
+  view.unmount();
+  render(<LatexText text="$x$" />);
+  await waitFor(() => expect(renderMath).toHaveBeenCalledTimes(3));
 });

@@ -1,28 +1,25 @@
-import { execFileSync } from 'node:child_process';
-import { appendFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
-
-const sharedDirectories = ['src/lib/', 'src/ai/', 'src/app/api/', 'scripts/', 'config/', '.github/workflows/', 'tests/fixtures/'];
-const sharedFiles = new Set(['package.json', 'package-lock.json', 'firebase.json', 'firestore.rules',
-  'firestore.indexes.json', '.nvmrc', 'tsconfig.json', 'vitest.config.mts', 'vitest.integration.config.mts']);
-
-export function selectPrChecks(paths) {
-  let integration = false;
-  for (const path of paths) {
-    // Storage, migrations and restore share record readers, schemas and job helpers.
-    if (sharedFiles.has(path) || sharedDirectories.some(prefix => path.startsWith(prefix))) {
-      return { integration: true, restore: true };
-    }
-    if (path.startsWith('src/firebase/') || path.startsWith('tests/integration/') || path === 'tests/firebase.rules.test.ts') {
-      integration = true;
-    }
+/** Check the required steps in the repository's single-job validation workflow. */
+export function validateWorkflow(source) {
+  const lines = source.split(/\r?\n/).map(line => line.trim());
+  const problems = [];
+  const commands = lines.filter(line => line.startsWith('- run: ')).map(line => line.slice(7));
+  for (const command of ['npm ci', 'npm run lint', 'npm run typecheck', 'npm run check:maintenance',
+    'npm run test:coverage', 'npm run test:integration', 'npm run test:restore', 'npm run test:recovery',
+    'npm run build', 'node scripts/bundle-report.mjs', 'node scripts/production-smoke.mjs',
+    'node --import tsx scripts/performance-baseline.ts', 'npm run audit:dependencies']) {
+    if (!commands.includes(command)) problems.push('Missing CI step: ' + command);
   }
-  return { integration, restore: false };
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  // On pull_request, checkout uses the synthetic merge commit. Its first parent is the PR base.
-  const changes = execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', 'HEAD^1', 'HEAD'], { encoding: 'utf8' });
-  const checks = selectPrChecks(changes.split('\0').filter(Boolean));
-  appendFileSync(process.env.GITHUB_OUTPUT, `integration=${checks.integration}\nrestore=${checks.restore}\n`);
+  if (!lines.includes('on: [push, pull_request, workflow_dispatch]') ||
+      lines.includes('continue-on-error: true') ||
+      lines.some(line => line.startsWith('if:') && !['if: ${{ !cancelled() }}', 'if: always()'].includes(line))) {
+    problems.push('Full validation must run on every workflow event.');
+  }
+  if (commands.filter(command => command === 'npm run test:e2e').length !== 2 ||
+      !lines.includes('REPORT_PRINT_BROWSER: chromium') ||
+      !lines.includes('for browser in firefox webkit; do') ||
+      !lines.includes('REPORT_PRINT_BROWSER="$browser" npx --no-install vitest run tests/report-print.browser.test.tsx') ||
+      !lines.join('\n').includes('- run: npm run test:e2e\n- run: npm run test:e2e\nenv:\nE2E_PRODUCTION: true')) {
+    problems.push('Both E2E modes and all three print engines are required.');
+  }
+  return problems;
 }

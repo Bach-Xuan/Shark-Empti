@@ -38,7 +38,7 @@ The Emulator session uses learner ID tokens. Firebase manages sign-in persistenc
 
 ### RECOVERY AND BROWSER SCOPE
 
-The [verification matrix](VERIFICATION.md#validation-gaps) separates **repeatable local checks** from the evidence needed to close [V09 and V10](AUDIT_REPORT.md#unresolved-findings).
+The [verification matrix](VERIFICATION.md#validation-gaps) separates **repeatable local checks** from the staging and native device evidence needed for [V09 and V10](AUDIT_REPORT.md#unresolved-findings). For **V14**, rerun the development quiz results flow on mobile WebKit and confirm contrast in both settled themes.
 
 #### V09 RECOVERY TIME
 
@@ -78,6 +78,7 @@ All four desktop and touch-viewport scenarios passed at the lower bounds of **Ch
 | **Draft storage** | Flip a card twice, interrupt a content switch and reload. | Unchanged cards are written once. The previous checkpoint remains readable. |
 | **Backup** | Process 100 simulated documents with 700,000 ASCII characters each. | The fixture requests 108 document reads across 50 parts, down from 2,550. Each path appears exactly once in order. These counts exclude inventory and child listings. |
 | **Page layout** | Run `npm run report:browser` against the optimized demo build. | Compare five fresh and five warm visits per route. Inspect first contentful paint, LCP candidates and the element positions behind layout shifts. Record device and data conditions alongside results. |
+| **Signed-in Forum** | In a dedicated shell, set `E2E_PRODUCTION=true` and run `npm run report:populated` on a fresh demo build with free Emulator ports. | [Seed 100 public posts](../tests/performance/populated.spec.ts) with ten formulas and ten owner likes. Compare navigation to 50 posts and append to 100 separately in `reports/populated-desktop.json`. The fixture dismisses first-visit help before measuring. Each interval ends after links, math, enabled reactions and two animation frames. Wall time includes automation. Compare like-for-like runs separately from guest LCP. |
 | **Favicon** | Run `npm run test:production`. | The six budgeted pages declare an icon and the served bytes match [the App Router icon](../src/app/favicon.ico). |
 
 The review prioritized frequently changed quiz, coaching and Arena paths and high-impact identity, recovery and dependency boundaries. The old lock returned 39 advisory entries including 35 blocking entries. The refreshed lock returned zero active entries for 1,410 package instances. A clean install, dependency-tree check and [consumer regressions](../tests/dependency-overrides.test.ts) accompany the update. This is a registry snapshot, not a permanent assurance.
@@ -120,7 +121,7 @@ Forum and Arena shifted less during initialization. Arena transferred less decod
 
 **Arena and backup.** Exercise delayed token and body reads, missing snapshots and a lost response. Confirm that the previous listener cannot affect a new subscription. Use the [inventory checks](../tests/backup-inventory.test.ts) and [job integration suite](../tests/integration/account-jobs.test.ts) to distinguish a suspended parent from its children and verify barrier ownership on failure. The restore scope in [CI](../.github/workflows/ci.yml) runs both `test:restore` and `test:recovery` sequentially. Hosted execution and staging timing require separate evidence.
 
-**Dependency evidence.** A local advisory report can outlive its inputs. `check:maintenance` warns on a mismatched lockfile digest or audit policy. A matching digest alone says nothing about newer advisories. Run `audit:dependencies` before making a current registry claim.
+**Dependency evidence.** The locked development parser uses `parse5` 8.1.1 to address [GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84). The locked versions of `es-toolkit` and `hono` address [GHSA-mc5p-3gj7-h877](https://github.com/advisories/GHSA-mc5p-3gj7-h877) and [GHSA-fchq-xxfc-3c5m](https://github.com/advisories/GHSA-fchq-xxfc-3c5m). Deprecations and active advisories have separate review paths. Verify the lint plugin peer ranges before a major ESLint upgrade. Review `json-ptr` and `node-domexception` through their parent packages. A local advisory report can outlive its inputs. `check:maintenance` warns on a mismatched lockfile digest or audit policy. A matching digest alone says nothing about newer advisories. Run `audit:dependencies` before making a current registry claim.
 
 The following checks exercise the [application flows](FLOW.md) recorded in the audit.
 
@@ -172,16 +173,17 @@ Integration/browser tests use Firebase Auth and Firestore Emulators under `demo-
 
 **Desktop Chromium fixtures.** The [responsive check](../tests/e2e/accessibility-responsive.spec.ts) measures the typography utilities in the compiled application at five viewport widths. The [Dashboard boundary check](../tests/e2e/app.spec.ts) seeds one history record so the chart mounts before the simulated failure. After retry, the overview and attempt count must return. [Quiz](../tests/e2e/draft-recovery.spec.ts) and [Playground](../tests/e2e/playground-recovery.spec.ts) recovery checks read the signed-in owner’s exact checkpoint and follow its active content slot before comparing progress across reloads.
 
-| CI trigger | Checks selected by the workflow |
+**Full CI applies to every push, pull request and manual dispatch**, including documentation changes. The [workflow](../.github/workflows/ci.yml) requires each group below. An interrupted or failed group leaves validation incomplete.
+
+| Group | Required checks |
 |---|---|
-| **Every push, pull request and manual run** | Lint, typecheck, repository contracts, build, bundle budgets, optimized HTTP smoke, performance baseline and dependency audit |
-| **Ordinary branch push or pull request** | Unit/component tests with Chromium print and optimized desktop Chromium E2E using the demo services |
-| Pull request changing API handlers, AI, Firebase client code, Rules tests or integration tests | Add the Rules/API integration suite. Changes to shared libraries, AI, API handlers, Firestore or Firebase configuration, scripts, workflow files, shared fixtures, dependency manifests or compiler/runtime configuration select both integration and restore. The [selector](../scripts/pr-validation.mjs) compares the test merge with its base and considers both paths of a rename. |
-| Manual dispatch or push of a `v*` tag | Unit coverage, Firefox/WebKit print, Firestore Rules and API integration tests, Emulator restore drill, and the development and optimized E2E matrices |
+| **Repository** | Clean npm install, lint, TypeScript, [maintenance](../scripts/check-maintenance.mjs) and the dependency advisory policy |
+| **Components and print** | Unit and component coverage with Chromium print, followed by the same bilingual print checks in Firefox and WebKit |
+| **Data and recovery** | Rules and API integration, native Emulator export/import, then the interrupted Auth recovery drill |
+| **Browsers** | Development and optimized demo E2E runs across all six [projects](../playwright.config.ts). Each language has its own [accessibility case](../tests/e2e/platform-accessibility.spec.ts) with both light and dark themes. The [accessibility helper](../tests/e2e/accessibility.ts) waits for two animation frames with no active finite transitions before measuring contrast. This checks settled colours in each theme. The DevTools Protocol check runs on Chromium projects only. |
+| **Production build** | Build, route bundle budgets, HTTP smoke and the local performance baseline |
 
-A green PR records the checks selected for that event. For a Rules or transaction change, the targeted local evidence comes from `npm run test:integration`. For recovery changes, run `npm run test:restore` and then `npm run test:recovery`. For browser-sensitive changes, exercise the affected engines on the optimized demo. Dispatch the full workflow for release candidates. Hosted configuration, live identity providers and staging recovery timing require their own evidence.
-
-Local selector checks cover documentation/UI changes, Firebase client code and shared backend inputs. Git fixtures also exercised a documentation-only merge and a Rules file renamed out of its original path. New shared inputs should be added to the selector when their consumers change.
+The desktop-only command is a development shortcut. A passing workflow establishes the repository checks for that revision. Hosted configuration, live identity providers, native devices and staging recovery timing require separate evidence.
 
 CI's SHA-pinned actions run on Node 24 independently of the application runtime. See [action governance](CONFIGURATION.md#ci-action-governance) for reviewed manifests, minimum runner, supported inputs and update review. Local YAML/manifest inspection and application tests do not prove hosted runner startup, action post steps, cache or artifact service behavior.
 

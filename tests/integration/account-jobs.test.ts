@@ -667,7 +667,13 @@ it('cleans Firestore with retention enabled while account jobs and B2 are disabl
 
 it('resumes a terminal deletion with the original lock, receipt and cursor after a fresh confirmation', async () => {
   const db = getAdminDb();
-  const original = await createAccountJob(uid, 'deletion', randomUUID());
+  const request = randomUUID();
+  const original = await createAccountJob(uid, 'deletion', request);
+  vi.stubEnv('JOB_PREVIOUS_ENCRYPTION_KEY', Buffer.alloc(32, 5).toString('base64'));
+  vi.stubEnv('JOB_ENCRYPTION_KEY', Buffer.alloc(32, 6).toString('base64'));
+  vi.stubEnv('JOB_RECEIPT_SIGNING_KEY', Buffer.alloc(32, 7).toString('base64'));
+  expect(original.receipt).toBeTruthy();
+  expect((await createAccountJob(uid, 'deletion', request)).receipt).toBe(original.receipt);
   const job = (await claimJob(original.id))!;
   await finishStep(original.id, job, { cursor: { phase: 1 }, processed: 2 }, 'APP-EXPORT-LIMIT');
   const barrier = db.doc('_serviceState/maintenance');

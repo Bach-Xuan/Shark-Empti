@@ -1,3 +1,4 @@
+import { defineRequest } from '../request-builder';
 
 import 'server-only';
 
@@ -57,8 +58,7 @@ With zero observations, use answered accuracy as a provisional proxy lowered two
 
 Only label strengths or weaknesses for groups with at least ${KEEP_BAND_AT} relevant answers. Highlight ≥${SCORE_BANDS[3].min}% accuracy with mostly correct theory and no recurring main error. Flag improvement for accuracy below ${SCORE_BANDS[2].min}%, ≥3 similar errors, ≤60% theory accuracy or repeated basic success with all 3+ reasoning items missed. Otherwise use empty lists. Recommend a specific next task. ${LATEX_RULE}`;
 
-export function buildPersonalizedQuizFeedbackRequest(input: PersonalizedQuizFeedbackInput) {
-  const data = PersonalizedQuizFeedbackInputSchema.parse(input);
+export const buildPersonalizedQuizFeedbackRequest = defineRequest('personalized-quiz-feedback', PersonalizedQuizFeedbackInputSchema, PersonalizedQuizFeedbackOutputSchema, data => {
   return {
     system: SYSTEM_PROMPT,
     prompt: JSON.stringify(data),
@@ -66,4 +66,4 @@ export function buildPersonalizedQuizFeedbackRequest(input: PersonalizedQuizFeed
       .transform(result => ({ ...result, errorCategories: countMistakes(data.quizResults, result.mistakes) }))
       .refine(result => matchesAttempt(data.quizResults, result)),
   };
-}
+});

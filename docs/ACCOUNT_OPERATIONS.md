@@ -12,12 +12,25 @@
 2. Create an [Upstash account](https://console.upstash.com/), verify email, enable available MFA and select QStash Free. Store its token and current/next signing keys as server secrets.
 3. Create a [Backblaze account](https://www.backblaze.com/cloud-storage), verify email, enable MFA and create separate **private** staging/production B2 buckets. Confirm anonymous download is denied.
 4. For each bucket, create a **non-master** [application key](https://www.backblaze.com/docs/cloud-storage-application-keys), restricted to that bucket with `listFiles`, `readFiles`, `writeFiles`, `deleteFiles`. Do not restrict its prefix: capacity inventory must include every object/version. Store ID, key and bucket ID server-side; account-wide keys are rejected.
-5. Generate a random 32-byte base64 `JOB_ENCRYPTION_KEY` and keep a **protected recovery copy outside the bucket**. *Loss makes artifacts unreadable*; rotation requires re-encryption and receipt-key transition.
+5. Generate independent random 32-byte values for `JOB_ENCRYPTION_KEY` and `JOB_RECEIPT_SIGNING_KEY`. Encode each in base64 and keep **protected recovery copies outside the bucket**. Existing deployments can introduce receipt signing separately.
 6. Set `JOB_ENVIRONMENT`, exact HTTPS `JOBS_BASE_URL` and QStash/B2 secrets from `.env.example`. Keep production `ACCOUNT_BACKUPS_ENABLED=false` until restore/barrier checks pass. Keep production credentials isolated.
 7. Deploy matching APIs, Rules/indexes to the intended project; verify IAM and READY indexes. Vercel does not deploy Firestore Rules. Enable staging backups only for an authorized synthetic drill.
 8. Run `npm run jobs:storage:check -- --confirm-synthetic-remote` in the intended authorized environment: it uploads, verifies and removes synthetic encrypted object versions. Check bucket privacy separately and inspect leftovers if interrupted.
 9. Create one hourly QStash POST per environment to `https://<matching-origin>/api/internal/jobs`, body `{"jobId":"maintenance","environment":"staging"}` (or production), with three retries. Verify signatures and reject altered bodies, wrong destination/environment and expired signatures.
 10. Enable staging jobs, complete [acceptance checks](#acceptance-gates) and prepare a production canary; an enabled flag does not prove readiness.
+
+## KEY ROTATION
+
+| Purpose | Active key | Previous key |
+|---|---|---|
+| **Artifact encryption** | `JOB_ENCRYPTION_KEY` writes new AES-GCM parts | `JOB_PREVIOUS_ENCRYPTION_KEY` allows existing parts to be authenticated and read |
+| **Receipt signing** | `JOB_RECEIPT_SIGNING_KEY` issues new receipts | `JOB_PREVIOUS_RECEIPT_SIGNING_KEY` reproduces earlier receipts when their digest matches |
+
+Existing deployments without a signing key issue receipts using the encryption key. A retry checks the stored digest against signing keys and legacy encryption keys. A missing matching key stops reissue. An existing holder can still present the original receipt for digest verification.
+
+1. **Inventory dependencies.** Identify retained objects, backups, in-flight jobs and deletion locks. Keep every configured key distinct. A previous signing key requires an active signing key.
+2. **Coordinate the cutover.** Pause new job creation and drain workers before switching all readers and writers together. Retain the outgoing key in the matching previous slot. Verify an old download, a new download and both same-request and fresh-confirmation deletion retries.
+3. **Retire only after verification.** Each purpose has one previous slot. Preserve protected recovery copies and defer another rotation until dependent artifacts and resumable jobs expire or are migrated and verified. Rotation does not rewrite existing objects.
 
 ## FREE-TIER BUDGET
 

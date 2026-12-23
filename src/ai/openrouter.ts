@@ -12,6 +12,12 @@ export type NormalizedAiFailure = { kind: AiFailureKind; code: string; httpStatu
 export type SingleAttemptResult<T> = { ok: true; data: T; upstreamRequestId?: string } | { ok: false; failure: NormalizedAiFailure };
 type SingleAttemptRequest<T> = { operation: AiOperation; system: string; prompt: string; messages?: AiMessage[]; schema: z.ZodType<T>; signal: AbortSignal; checkpoint?: (stage: AiStage) => void };
 
+const providerEnvelope = z.object({
+  id: z.string().optional(),
+  error: z.object({ code: z.union([z.number(), z.string()]).optional() }).passthrough().optional(),
+  choices: z.array(z.object({ message: z.object({ content: z.string().nullable() }) })).optional(),
+}).passthrough();
+
 const parseJsonContent = (content: string): unknown => {
   const trimmed = content.trim();
   const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
@@ -90,7 +96,7 @@ export async function requestStructuredOnce<T>({ system, prompt, schema, message
       ? { kind: 'response_too_large', code: 'AI-INVALID-RESPONSE' }
       : transportFailure(error, requestSignal, deadline) };
   }
-  const envelope = z.object({ id: z.string().optional(), error: z.object({ code: z.union([z.number(), z.string()]).optional() }).passthrough().optional(), choices: z.array(z.object({ message: z.object({ content: z.string().nullable() }) })).optional() }).passthrough().safeParse(payload);
+  const envelope = providerEnvelope.safeParse(payload);
   const embedded = envelope.success ? envelope.data.error : undefined;
   if (embedded) {
     const status = Number(embedded.code) || 502;

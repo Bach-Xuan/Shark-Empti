@@ -1,3 +1,4 @@
+import { defineRequest } from '../request-builder';
 import 'server-only';
 import { jsonBytes } from '@/lib/learning-payload';
 
@@ -60,11 +61,10 @@ const SYSTEM_PROMPT = `${SHARK_GURU_ROLE}\n\nCreate exactly numCards independent
 Choose the form that describes the actual retrieval task. Mix relevant forms randomly, at most ${maxRun} times in a row per form. A form can recur after another. Avoid answer clues, trivia, duplicates and dependencies between cards.
 ${LATEX_RULE}`;
 
-export function buildGenerateFlashcardsRequest(input: GenerateFlashcardsInput) {
-  const data = GenerateFlashcardsInputSchema.parse(input);
+export const buildGenerateFlashcardsRequest = defineRequest('generate-flashcards', GenerateFlashcardsInputSchema, GenerateFlashcardsOutputSchema, data => {
   return {
     system: SYSTEM_PROMPT,
     prompt: JSON.stringify(data),
     schema: GenerateFlashcardsOutputSchema.extend({ cards: z.array(ProviderCard).length(data.numCards).transform(prepareDeck).refine(cards => jsonBytes({ cards, sourceType: "weak_point", sourceValue: data.topic }) <= LEARNING_LIMITS.recordBytes) }),
   };
-}
+});

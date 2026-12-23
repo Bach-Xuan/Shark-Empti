@@ -9,10 +9,18 @@ export async function accessibilityViolations(page: Page, rules?: string[]) {
   // decorative effects must not make accessibility verification hang.
   await page.evaluate(async () => {
     await document.fonts.ready;
-    const finite = document.getAnimations().filter(animation =>
-      animation.playState === 'running' && animation.effect?.getComputedTiming().iterations !== Infinity,
-    );
-    await Promise.all(finite.map(animation => animation.finished.catch(() => undefined)));
+    // Inherited colours can start a new child transition as a parent finishes.
+    // Recheck after paint so a cancelled or replaced transition cannot end the wait.
+    let quietFrames = 0;
+    while (quietFrames < 2) {
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      const finite = document.getAnimations().filter(animation =>
+        (animation.pending || animation.playState === 'running') &&
+        animation.effect?.getComputedTiming().iterations !== Infinity,
+      );
+      quietFrames = finite.length ? 0 : quietFrames + 1;
+      await Promise.all(finite.map(animation => animation.finished.catch(() => undefined)));
+    }
   });
   // Run the local audit via browser automation without weakening the application CSP.
   await page.evaluate(readFileSync(localRequire.resolve('axe-core/axe.min.js'), 'utf8'));

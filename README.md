@@ -49,8 +49,8 @@ Open [localhost:9002](http://localhost:9002). `npm ci` may replace `node_modules
 | `npm run test:rules`, `npm run test:integration` | Firebase Emulator Rules and API checks |
 | `npm run test:restore`, `npm run test:recovery` | Local Emulator export and import, followed by a separate interrupted-import [recovery drill](docs/VALIDATION.md#v09-recovery-time) |
 | `npm run build:demo`, `npm run test:e2e`, `npm run test:production` | Verified demo build, browser matrix and production HTTP smoke |
-| `npm run test:e2e:chromium` | Desktop Chromium checks for pushes and pull requests. Dispatch the full workflow for each release candidate. |
-| `npm run report:bundle`, `npm run report:performance`, `npm run report:browser`, `npm run report:queries`, `npm run report:comparison` | Bundle and controlled performance reports |
+| `npm run test:e2e:chromium` | Focused local Chromium check. CI runs every configured project in both server modes. |
+| `npm run report:bundle`, `npm run report:performance`, `npm run report:browser`, `npm run report:populated`, `npm run report:queries`, `npm run report:comparison` | Bundle and controlled performance reports |
 | `npm run audit:dependencies` | Registry advisory assessment; sends dependency names/versions to npm |
 | `npm run ai:health`, `npm run ai:smoke` | Live provider checks; smoke may use quota |
 | `npm run clean`, `npm run clean:artifacts`, `npm run clean:cache` | Scoped build, artifact and cache cleanup |
@@ -68,7 +68,7 @@ Start with the [product requirements](docs/PRD.md) for scope, acceptance criteri
 | **Configure and operate** | [Configuration](docs/CONFIGURATION.md) · [Account operations](docs/ACCOUNT_OPERATIONS.md) |
 | **Verify release readiness** | [Validation guide](docs/VALIDATION.md) · [Audit report](docs/AUDIT_REPORT.md) · [Verification matrix](docs/VERIFICATION.md) · [Outstanding recovery and browser checks](docs/VALIDATION.md#recovery-and-browser-scope) |
 
-The [CI matrix](docs/VALIDATION.md#prerequisites-and-isolation) distinguishes pull request checks from release checks. Review the [runner requirements](docs/CONFIGURATION.md#ci-action-governance) and [browser security policy](docs/CONFIGURATION.md#browser-security-policy) before deployment.
+The [CI matrix](docs/VALIDATION.md#prerequisites-and-isolation) runs in full on pushes, pull requests and manual runs. Review the [runner requirements](docs/CONFIGURATION.md#ci-action-governance) and [browser security policy](docs/CONFIGURATION.md#browser-security-policy) before deployment.
 
 Authenticated account-data controls at `/account/data` remain accessible without renewed learning-policy acceptance or profile provisioning. Learning and community operations require explicit current acknowledgement through the server; age eligibility remains self-declared. Export/deletion services must be configured separately.
 

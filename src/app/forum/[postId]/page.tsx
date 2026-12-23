@@ -277,8 +277,6 @@ export default function PostDetailPage() {
       </div>
 
       <main className="flex-1 w-full max-w-4xl mx-auto p-3 md:p-8 pt-24 md:pt-36 space-y-6 md:space-y-10 animate-in fade-in duration-700">
-      <PageControls lang={lang} {...commentPage} />
-      <ReactionStatus lang={lang} {...reactions} />
         <Button variant="ghost" onClick={() => router.push('/forum')} className="btn-duo h-9 md:h-12 rounded-xl md:rounded-2xl border-[3px] border-transparent hover:border-border font-black uppercase text-xs tracking-wide gap-2">
           <ArrowLeft className="w-4 h-4 md:w-5 md:h-5" /> {t.back}
         </Button>
@@ -354,6 +352,9 @@ export default function PostDetailPage() {
             </div>
           </div>
         </Card>
+
+        <ReactionStatus lang={lang} {...reactions} />
+        <PageControls lang={lang} {...commentPage} />
 
         <div className="space-y-6 md:space-y-8">
           <div className="flex items-center gap-3 md:gap-4 border-b-[4px] md:border-b-[5px] border-border/30 pb-3 md:pb-4"><MessageSquare className="w-6 h-6 md:w-8 md:h-8 text-primary" /><h3 className="text-lg md:text-3xl font-headline font-black text-foreground uppercase tracking-tight">{t.comments} ({comments.length})</h3></div>

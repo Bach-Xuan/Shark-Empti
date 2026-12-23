@@ -2,7 +2,7 @@
 
 <strong>SHARK EMPTI · V2.2.0</strong>
 
-This register covers **156 findings**. **154 are resolved and 2 remain open.**
+This register covers **169 findings**. **166 are resolved and 3 remain open.**
 
 See the [product release criteria](PRD.md#release-gates), [system architecture](ARCHITECTURE.md), the [application flow guide](FLOW.md), [technical documentation](TECHNICAL_DOCUMENTATION.md), [validation guide](VALIDATION.md), [verification matrix](VERIFICATION.md), [account operations](ACCOUNT_OPERATIONS.md) and [interface design guide](DESIGN.md) for implementation and verification guidance.
 
@@ -14,11 +14,11 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 |---|---|---:|---:|
 | **M** | Major cross-system finding | 1 | 0 |
 | **F** | Initial audit finding | 14 | 0 |
-| **D** | Subsequent defect | 88 | 0 |
+| **D** | Subsequent defect | 91 | 0 |
 | **N** | Naming and readability | 4 | 0 |
-| **S** | Structure and consistency | 11 | 0 |
-| **P** | Performance opportunity | 28 | 0 |
-| **V** | Validation gap | 10 | **2** |
+| **S** | Structure and consistency | 15 | 0 |
+| **P** | Performance opportunity | 30 | 0 |
+| **V** | Validation gap | 14 | **3** |
 
 ## UNRESOLVED FINDINGS
 
@@ -26,6 +26,7 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 |---|---|---|---|
 | V09 | **Recovery after an interrupted Auth import** has not been timed at staging scale from interruption through fresh provisioning, reimport, deletion reconciliation and verification. The [four-hour recovery objective](ACCOUNT_OPERATIONS.md#backup-and-isolated-restore) remains *unverified under staging quotas* | Open | 17 December 2026 |
 | V10 | **Browser compatibility** still requires [native verification](VALIDATION.md#v10-browser-and-device-coverage) for desktop Chrome, Safari on macOS, Chrome and Firefox on Android, and Safari, Chrome and Firefox on both iOS and iPadOS. Sign-in, saved quizzes, printing and camera release remain unconfirmed across these targets | Open | 17 December 2026 |
+| V14 | **Quiz retake contrast** was sampled during a colour transition on mobile WebKit. The updated [stability check](VERIFICATION.md#validation-gaps) still needs confirmation in the full development browser flow | Open | 23 December 2026 |
 
 ## RESOLVED FINDINGS
 
@@ -134,6 +135,9 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | D86 | **Timed Arena exams** reused a spent ranking clock for new practice requests after an abandoned attempt, causing immediate completion until session expiry. | Resolved | 21 December 2026 |
 | D87 | **Dashboard review and numeric entry** used low-contrast answer colours in dark mode and shifted the submit button while a learner typed a negative decimal. | Resolved | 21 December 2026 |
 | D88 | **Moderation restore** could return a deleted author or reaction to a live post after the account worker had scanned public content but before it reached the hidden archive | Resolved | 21 December 2026 |
+| D89 | **Development HTML parsing** used `parse5` 8.0.1, affected by [GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84). The high-severity finding blocked CI under the existing dependency policy | Resolved | 22 December 2026 |
+| D90 | **Forum controls** could move between pointer press and release when a reaction notice appeared or cleared, preventing the post composer from opening | Resolved | 22 December 2026 |
+| D91 | **Locked dependencies** included `es-toolkit` 1.52.0 and `hono` 4.13.19. The [high-severity advisory](https://github.com/advisories/GHSA-mc5p-3gj7-h877) blocked CI and the [low-severity advisory](https://github.com/advisories/GHSA-fchq-xxfc-3c5m) affected development tooling | Resolved | 23 December 2026 |
 | N01 | Inconsistent domain and file names made related modules harder to identify across features | Resolved | 18 November 2026 |
 | N02 | Shared types blurred the distinction between draft sessions, validated configurations and persisted operations | Resolved | 18 November 2026 |
 | N03 | Duplicated domain logic and insufficient unused-code checks obscured active implementation paths | Resolved | 18 November 2026 |
@@ -149,6 +153,10 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | S09 | **Restore validation** omitted interrupted imports from the CI restore gate, allowing regressions to escape the narrower export and import drill | Resolved | 19 December 2026 |
 | S10 | **Dependency reports** could outlive changes to the lockfile or policy without a local maintenance warning, making obsolete evidence easy to reuse | Resolved | 19 December 2026 |
 | S11 | **Community requests** used separate cancellation paths, so a stalled response body could outlive the deadline for Forum and learning writes. | Resolved | 21 December 2026 |
+| S12 | **Module boundaries** relied on manual review, allowing initialization cycles and transitive client imports of server-only modules to escape repository checks | Resolved | 22 December 2026 |
+| S13 | **AI request dispatch** erased the link between operation names, schema types and prompt builders. Mismatched registrations could compile and valid inputs were parsed twice while building a request | Resolved | 22 December 2026 |
+| S14 | **Job key rotation** could make retained artifacts unreadable and issue a different receipt on a deletion retry when the shared key changed | Resolved | 22 December 2026 |
+| S15 | **Dependency installation** had no version-specific lifecycle decisions for packages with installation scripts, leaving new scripts undetected by repository checks | Resolved | 22 December 2026 |
 | P01 | Unbounded Firestore reads and client-side processing loaded excessive data for lists and learning history | Resolved | 18 November 2026 |
 | P02 | Frequent countdown updates repeatedly parsed and rendered unchanged KaTeX expressions | Resolved | 18 November 2026 |
 | P03 | AI coaching requests sent duplicate conversation history alongside the current review context | Resolved | 18 November 2026 |
@@ -177,6 +185,8 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | P26 | **Account deletion** reread and rewrote unrelated moderation archives and legacy Arena backups because nested identities had no searchable index | Resolved | 21 December 2026 |
 | P27 | **Hourly retention** allowed a single collection to consume the entire 100-record allowance and exposed no per-collection evidence of remaining expired records | Resolved | 21 December 2026 |
 | P28 | **Traffic and AI admission** lacked transaction timing, callback retry counts and terminal abort classification for requests sharing global quota documents | Resolved | 21 December 2026 |
+| P29 | **Quiz timing** updated the full question view every second, repeating parent work even when the question and answer stayed unchanged | Resolved | 22 December 2026 |
+| P30 | **Math rendering** repeated the same KaTeX conversion for each occurrence of an identical formula within one text block | Resolved | 22 December 2026 |
 | V01 | **WebKit coverage** omitted Firestore transport behavior during authentication and persisted learning flows | Resolved | 18 November 2026 |
 | V02 | **Browser regression coverage** lacked a repeatable way to exercise desktop and touch layouts and check camera startup, permission denial and release. *Native device acceptance is tracked under V10* | Resolved | 18 November 2026 |
 | V03 | Local checks did not distinguish verified build settings from hosted CI, deployed headers and Firestore index readiness | Resolved | 18 November 2026 |
@@ -185,3 +195,6 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | V06 | **Optimized production builds** required live Google Fonts access for the application’s Vietnamese and English typography | Resolved | 18 November 2026 |
 | V07 | **Skill scores and Focus Shield estimates** lacked a clear explanation of uncertainty, so learners could interpret sparse observations as independently calibrated measurements | Resolved | 18 November 2026 |
 | V08 | **Restore integrity** checks did not establish whether deleted users stayed excluded, retained users kept their provider identities or interrupted deletions resumed from the correct checkpoint. *Recovery time is tracked under V09* | Resolved | 18 November 2026 |
+| V11 | **Browser performance reports** covered guest visits but lacked a reproducible authenticated workload for paginated Forum posts, mathematics and owner reactions | Resolved | 22 December 2026 |
+| V12 | **Continuous integration** selected subsets by trigger and changed paths, so a successful push or pull request could omit recovery, integration or browser coverage | Resolved | 22 December 2026 |
+| V13 | **Accessibility checks** shared a single timeout across both languages and themes. A slow mobile WebKit run could exhaust it before completing the Vietnamese screens | Resolved | 23 December 2026 |

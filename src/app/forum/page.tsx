@@ -292,14 +292,6 @@ export default function ForumPage() {
       </div>
 
       <main className="flex-1 main-container pt-24 md:pt-36 space-y-6 md:space-y-10 pb-20 px-2 sm:px-4">
-      <ReactionStatus lang={lang} {...reactions} />
-      {deletions.items.length > 0 && <Card className="p-4 space-y-3" role="status">
-        <p>{lang === 'vi' ? 'Bài viết đã được ẩn. Hãy thử lại để hoàn tất xóa dữ liệu còn lại.' : 'Your posts are hidden. Retry to finish deleting the remaining data.'}</p>
-        {deletions.items.map(id => <Button key={id} disabled={mutation.pending} onClick={() => void resumeDeletion(id)}>
-          {lang === 'vi' ? 'Tiếp tục xóa' : 'Resume deletion'} ({id})
-        </Button>)}
-        <PageControls lang={lang} {...deletions} />
-      </Card>}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 md:gap-6 border-b-[3px] md:border-b-[5px] border-border/30 pb-6 md:pb-8">
           <div className="space-y-1">
             <h1 className="text-2xl sm:text-4xl md:text-7xl font-headline font-black text-primary uppercase tracking-tighter flex items-center gap-2.5 md:gap-4">
@@ -450,6 +442,16 @@ export default function ForumPage() {
             className="h-11 md:h-16 pl-10 md:pl-14 pr-4 md:pr-6 rounded-xl md:rounded-3xl border-[2px] md:border-4 border-border font-black text-sm md:text-xl focus:ring-4 md:ring-8 focus:ring-primary/10 transition-all bg-card shadow-duo"
           />
         </div>
+
+        {/* Live notices must not move the create, filter or search controls during a click. */}
+        <ReactionStatus lang={lang} {...reactions} />
+        {deletions.items.length > 0 && <Card className="p-4 space-y-3" role="status">
+          <p>{lang === 'vi' ? 'Bài viết đã được ẩn. Hãy thử lại để hoàn tất xóa dữ liệu còn lại.' : 'Your posts are hidden. Retry to finish deleting the remaining data.'}</p>
+          {deletions.items.map(id => <Button key={id} disabled={mutation.pending} onClick={() => void resumeDeletion(id)}>
+            {lang === 'vi' ? 'Tiếp tục xóa' : 'Resume deletion'} ({id})
+          </Button>)}
+          <PageControls lang={lang} {...deletions} />
+        </Card>}
 
         <PageControls lang={lang} {...page} inlineLoading />
         {loading && posts.length === 0 ? (

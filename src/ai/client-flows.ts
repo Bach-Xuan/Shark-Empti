@@ -1,4 +1,7 @@
 'use client';
+import type { AiOperation } from './protocol';
+import type { AiOperationDefinition, OperationOutput } from './operation-registry';
+import type { z } from 'zod';
 import { feedbackInput } from '@/lib/learning-payload';
 import { runAiOperation, type RunOptions } from './client';
 import type { AcademicValidationInput,AcademicValidationOutput } from './flows/academic-validation-flow';
@@ -9,12 +12,16 @@ import type { GenerateQuestionsInput,GenerateQuestionsOutput } from './flows/gen
 import type { PersonalizedQuizFeedbackInput,PersonalizedQuizFeedbackOutput } from './flows/personalized-quiz-feedback-flow';
 import type { ShortAnswerAnalysisInput,ShortAnswerAnalysisOutput } from './flows/short-answer-analysis-flow';
 
-export const validateAcademicTopic = (input: AcademicValidationInput, options?: RunOptions) => runAiOperation<AcademicValidationOutput>('academic-validation', input, options);
-export const generateQuestions = (input: GenerateQuestionsInput, options?: RunOptions) => runAiOperation<GenerateQuestionsOutput>('generate-questions', input, options);
-export const generateFlashcards = (input: GenerateFlashcardsInput, options?: RunOptions) => runAiOperation<GenerateFlashcardsOutput>('generate-flashcards', input, options);
-export const generatePractice = (input: GeneratePracticeInput, options?: RunOptions) => runAiOperation<GeneratePracticeOutput>('generate-practice', input, options);
-export const shortAnswerAnalysis = (input: ShortAnswerAnalysisInput, options?: RunOptions) => runAiOperation<ShortAnswerAnalysisOutput>('short-answer-analysis', input, options);
-export const personalizedQuizPerformanceFeedback = (input: PersonalizedQuizFeedbackInput, options?: RunOptions) => runAiOperation<PersonalizedQuizFeedbackOutput>('personalized-quiz-feedback', feedbackInput(input), options);
-export const aiCoachingChatbotForQuizReview = (input: AiCoachingChatbotInput, options?: RunOptions) => runAiOperation<AiCoachingChatbotOutput>('ai-coaching-chatbot', input, options);
+function request<K extends AiOperation>(operation: K, input: z.input<AiOperationDefinition<NoInfer<K>>['inputSchema']>, options?: RunOptions) {
+  return runAiOperation<OperationOutput<K>>(operation, input, options);
+}
+
+export const validateAcademicTopic = (input: AcademicValidationInput, options?: RunOptions) => request('academic-validation', input, options);
+export const generateQuestions = (input: GenerateQuestionsInput, options?: RunOptions) => request('generate-questions', input, options);
+export const generateFlashcards = (input: GenerateFlashcardsInput, options?: RunOptions) => request('generate-flashcards', input, options);
+export const generatePractice = (input: GeneratePracticeInput, options?: RunOptions) => request('generate-practice', input, options);
+export const shortAnswerAnalysis = (input: ShortAnswerAnalysisInput, options?: RunOptions) => request('short-answer-analysis', input, options);
+export const personalizedQuizPerformanceFeedback = (input: PersonalizedQuizFeedbackInput, options?: RunOptions) => request('personalized-quiz-feedback', feedbackInput(input), options);
+export const aiCoachingChatbotForQuizReview = (input: AiCoachingChatbotInput, options?: RunOptions) => request('ai-coaching-chatbot', input, options);
 
 export type { AcademicValidationInput,AcademicValidationOutput,AiCoachingChatbotInput,AiCoachingChatbotOutput,GenerateFlashcardsInput,GenerateFlashcardsOutput,GeneratePracticeInput,GeneratePracticeOutput,GenerateQuestionsInput,GenerateQuestionsOutput,PersonalizedQuizFeedbackInput,PersonalizedQuizFeedbackOutput,ShortAnswerAnalysisInput,ShortAnswerAnalysisOutput };

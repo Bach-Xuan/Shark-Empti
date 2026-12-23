@@ -45,11 +45,31 @@ function requireQueue() {
   }
   return { environment, workerUrl: new URL('/api/internal/jobs', origin).href };
 }
+/** An absent signing key retains the original deployment's receipt format.
+ * Previous keys are read-only and must remain available while records depend on them. */
+export function jobKeys() {
+  function decode(name: string) {
+    const bytes = Buffer.from(jobSecret(name), 'base64');
+    if (bytes.length !== 32) throw new ApiError('ACCOUNT-JOBS-UNAVAILABLE', 503, 'Invalid account key configuration.');
+    return bytes;
+  }
+  const optional = (name: string) => process.env[name]?.trim() ? decode(name) : undefined;
+  const encryption = decode('JOB_ENCRYPTION_KEY');
+  const previousEncryption = optional('JOB_PREVIOUS_ENCRYPTION_KEY');
+  const signing = optional('JOB_RECEIPT_SIGNING_KEY');
+  const previousSigning = optional('JOB_PREVIOUS_RECEIPT_SIGNING_KEY');
+  const supplied = [encryption, previousEncryption, signing, previousSigning].filter(key => key !== undefined);
+  if ((previousSigning && !signing) || new Set(supplied.map(key => key.toString('base64'))).size !== supplied.length) {
+    throw new ApiError('ACCOUNT-JOBS-UNAVAILABLE', 503, 'Account keys must be distinct and correctly paired.');
+  }
+  return { encryption, previousEncryption, signing, previousSigning };
+}
+
 export function requireJobs() {
   if (process.env.ACCOUNT_JOBS_ENABLED !== 'true') throw new ApiError('ACCOUNT-JOBS-UNAVAILABLE', 503, 'Account jobs are temporarily unavailable.');
   const queue = requireQueue();
-  for (const name of ['B2_KEY_ID', 'B2_APPLICATION_KEY', 'B2_BUCKET_ID', 'JOB_ENCRYPTION_KEY']) jobSecret(name);
-  if (Buffer.from(jobSecret('JOB_ENCRYPTION_KEY'), 'base64').length !== 32) throw new ApiError('ACCOUNT-JOBS-UNAVAILABLE', 503, 'Account jobs are not configured.');
+  for (const name of ['B2_KEY_ID', 'B2_APPLICATION_KEY', 'B2_BUCKET_ID']) jobSecret(name);
+  jobKeys();
   return { ...queue,
     deliveryBudget: queue.environment === 'production' ? 500 : 100,
     storageBytes: queue.environment === 'production' ? 7_000_000_000 : 1_000_000_000 };

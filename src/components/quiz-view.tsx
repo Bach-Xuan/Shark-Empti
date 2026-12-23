@@ -17,7 +17,7 @@ import { quizTypeSchema, validateQuizConfig } from '@/lib/quiz-config';
 import { TranslationSet } from '@/lib/translations';
 import { QuizAnalysis,QuizConfig,QuizHistoryItem,QuizResultItem } from '@/lib/types';
 import { cn } from '@/lib/utils';
-import { AlertTriangle,BookOpen,CheckCircle2,Clock,Loader2,Sparkles,XCircle } from 'lucide-react';
+import { AlertTriangle,BookOpen,CheckCircle2,Loader2,Sparkles,XCircle } from 'lucide-react';
 import { useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState } from 'react';
 import { useAiRequestScope } from '@/hooks/use-ai-request-scope';
 import { useLearningDraft, useLearningLeaveGuard } from '@/hooks/use-learning-draft';
@@ -25,6 +25,23 @@ import { advanceAnswers, recoverZeroProgress, quizDraftSchema, removeDraft, type
 import { readHistoryItem } from '@/lib/history-schema';
 import { DraftNotice } from './draft-notice';
 import { NumericAnswer } from './numeric-answer';
+
+import { createQuizClock, QuizClock } from './quiz-clock';
+
+type Stage = 'generating' | 'answering' | 'feedback' | 'finishing' | 'saving' | 'retry' | 'error';
+
+// Claim a transition synchronously, before another click or timeout can run.
+function useQuizStage(initial: Stage) {
+  const [stage, setStage] = useState(initial);
+  const current = useRef(initial);
+  const transition = useCallback((from: Stage[], to: Stage) => {
+    if (!from.includes(current.current)) return false;
+    current.current = to;
+    setStage(to);
+    return true;
+  }, []);
+  return { stage, transition };
+}
 
 interface QuizViewProps {
   t: TranslationSet;
@@ -60,30 +77,25 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
   const [retained, setRetained] = useState<(QuizResultItem | null)[]>();
   const [currentFeedback, setCurrentFeedback] = useState<QuizResultItem | null>(null);
   const [shortAnswerInput, setShortAnswerInput] = useState("");
-  const [overallTimer, setOverallTimer] = useState(restoredCompletion?.totalTime ?? 0);
-  const [remainingTime, setRemainingTime] = useState<number | null>(null);
+  const [clock, setClock] = useState(() => createQuizClock(startedAtMs));
+  const clockStartedAt = clock.startedAt;
+  const limit = Number(config.timeLimit) > 0 ? Number(config.timeLimit) * 60 : null;
+  const [expiredClock, setExpiredClock] = useState<typeof clock | null>(null);
+  const expire = useCallback(() => setExpiredClock(clock), [clock]);
+  const expired = expiredClock === clock;
+  const { stage, transition } = useQuizStage(restoredCompletion ? 'retry' : initialQuestions ? 'answering' : 'generating');
+  const isLoading = stage === 'generating';
+  const isFinishing = stage === 'finishing' || stage === 'saving';
+  const saveFailed = stage === 'retry';
   const [questionStartTime, setQuestionStartTime] = useState(() => Date.now());
-  const [isLoading, setIsLoading] = useState(!initialQuestions);
-  const [isFinishing, setIsFinishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mountedRef = useRef(true);
-  const finishingRef = useRef(!!restoredCompletion);
-  const answerPending = useRef(false);
   const restoredResult = restoredCompletion ? { results: restoredCompletion, analysis: restoredCompletion.analysis } : null;
   const pendingResult = useRef<{ results: Omit<QuizHistoryItem, 'date' | 'lang'>; analysis?: QuizAnalysis } | null>(restoredResult);
   const [failedCompletion, setFailedCompletion] = useState<typeof pendingResult.current>(restoredResult);
-  const [saveFailed, setSaveFailed] = useState(!!restoredCompletion);
   const [questionLanguage] = useState(lang);
   useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
-  const hasCountdown = remainingTime !== null;
-  const [clockStartedAt, setClockStartedAt] = useState(() => startedAtMs ?? Date.now());
   useLearningLeaveGuard(questions.length > 0 && !isFinishing, lang === 'vi' ? 'vi' : 'en');
-
-  useEffect(() => {
-    if (config.timeLimit && !isNaN(parseInt(config.timeLimit))) {
-      setRemainingTime(parseInt(config.timeLimit) * 60);
-    }
-  }, [config.timeLimit]);
 
   useEffect(() => {
     if (initialQuestions) {
@@ -93,7 +105,7 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
 
     let active = true;
     async function loadQuestions() {
-      setIsLoading(true);
+      transition(['answering', 'error'], 'generating');
       setError(null);
       try {
         const result = await generateQuestions({
@@ -109,26 +121,29 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
         if (!active) return;
         if (!result.ok) {
           showErrorToast(result.error, questionLanguage as 'en' | 'vi');
+          transition(['generating'], 'error');
           setError(translatedError(result.error.code, questionLanguage === 'vi' ? 'vi' : 'en'));
           return;
         }
         const readyAt = Date.now();
-        setClockStartedAt(readyAt);
+        setClock(createQuizClock(readyAt));
         setQuestionStartTime(readyAt);
         setQuestions(result.data.questions);
         onReady?.(result.data.questions);
       } catch (err) {
+        if (!active) return;
+        transition(['generating'], 'error');
         console.error("Failed to generate questions", err);
         const aiError = getAiError(err);
         showErrorToast(aiError, questionLanguage as 'en' | 'vi');
         setError(translatedError(aiError.code, questionLanguage === 'vi' ? 'vi' : 'en'));
       } finally {
-        if (active) setIsLoading(false);
+        if (active) transition(['generating'], 'answering');
       }
     }
     loadQuestions();
     return () => { active = false; aiRequest.cancel(); };
-  }, [config, questionLanguage, initialQuestions, onReady, aiRequest]);
+  }, [config, questionLanguage, initialQuestions, onReady, aiRequest, transition]);
 
   const draftKind = progressKey ?? (blindAnswers ? 'arena-progress' : 'quiz-progress');
   // History reads allow old formats. A resumable answer must still fit this question.
@@ -157,10 +172,8 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
   }, value => {
     if (restoredCompletion) return; // The immutable session checkpoint supersedes older progress.
     const start = startedAtMs ?? value.startedAtMs;
-    setClockStartedAt(start);
-    const elapsed = Math.max(0, Math.floor((Date.now() - start) / 1000));
-    setOverallTimer(elapsed);
-    if (config.timeLimit) setRemainingTime(Math.max(0, Number(config.timeLimit) * 60 - elapsed));
+    setClock(createQuizClock(start));
+    if (value.feedback) transition(['answering'], 'feedback');
     setRetained(value.retained);
     setCurrentIdx(value.index); setAnswers(value.answers); setCurrentFeedback(value.feedback);
     setShortAnswerInput(value.input); setQuestionStartTime(value.questionStartedAtMs);
@@ -169,28 +182,25 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
       if (stored && stored.quizResults.length === questions.length && stored.quizResults.every(canResumeAnswer)) {
         pendingResult.current = { results: stored, ...(stored.analysis ? { analysis: stored.analysis } : {}) };
         setFailedCompletion(pendingResult.current);
-        finishingRef.current = true; setSaveFailed(true);
+        transition(['answering', 'feedback'], 'retry');
       }
     }
   }, 'answers');
 
   const saveResult = useCallback(async () => {
-    if (!pendingResult.current) return;
-    setSaveFailed(false);
-    setIsFinishing(true);
+    if (!pendingResult.current || !transition(['finishing', 'retry'], 'saving')) return;
     try {
       const saved = await onFinish(pendingResult.current.results, pendingResult.current.analysis);
       if (!saved) throw new Error('Save failed');
       if (draftOwner) removeDraft(draftOwner, draftKind);
     } catch {
-      if (mountedRef.current) { setFailedCompletion(pendingResult.current); setSaveFailed(true); setIsFinishing(false); }
+      if (mountedRef.current) { setFailedCompletion(pendingResult.current); transition(['saving'], 'retry'); }
     }
-  }, [onFinish, draftOwner, draftKind]);
+  }, [onFinish, draftOwner, draftKind, transition]);
 
   const completeQuiz = useCallback(async (finalAnswers: QuizResultItem[]) => {
-    if (finishingRef.current || !mountedRef.current) return;
-    finishingRef.current = true;
-    setIsFinishing(true);
+    if (!mountedRef.current || !transition(['answering', 'feedback'], 'finishing')) return;
+    const totalTime = clock.elapsed();
     let analysis: QuizAnalysis | undefined;
     let finalConfig = config;
     if (!blindAnswers) {
@@ -207,10 +217,10 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
       }
     }
     if (mountedRef.current) {
-      pendingResult.current = { results: { quizResults: finalAnswers, totalTime: overallTimer, config: finalConfig }, analysis };
+      pendingResult.current = { results: { quizResults: finalAnswers, totalTime, config: finalConfig }, analysis };
       await saveResult();
     }
-  }, [config, lang, saveResult, overallTimer, aiRequest, blindAnswers]);
+  }, [config, lang, saveResult, clock, transition, aiRequest, blindAnswers]);
   useEffect(() => {
     if (questions.length > 0 && answers.length === questions.length && !saveFailed) void completeQuiz(answers);
   }, [questions.length, answers, completeQuiz, saveFailed]);
@@ -222,51 +232,28 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
   }, [answers, currentFeedback, retained, questions, completeQuiz]);
 
   useEffect(() => {
-    if (isLoading || isFinishing || saveFailed || error) return;
-
-    const offset = Date.now() - clockStartedAt;
-    const baseline = performance.now();
-    const tick = () => {
-      const elapsed = Math.max(0, Math.floor((offset + performance.now() - baseline) / 1000));
-      setOverallTimer(elapsed);
-      if (hasCountdown) {
-        setRemainingTime(Math.max(0, Number(config.timeLimit) * 60 - elapsed));
-      }
-    };
-    tick();
-    const interval = setInterval(tick, 1000);
-    document.addEventListener('visibilitychange', tick);
-    return () => {
-      clearInterval(interval);
-      document.removeEventListener('visibilitychange', tick);
-    };
-  }, [isLoading, isFinishing, hasCountdown, saveFailed, error, config.timeLimit, clockStartedAt]);
-
-  useEffect(() => {
-    if (remainingTime === 0 && !isFinishing) {
-      handleAutoFinish();
-    }
-  }, [remainingTime, isFinishing, handleAutoFinish]);
+    if (expired && (stage === 'answering' || stage === 'feedback')) void handleAutoFinish();
+  }, [expired, stage, handleAutoFinish]);
 
   const handleAnswer = useCallback((userAnswer: string) => {
-    if (answerPending.current || finishingRef.current || currentFeedback || userAnswer.length > LEARNING_LIMITS.answer || !userAnswer.trim()) return;
+    if (stage !== 'answering' || currentFeedback || userAnswer.length > LEARNING_LIMITS.answer || !userAnswer.trim()) return;
     const current = questions[currentIdx];
     if (!validQuestionAnswer(current, userAnswer)) return;
-    answerPending.current = true;
+    if (limit !== null && clock.elapsed() >= limit) { expire(); return; }
+    if (!transition(['answering'], 'feedback')) return;
     setCurrentFeedback({
       ...current, userAnswer, isCorrect: !blindAnswers && answersMatch(current, userAnswer),
       timeTakenSeconds: Math.max(0, Date.now() - questionStartTime) / 1000, errorCategory: null, aiFeedback: null,
     });
-  }, [questions, currentIdx, questionStartTime, currentFeedback, blindAnswers]);
+  }, [questions, currentIdx, questionStartTime, currentFeedback, blindAnswers, stage, clock, limit, expire, transition]);
 
   const handleNextAction = useCallback(async () => {
-    if (!currentFeedback || finishingRef.current) return;
+    if (!currentFeedback || !transition(['feedback'], 'answering')) return;
     const updatedAnswers = advanceAnswers(answers, currentFeedback, retained);
     setAnswers(updatedAnswers);
     if (retained) setRetained(retained.map((item, i) => i < updatedAnswers.length ? null : item));
     setCurrentFeedback(null);
     setShortAnswerInput('');
-    answerPending.current = false;
     if (updatedAnswers.length < questions.length) {
       setCurrentIdx(updatedAnswers.length);
       setQuestionStartTime(Date.now());
@@ -274,7 +261,7 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
       setCurrentIdx(questions.length - 1);
       await completeQuiz(updatedAnswers);
     }
-  }, [answers, currentFeedback, retained, questions.length, completeQuiz]);
+  }, [answers, currentFeedback, retained, questions.length, completeQuiz, transition]);
 
   const handleAskGuruForDetail = useCallback(() => {
     const currentQ = questions[currentIdx];
@@ -284,13 +271,6 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
     const message = `${t.askSharkGuruPrompt}\n\n📍 **${questionLabel}**: "${currentQ.question}"\n✅ **${t.correctAnswer}**: "${currentQ.correct}"\n📝 **${uiMessage(lang, 'quiz.initial_explanation')}**: "${currentQ.explanation}"`;
     onAskGuru(message);
   }, [questions, currentIdx, currentFeedback, onAskGuru, askGuruDisabledReason, t.askSharkGuruPrompt, t.correctAnswer, lang]);
-
-  const formattedRemainingTime = useMemo(() => {
-    if (remainingTime === null) return null;
-    const m = Math.floor(remainingTime / 60);
-    const s = remainingTime % 60;
-    return `${m}:${s.toString().padStart(2, '0')}`;
-  }, [remainingTime]);
 
   if (saveFailed) return <Card role="alert" className="p-8 text-center space-y-4">
     <p>{uiMessage(lang, "quizview.results_could_not_be_saved_your_answers")}</p>
@@ -304,7 +284,7 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
         <Loader2 className="w-16 h-16 md:w-24 md:h-24 animate-spin text-primary opacity-90 stroke-[3px]" />
         <div className="max-w-3xl w-full text-center">
           <p className="text-xl md:text-5xl font-headline font-black text-primary animate-pulse tracking-tight uppercase leading-tight whitespace-normal break-words px-4">
-            {isLoading ? t.generatingQuestions : (remainingTime === 0 ? t.timeExpired : t.analyzingResults)}
+            {isLoading ? t.generatingQuestions : (expired ? t.timeExpired : t.analyzingResults)}
           </p>
         </div>
       </div>
@@ -336,13 +316,7 @@ export default function QuizView({ t, lang, config, initialQuestions, onFinish, 
         <div className="flex justify-between items-center text-xs font-black text-muted-foreground uppercase tracking-wide px-1">
           <span>{t.progress} {currentIdx + 1} / {questions.length}</span>
           <div className="flex items-center gap-2 md:gap-4">
-            <span className={cn(
-              "flex items-center gap-2 px-3 py-1.5 rounded-full border-2 transition-all",
-              remainingTime !== null && remainingTime < 30 ? "bg-red-500/10 border-red-500 text-red-500 animate-pulse" : "bg-muted/50 border-border/50 text-foreground shadow-xs"
-            )}>
-              <Clock className={cn("w-3.5 h-3.5 md:w-4 md:h-4", remainingTime !== null && remainingTime < 30 ? "text-red-500" : "text-primary")} />
-              <span className="text-xs md:text-sm font-black">{formattedRemainingTime || `${Math.floor(overallTimer / 60)}:${(overallTimer % 60).toString().padStart(2, '0')}`}</span>
-            </span>
+            <QuizClock clock={clock} limit={limit} onExpire={expire} />
           </div>
         </div>
         <div className="progress-duo h-4 md:h-6 border-2 border-border/30">

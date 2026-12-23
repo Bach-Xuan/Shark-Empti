@@ -1,3 +1,4 @@
+import { defineRequest } from '../request-builder';
 import { fitsLearningRecord, jsonBytes } from '@/lib/learning-payload';
 import { LEARNING_LIMITS } from '@/lib/data-limits';
 import { quizTypeSchema } from '@/lib/quiz-config';
@@ -78,8 +79,7 @@ Use familiar Vietnamese curriculum terms where relevant and international IUPAC 
 True/False has two options, exactly ["Đúng", "Sai"] in Vietnamese. In a Mixed format, choose formats that suit the topic. Use numeric tasks only when meaningful.
 ${QUESTION_RULES}`;
 
-export function buildGenerateQuestionsRequest(input: GenerateQuestionsInput) {
-  const data = GenerateQuestionsInputSchema.parse(input);
+export const buildGenerateQuestionsRequest = defineRequest('generate-questions', GenerateQuestionsInputSchema, GenerateQuestionsOutputSchema, data => {
   const counts = data.difficulty === 'Mixed' ? mixedCounts(data.numQuestions) : undefined;
   return {
     system: `${SYSTEM_PROMPT}\n\nCognitive level:\n${difficultyGuide(data.difficulty, counts)}`,
@@ -89,8 +89,12 @@ export function buildGenerateQuestionsRequest(input: GenerateQuestionsInput) {
         context.addIssue({ code: 'custom', path: ['questions'], message: 'Quiz exceeds archive capacity.' });
       }
       if (counts) {
+        const actual = new Map<string, number>();
+        for (const { difficulty } of output.questions) {
+          actual.set(difficulty, (actual.get(difficulty) ?? 0) + 1);
+        }
         for (const [level, expected] of counts) {
-          if (output.questions.filter(item => item.difficulty === level).length !== expected) {
+          if ((actual.get(level) ?? 0) !== expected) {
             context.addIssue({ code: 'custom', path: ['questions'], message: 'Unexpected mixed difficulty distribution.' });
             break;
           }
@@ -109,4 +113,4 @@ export function buildGenerateQuestionsRequest(input: GenerateQuestionsInput) {
       });
     }),
   };
-}
+});

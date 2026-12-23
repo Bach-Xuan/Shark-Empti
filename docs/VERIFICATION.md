@@ -120,6 +120,9 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | D86 | Replay the same request after expiry, then use a fresh UUID. Confirm a full practice clock, no ranking and no coins. | [Test](../tests/integration/api.test.ts) · [Implementation](../src/app/api/arena/[examId]/start/route.ts) |
 | D87 | Compare answer surfaces in both themes and enter `-0.5` without moving the submit button or submitting an incomplete zero. | [Test](../tests/numeric-answer.test.tsx) · [Implementation](../src/components/dashboard-history.tsx) |
 | D88 | Restore a hidden post while its author or a member of a legacy like list has a pending deletion. Verify a conflict without side effects, then scrub the snapshot and retry with unrelated deletions still active. | [Moderation](../tests/integration/community.test.ts) · [Archive coverage](ACCOUNT_OPERATIONS.md#archive-coverage) |
+| D89 | Verify `parse5` 8.1.1 in the development dependency tree, retain unrelated parser versions and run the advisory gate and component suite after a clean install. | [Lockfile](../package-lock.json) and [dependency audit](../scripts/dependency-audit.mjs) |
+| D90 | Place transient notices after the Forum toolbar and post actions. Finish loading reactions between press and release, then open the composer or return to the list. | [Component regression](../tests/forum-edit.test.tsx) and [browser publication](../tests/e2e/audit-fixes.spec.ts) |
+| D91 | Verify `es-toolkit` 1.54.0 and `hono` 4.13.28 against their parent ranges. Check registry evidence, chart rendering and the local Emulator suites. | [Lockfile](../package-lock.json) and [dependency audit](../scripts/dependency-audit.mjs) |
 
 ## CODE QUALITY
 
@@ -140,6 +143,10 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | S09 | Check both commands under the same workflow condition. Verify fresh target and deletion counts separately. | [restore-recovery.ts](../scripts/restore-recovery.ts) · [ci.yml](../.github/workflows/ci.yml) |
 | S10 | Compare the report digest and policy with current inputs before relying on an advisory result. | [maintenance.test.ts](../tests/maintenance.test.ts) · [check-maintenance.mjs](../scripts/check-maintenance.mjs) |
 | S11 | Stall token, request and body promises. Verify cancellation, timeout cleanup and the existing retry classification. | [Test](../tests/forum-client.test.ts) · [Implementation](../src/lib/authenticated-request.ts) |
+| S12 | Reject eager cycles, reverse layer dependencies and forbidden client/server paths. Preserve type-only edges and legal deferred imports. | [Architecture graph](../scripts/lib/architecture.mjs) · [negative fixtures](../tests/maintenance.test.ts) |
+| S13 | Typecheck all seven operations. Reject malformed inputs through direct and registered calls and parse once per build. Keep the response schema selected for that input. | [Registry](../src/ai/operation-registry.ts) · [request factory](../src/ai/request-builder.ts) · [AI validation](../tests/ai-validation.test.ts) |
+| S14 | Read old and new authenticated parts, reject a changed filename and reproduce the original receipt after signing and encryption keys change. | [Key tests](../tests/jobs.test.ts) · [deletion retries](../tests/integration/account-jobs.test.ts) · [rotation procedure](ACCOUNT_OPERATIONS.md#key-rotation) |
+| S15 | Match every locked install script to an explicit boolean decision, including platform-specific entries. Reject missing and stale versions. | [Installation policy](../package.json) · [lockfile validation](../scripts/check-maintenance.mjs) |
 
 ## PERFORMANCE
 
@@ -173,6 +180,8 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | P26 | Index new snapshots, scrub nested IDs and verify missing coverage, cursor replay, overflow and isolation of unrelated records. | [Writers](../tests/integration/community.test.ts) · [Deletion](../tests/integration/account-jobs.test.ts) · [Restore and export](../tests/jobs.test.ts) · [Operations](ACCOUNT_OPERATIONS.md#archive-coverage) |
 | P27 | Queue 221 expired rows across two collections. Verify fair service, a 200-record cap, a remaining age marker, a second pass and protection of renewed quotas. | [Retention](../tests/integration/account-jobs.test.ts) |
 | P28 | Admit eight concurrent owners, verify identifier-free timing and retry fields, then simulate an SDK abort and confirm the original error propagates. | [Admission](../tests/admission-transaction.test.ts) · [Emulator](../tests/integration/account-jobs.test.ts) |
+| P29 | Advance both timer modes. Keep the parent idle between actions, submit once at expiry and retry a failed save with the same results. | [Clock](../src/components/quiz-clock.tsx) · [quiz lifecycle](../tests/quiz-lifecycle.test.tsx) |
+| P30 | Preserve each occurrence and display mode. Reuse identical markup only within the current render and bound retained entries and text size. | [Math text](../src/components/math-text.tsx) · [rendering tests](../tests/remediation-contracts.test.tsx) |
 
 ## VALIDATION GAPS
 
@@ -186,5 +195,9 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | V06 | Build with local fonts and verify that guest bootstrap needs no remote font fetch. | [build-demo.mjs](../scripts/build-demo.mjs) |
 | V07 | **Measurement limits.** Distinguish a measured zero from missing evidence. Check the provisional cap of `39` for unobserved skills and the absence of a band reduction at `8+` observations. *These checks do not measure predictive accuracy.* | [skill evidence](../tests/ai-flows.test.ts) · [VALIDATION.md](../docs/VALIDATION.md) · [stats-utils](../tests/stats-utils.test.ts) |
 | V08 | **Restore integrity.** Verify provider IDs, custom claims, history ownership and deletion exclusions. Check interrupted deletion checkpoints separately. *See V09 for recovery time.* | [recovery fixture](../scripts/restore-recovery.ts) · [account-jobs](../tests/integration/account-jobs.test.ts) |
+| V11 | Load 50 then 100 seeded posts, verify owner likes and math, record separate wall times and DOM counts, then remove the fixtures. | [Populated Forum](../tests/performance/populated.spec.ts) · [measurement scope](VALIDATION.md#local-release-checks) |
+| V12 | Require the full workflow on every trigger, with coverage, three print engines, both E2E modes, both restore checks and the dependency audit. | [Workflow](../.github/workflows/ci.yml) · [workflow contract](../scripts/pr-validation.mjs) · [regression tests](../tests/maintenance.test.ts) |
+| V13 | Run English and Vietnamese as separate cases in every project. Preserve the same route scans, both themes and detection of transient reader timeouts. | [Platform accessibility](../tests/e2e/platform-accessibility.spec.ts) |
+| V14 | Switch the Quiz result to dark mode and wait for two consecutive frames without pending or running finite animations. Check all contrast targets including both retake buttons. | [Accessibility helper](../tests/e2e/accessibility.ts) and [theme regression](../tests/e2e/feedback-recovery.spec.ts) |
 | V09 | **Recovery time.** Reject reuse of the partial target with `APP-RESTORE-TARGET`. Measure from interruption through verified recovery on a fresh target. *The four-hour objective still needs a staging-scale run.* | [timing and exclusions](VALIDATION.md#v09-recovery-time) · [restore-recovery.ts](../scripts/restore-recovery.ts) · [account-jobs](../tests/integration/account-jobs.test.ts) |
 | V10 | **Native browsers.** Record sign-in, quiz persistence, report printing and physical camera release for each outstanding browser and device pair. Check Safari, Chrome and Firefox individually on both iOS and iPadOS. *A touch viewport alone cannot verify a mobile release.* | [target versions](VALIDATION.md#optimized-build-and-browser-matrix) · [minimum](../tests/browser-floors/minimum.spec.ts) · [app](../tests/e2e/app.spec.ts) |

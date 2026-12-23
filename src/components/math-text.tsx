@@ -19,49 +19,31 @@ export const MathText = React.memo(function MathText({ text }: LatexTextProps) {
     return text.split(/(\$\$[\s\S]+?\$\$|\$[^\$]+?\$)/g);
   }, [text]);
 
+  // A single render may repeat a formula many times. Never share content
+  // between components, learners or requests.
+  const rendered = new Map<string, string>();
+  let remaining = 128 * 1024;
   return (
     <span className="leading-relaxed">
       {parts.map((part, index) => {
-        if (part.startsWith('$$') && part.endsWith('$$')) {
-          const content = part.slice(2, -2);
+        const displayMode = part.startsWith('$$') && part.endsWith('$$');
+        if (!displayMode && !(part.startsWith('$') && part.endsWith('$'))) return <span key={index}>{part}</span>;
+        let html = rendered.get(part);
+        if (html === undefined) {
+          const width = displayMode ? 2 : 1;
           try {
-            return (
-              <span
-                key={index}
-                className="block my-4 overflow-x-auto text-center"
-                dangerouslySetInnerHTML={{
-                  __html: katex.renderToString(content, {
-                    displayMode: true,
-                    throwOnError: false,
-                    trust: false,
-                  }),
-                }}
-              />
-            );
-          } catch (e) {
+            html = katex.renderToString(part.slice(width, -width), { displayMode, throwOnError: false, trust: false });
+          } catch {
             return <span key={index}>{part}</span>;
           }
-        } else if (part.startsWith('$') && part.endsWith('$')) {
-          const content = part.slice(1, -1);
-          try {
-            return (
-              <span
-                key={index}
-                className="inline-block px-1"
-                dangerouslySetInnerHTML={{
-                  __html: katex.renderToString(content, {
-                    displayMode: false,
-                    throwOnError: false,
-                    trust: false,
-                  }),
-                }}
-              />
-            );
-          } catch (e) {
-            return <span key={index}>{part}</span>;
+          const size = part.length + html.length;
+          if (rendered.size < 32 && size <= remaining) {
+            rendered.set(part, html);
+            remaining -= size;
           }
         }
-        return <span key={index}>{part}</span>;
+        return <span key={index} className={displayMode ? 'block my-4 overflow-x-auto text-center' : 'inline-block px-1'}
+          dangerouslySetInnerHTML={{ __html: html }} />;
       })}
     </span>
   );

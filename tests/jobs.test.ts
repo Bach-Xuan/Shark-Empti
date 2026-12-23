@@ -2,7 +2,7 @@
 import { createHmac, createHash } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
-import { encryptArtifact, decryptArtifact, receiptFor, matchesReceipt, digest } from '@/lib/jobs/crypto';
+import { encryptArtifact, decryptArtifact, receiptFor, replayReceiptFor, matchesReceipt, digest } from '@/lib/jobs/crypto';
 import { requireJobs } from '@/lib/jobs/config';
 import { verifyJobSignature } from '@/lib/jobs/queue';
 import { indexedArchive } from '@/lib/jobs/archive-subjects';
@@ -81,4 +81,31 @@ it('derives private subject keys on restore, strips them on export and falls bac
   for (const large of [{ snapshot: { text: 'x'.repeat(850_000) } }, { legacy: 'x'.repeat(850_000) }]) {
     expect(indexedArchive({ ...data, ...large })).not.toHaveProperty('deletionSubjectsV1');
   }
+});
+
+it('preserves old artifacts and exact receipt replays across key separation and rotation', () => {
+  const key = (n: number) => Buffer.alloc(32, n).toString('base64');
+  const id = 'job', owner = 'owner', data = Buffer.from('test');
+  const legacy = receiptFor(id, owner);
+  expect(() => replayReceiptFor(id, owner, undefined)).toThrow('digest');
+  const old = encryptArtifact(data, 'a');
+  vi.stubEnv('JOB_RECEIPT_SIGNING_KEY', key(8));
+  const separate = receiptFor(id, owner);
+  expect(separate).not.toBe(legacy);
+  vi.stubEnv('JOB_PREVIOUS_ENCRYPTION_KEY', key(7));
+  vi.stubEnv('JOB_ENCRYPTION_KEY', key(9));
+  vi.stubEnv('JOB_PREVIOUS_RECEIPT_SIGNING_KEY', key(8));
+  vi.stubEnv('JOB_RECEIPT_SIGNING_KEY', key(10));
+  expect(replayReceiptFor(id, owner, digest(legacy))).toBe(legacy);
+  expect(replayReceiptFor(id, owner, digest(separate))).toBe(separate);
+  expect(receiptFor(id, owner)).not.toBe(separate);
+  expect(decryptArtifact(old, 'a')).toEqual(data);
+  expect(() => decryptArtifact(old, 'b')).toThrow();
+  const current = encryptArtifact(data, 'a');
+  vi.stubEnv('JOB_PREVIOUS_ENCRYPTION_KEY', '');
+  expect(decryptArtifact(current, 'a')).toEqual(data);
+  expect(() => decryptArtifact(old, 'a')).toThrow();
+  expect(() => replayReceiptFor(id, owner, digest(legacy))).toThrow();
+  vi.stubEnv('JOB_RECEIPT_SIGNING_KEY', key(9));
+  expect(() => requireJobs()).toThrow();
 });

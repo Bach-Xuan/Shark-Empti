@@ -102,3 +102,14 @@ it('rejects invalid feedback metrics and empty flashcard content', () => {
   expect(getAiOperationDefinition('personalized-quiz-feedback').outputSchema.safeParse({ ...analysis, topicEn: 'Addition', topicVi: 'Phép cộng', cognitiveMetrics: { ...analysis.cognitiveMetrics, conceptMastery: 101 } }).success).toBe(false);
   expect(buildAiRequest('generate-flashcards', { topic: 'Addition', numCards: 1, language: 'en' }).schema.safeParse({ cards: [{ form: 'application', front: '2+2', back: '   ' }] }).success).toBe(false);
 });
+
+it('parses each raw attempt once and still validates independent builder calls', () => {
+  const def = getAiOperationDefinition('generate-questions');
+  const parse = vi.spyOn(def.inputSchema, 'parse');
+  try {
+    buildAiRequest('generate-questions', input);
+    expect(parse).toHaveBeenCalledTimes(1);
+    expect(() => def.buildRequest({ ...def.inputSchema.parse(input), numQuestions: -1 })).toThrow();
+    expect(() => buildAiRequest('generate-questions', {})).toThrow();
+  } finally { parse.mockRestore(); }
+});

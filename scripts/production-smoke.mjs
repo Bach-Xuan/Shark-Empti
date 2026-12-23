@@ -31,6 +31,26 @@ try {
  if (!icon.ok || !Buffer.from(await icon.arrayBuffer()).equals(fs.readFileSync('src/app/favicon.ico'))) {
    throw new Error('The favicon route must serve the App Router icon.');
  }
+ const modelAssets = [];
+ const modelPath = '/models/focus-model/';
+ const manifest = JSON.parse(fs.readFileSync('public' + modelPath + 'model.json', 'utf8'));
+ const shards = manifest.weightsManifest.flatMap(group => group.paths);
+ if (!shards.length || shards.some(name => !/^[\w-]+\.bin$/.test(name))) throw new Error('Invalid Focus model paths');
+ for (const name of ['model.json', ...new Set(shards)]) {
+   const url = origin + modelPath + name;
+   const response = await fetch(url);
+   const body = Buffer.from(await response.arrayBuffer());
+   if (!response.ok || !body.equals(fs.readFileSync('public' + modelPath + name))) {
+     throw new Error('Focus asset mismatch: ' + name);
+   }
+   const etag = response.headers.get('etag');
+   if (!etag) throw new Error('Missing Focus asset validator: ' + name);
+   const conditional = await fetch(url, { headers: { 'if-none-match': etag, 'cache-control': 'max-age=0' } });
+   if (conditional.status !== 304 || (await conditional.arrayBuffer()).byteLength !== 0) {
+     throw new Error('Unchanged Focus asset was not revalidated: ' + name);
+   }
+   modelAssets.push({ name, bytes: body.length, cacheControl: response.headers.get('cache-control'), revalidated: conditional.status });
+ }
  const routes=[];
  for(const route of ['/','/login','/register','/forum','/arena','/profile']) {
   const samples=[];let html='';
@@ -147,7 +167,7 @@ try {
   if (response.status !== 401) throw new Error('Unauthenticated learning write expected 401: ' + method);
   unauthenticatedApis[method + ' ' + path] = response.status;
  }
- fs.mkdirSync('reports',{recursive:true});fs.writeFileSync('reports/production-smoke.json',JSON.stringify({measuredAt:new Date().toISOString(),node:process.version,routes,metadataEvidence,publicSourceMaps:maps.length,crawlerPolicy:true,safe404:true,unauthenticatedApis},null,2));
+ fs.mkdirSync('reports',{recursive:true});fs.writeFileSync('reports/production-smoke.json',JSON.stringify({measuredAt:new Date().toISOString(),node:process.version,routes,modelAssets,metadataEvidence,publicSourceMaps:maps.length,crawlerPolicy:true,safe404:true,unauthenticatedApis},null,2));
  for (const route of routes) {
    const limit = budgets[route.route];
    if (!Number.isSafeInteger(limit) || limit < 1 || !route.initialScriptGzip || route.initialScriptGzip > limit) {

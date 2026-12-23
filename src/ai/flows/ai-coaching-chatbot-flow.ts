@@ -1,3 +1,4 @@
+import { defineRequest } from '../request-builder';
 
 import 'server-only';
 
@@ -56,11 +57,10 @@ Adapt to explicit preferences and relevant evidence in this session. Never infer
 For questions about the app's Short Answer field: ${SHORT_ANSWER_RULE} Type the answer and use the submit button. Pasting and Enter submission are disabled. These limits do not apply to ordinary tutoring.
 ${LATEX_RULE}`;
 
-export function buildAiCoachingChatbotRequest(input: AiCoachingChatbotInput) {
-  const data = AiCoachingChatbotInputSchema.parse(input);
+export const buildAiCoachingChatbotRequest = defineRequest('ai-coaching-chatbot', AiCoachingChatbotInputSchema, AiCoachingChatbotOutputSchema, data => {
   return {
     system: `${SYSTEM_PROMPT}\nRequested language: ${data.preferredLanguage}.`,
     prompt: JSON.stringify({ userMessage: data.userMessage, quizSummary: data.quizSummary, quizQuestions: data.quizQuestions }),
     messages: data.chatHistory?.map(message => ({ role: message.role === 'model' ? 'assistant' as const : 'user' as const, content: message.message })),
   };
-}
+});

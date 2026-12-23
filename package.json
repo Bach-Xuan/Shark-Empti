@@ -3,6 +3,16 @@
   "version": "2.2.0",
   "releaseTag": "v2.2.0",
   "private": true,
+  "allowScripts": {
+    "@firebase/util@1.15.3": true,
+    "core-js@3.29.1": false,
+    "esbuild@0.28.2": true,
+    "fsevents@2.3.2": true,
+    "fsevents@2.3.3": true,
+    "protobufjs@7.6.6": true,
+    "re2@1.26.1": true,
+    "unrs-resolver@1.12.2": true
+  },
   "scripts": {
     "dev": "next dev --turbopack -p 9002",
     "ai:health": "node --env-file-if-exists=.env --import tsx scripts/check-openrouter.ts",
@@ -34,6 +44,7 @@
     "test:production": "node scripts/production-smoke.mjs",
     "report:performance": "node --import tsx scripts/performance-baseline.ts",
     "report:browser": "firebase emulators:exec --project demo-shark-empti --only auth,firestore \"node scripts/browser-performance.mjs\"",
+    "report:populated": "firebase emulators:exec --project demo-shark-empti --only auth,firestore \"playwright test --config=playwright.populated.config.ts --project=desktop\"",
     "report:learning": "firebase emulators:exec --project demo-shark-empti --only auth,firestore \"node --conditions=react-server --import tsx scripts/measure-learning.ts\"",
     "report:queries": "firebase emulators:exec --project demo-shark-empti --only auth,firestore \"node scripts/query-comparison.mjs\"",
     "report:comparison": "firebase emulators:exec --project demo-shark-empti --only auth,firestore \"node scripts/performance-comparison.mjs\"",

@@ -4,7 +4,7 @@ import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { getAdminDb } from '../firebase-admin';
 import { ApiError, assertWritable } from '../server-api';
 import { DELETION_CUTOVER, requireJobs, JOB_LIMITS } from './config';
-import { digest, receiptFor } from './crypto';
+import { digest, receiptFor, replayReceiptFor } from './crypto';
 import { canProcessJob, processingExpired, readJob, type JobRecord, type StepResult } from './types';
 import { prepareRequestBudget } from '../request-budget';
 
@@ -25,7 +25,8 @@ export async function createAccountJob(uid: string, kind: 'export' | 'deletion',
     if (previous.exists) {
       const old = readJob(previous.data());
       if (old.ownerUid !== uid || old.kind !== kind) throw new ApiError('APP-REQUEST-CONFLICT', 409, 'The request identifier has already been used.');
-      if (old.kind !== 'deletion' || old.status !== 'failed') return { id, job: old, receipt };
+      if (old.kind !== 'deletion') return { id, job: old, receipt };
+      if (old.status !== 'failed') return { id, job: old, receipt: replayReceiptFor(id, uid, old.receiptHash) };
     }
     if (kind === 'deletion' && (await transaction.get(db.doc(DELETION_CUTOVER))).exists) {
       throw new ApiError('APP-MAINTENANCE', 503, 'Account deletion is paused during restore cutover. Retry after service resumes.');
@@ -39,7 +40,7 @@ export async function createAccountJob(uid: string, kind: 'export' | 'deletion',
         if (existing?.ownerUid !== uid || existing.kind !== 'deletion' || existing.environment !== config.environment) {
           throw new ApiError('ACCOUNT-DELETING', 409, 'The deletion checkpoint requires operator review.');
         }
-        const identity = { id: locked.id, receipt: receiptFor(locked.id, uid) };
+        const identity = { id: locked.id, receipt: replayReceiptFor(locked.id, uid, existing.receiptHash) };
         if (existing.status === 'failed') {
           const journal = await transaction.get(db.collection('_deletionJournal').doc(uid));
           if (journal.get('jobId') !== locked.id || journal.get('uid') !== uid) {

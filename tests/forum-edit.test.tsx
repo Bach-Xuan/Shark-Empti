@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import ForumPage from '@/app/forum/page';
 import PostDetailPage from '@/app/forum/[postId]/page';
 import { translations } from '@/lib/translations';
-const mocks = vi.hoisted(() => ({ write: vi.fn(), emit: vi.fn(), toast: vi.fn(), router: { push: vi.fn() }, post: { id: 'post', authorId: 'author', authorName: 'Author', authorPhoto: '', title: 'Original title', content: 'Original post', subject: 'math', likesCount: 0, likedBy: [], commentsCount: 1 }, comment: { id: 'comment', authorId: 'author', authorName: 'Author', authorPhoto: '', content: 'Original comment', likesCount: 0, likedBy: [] } }));
+const mocks = vi.hoisted(() => ({ loadingReactions: false, write: vi.fn(), emit: vi.fn(), toast: vi.fn(), router: { push: vi.fn() }, post: { id: 'post', authorId: 'author', authorName: 'Author', authorPhoto: '', title: 'Original title', content: 'Original post', subject: 'math', likesCount: 0, likedBy: [], commentsCount: 1 }, comment: { id: 'comment', authorId: 'author', authorName: 'Author', authorPhoto: '', content: 'Original comment', likesCount: 0, likedBy: [] } }));
 vi.mock('@/components/navigation', () => ({ default: () => null }));
 vi.mock('@/components/feature-help', () => ({ default: () => null }));
 vi.mock('@/components/activity-calendar', () => ({ default: () => null }));
@@ -18,7 +18,7 @@ vi.mock('@/components/route-skeleton', () => ({ RouteSkeleton: () => <div role="
 vi.mock('@/firebase/firestore/use-user-notes', () => ({ useUserNotes: () => ({ notes: '', updateNotes: vi.fn() }) }));
 vi.mock('@/firebase/error-emitter', () => ({ errorEmitter: { emit: mocks.emit } }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: mocks.toast }) }));
-vi.mock('@/hooks/use-forum-reactions', () => ({ useForumReactions: () => ({ loading: false, error: false, isLiked: () => false, retry: vi.fn() }) }));
+vi.mock('@/hooks/use-forum-reactions', () => ({ useForumReactions: () => ({ loading: mocks.loadingReactions, error: false, isLiked: () => false, retry: vi.fn() }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => mocks.router, useParams: () => ({ postId: 'post' }) }));
 vi.mock('@/hooks/use-paged-collection', () => ({ usePagedCollection: (source: string) => ({ items: source?.includes('comments') ? [mocks.comment] : source?.includes('_forumDeletions') ? [] : [mocks.post], loading: false, hasMore: false, loadMore: vi.fn() }) }));
 // Menu presentation is outside this regression; exercise the real page edit handlers.
@@ -34,7 +34,7 @@ vi.mock('firebase/firestore', () => ({
   orderBy: vi.fn(), where: vi.fn(), serverTimestamp: () => 1, updateDoc: mocks.write,
   onSnapshot: (_ref: unknown, cb: (snapshot: unknown) => void) => { cb({ exists: () => true, id: 'post', data: () => mocks.post }); return vi.fn(); },
 }));
-beforeEach(() => { vi.clearAllMocks(); Object.assign(mocks.post, { privacyVersion: 1 }); Object.assign(mocks.comment, { privacyVersion: 1 }); });
+beforeEach(() => { vi.clearAllMocks(); mocks.loadingReactions = false; Object.assign(mocks.post, { privacyVersion: 1 }); Object.assign(mocks.comment, { privacyVersion: 1 }); });
 afterEach(cleanup);
 it.each(['list post', 'detail post', 'detail comment'])('%s retains a rejected edit, blocks duplicate writes and closes only after confirmed retry', async kind => {
   render(kind === 'list post' ? <ForumPage /> : <PostDetailPage />);
@@ -58,4 +58,22 @@ it.each(['list post', 'detail post', 'detail comment'])('%s retains a rejected e
   await act(async () => finish());
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(mocks.toast).toHaveBeenCalledOnce();
+});
+
+it.each(['list', 'detail'])('keeps %s controls above the transient reaction notice', kind => {
+  mocks.loadingReactions = true;
+  const page = () => kind === 'list' ? <ForumPage /> : <PostDetailPage />;
+  const view = render(page());
+  const action = screen.getByRole('button', { name: kind === 'list' ? translations.en.createPost : translations.en.back });
+  const notice = screen.getByText('Loading your reactions…');
+  expect(action.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.mouseDown(action);
+  mocks.loadingReactions = false;
+  view.rerender(page());
+  expect(action.isConnected).toBe(true);
+  expect(notice.isConnected).toBe(false);
+  fireEvent.mouseUp(action);
+  fireEvent.click(action);
+  if (kind === 'list') expect(screen.getByRole('dialog')).toBeTruthy();
+  else expect(mocks.router.push).toHaveBeenCalledWith('/forum');
 });

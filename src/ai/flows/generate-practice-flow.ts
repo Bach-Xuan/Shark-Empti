@@ -1,3 +1,4 @@
+import { defineRequest } from '../request-builder';
 import 'server-only';
 import { fitsLearningRecord } from '@/lib/learning-payload';
 
@@ -33,11 +34,10 @@ Aim for equal Multiple Choice and numeric Short Answer counts with an extra choi
 ${SOLVABILITY_RULE}
 ${QUESTION_RULES}`;
 
-export function buildGeneratePracticeRequest(input: GeneratePracticeInput) {
-  const data = GeneratePracticeInputSchema.parse(input);
+export const buildGeneratePracticeRequest = defineRequest('generate-practice', GeneratePracticeInputSchema, GeneratePracticeOutputSchema, data => {
   return {
     system: SYSTEM_PROMPT,
     prompt: JSON.stringify(data),
     schema: GeneratePracticeOutputSchema.extend({ questions: z.array(PracticeQuestionSchema).length(data.numQuestions).refine(items => fitsLearningRecord(items)) }),
   };
-}
+});

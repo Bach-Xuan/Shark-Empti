@@ -5,16 +5,19 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { afterEach, expect, it } from 'vitest';
 import { cleanGenerated } from '../scripts/clean.mjs';
-import { selectPrChecks } from '../scripts/pr-validation.mjs';
+import ts from 'typescript';
+import { architectureGraph } from '../scripts/lib/architecture.mjs';
+import { validateWorkflow } from '../scripts/pr-validation.mjs';
 import { readPerformanceBuild, requireMatchingDependencies } from '../scripts/lib/performance-build.mjs';
 import { DEMO_ENV, verificationBuildId, requireDemoBuild, requireLocalEmulators } from '../scripts/lib/demo-build.mjs';
 
-it('selects PR checks from both removed and added paths and shared contracts', () => {
-  expect(selectPrChecks(['README.md', 'src/components/logo.tsx'])).toEqual({ integration: false, restore: false });
-  expect(selectPrChecks(['src/firebase/auth-client.ts', 'docs/FLOW.md'])).toEqual({ integration: true, restore: false });
-  for (const path of ['src/app/api/arena/route.ts', 'src/ai/generation-store.ts', 'firestore.rules', 'src/lib/jobs/backup.ts', 'scripts/restore-drill.mjs', 'package-lock.json', '.github/workflows/ci.yml']) {
-    expect(selectPrChecks([path])).toEqual({ integration: true, restore: true });
-  }
+it('requires the complete CI matrix even for documentation-only changes', () => {
+  const workflow = fs.readFileSync('.github/workflows/ci.yml', 'utf8');
+  expect(validateWorkflow(workflow)).toEqual([]);
+  expect(validateWorkflow(workflow.replace('npm run test:coverage', 'npm run test:coverage\n        continue-on-error: true'))).not.toEqual([]);
+  expect(validateWorkflow(workflow.replace('vitest run tests/report-print.browser.test.tsx', 'echo skip'))).not.toEqual([]);
+  expect(validateWorkflow(workflow.replace('npm run test:restore', 'npm test'))).not.toEqual([]);
+  expect(validateWorkflow(workflow.replace('npm run test:integration', 'npm run test:integration\n        if: false'))).not.toEqual([]);
 });
 
 const roots: string[] = [];
@@ -171,4 +174,37 @@ it('requires both configured loopback Emulators and rejects non-demo projects', 
   expect(() => requireLocalEmulators(env)).not.toThrow();
   expect(() => requireLocalEmulators({ ...env, FIRESTORE_EMULATOR_HOST: 'production.example:8080' })).toThrow('local demo');
   expect(() => requireLocalEmulators({ ...env, GCLOUD_PROJECT: 'production-project' })).toThrow('demo-shark-empti');
+});
+
+it('distinguishes runtime cycles and transitive client imports from erased types and lazy back edges', () => {
+  const graph = architectureGraph();
+  function moduleSource(file: string, body: string) {
+    const source = ts.createSourceFile(file, body, ts.ScriptTarget.Latest);
+    graph.add(file, source);
+    function visit(node: ts.Node) {
+      if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) graph.edge(file, node, node.moduleSpecifier);
+      if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) graph.edge(file, node, node.arguments[0]);
+      ts.forEachChild(node, visit);
+    }
+    visit(source);
+  }
+  moduleSource('src/components/view.tsx', "'use client'; import type { X } from '@/lib/secret'; import '@/lib/shared';");
+  moduleSource('src/lib/shared.ts', "import { type X } from './secret'; import('./lazy');");
+  moduleSource('src/lib/lazy.ts', "export * from './shared';");
+  moduleSource('src/lib/secret.ts', "import 'server-only';");
+  moduleSource('src/app/layout.tsx', "import { cookies } from 'next/headers'; import '@/components/view';");
+  expect(graph.check()).toEqual([]);
+  moduleSource('src/hooks/bad-client.ts', "'use client'; import '@/lib/request.js';");
+  moduleSource('src/lib/request.ts', "import { headers } from 'next/headers';");
+  moduleSource('src/lib/lazy.ts', "export * from './secret';");
+  moduleSource('src/lib/domain.ts', "import '@/components/view';");
+  moduleSource('src/lib/a.ts', "import './b';");
+  moduleSource('src/lib/b.ts', "export * from './a';");
+  moduleSource('src/app/api/bad/route.ts', "import '@/components/view';");
+  const issues = graph.check().join('\n');
+  expect(issues).toContain('Invalid client import: src/hooks/bad-client.ts -> src/lib/request.ts');
+  expect(issues).toContain('Runtime cycle: src/lib/a.ts -> src/lib/b.ts -> src/lib/a.ts');
+  expect(issues).toContain('Invalid dependency direction: src/lib/domain.ts');
+  expect(issues).toContain('Invalid client import: src/components/view.tsx -> src/lib/shared.ts -> src/lib/lazy.ts -> src/lib/secret.ts');
+  expect(issues).toContain('Invalid server import: src/app/api/bad/route.ts');
 });

@@ -1009,6 +1009,7 @@
       "_serviceState"
     ],
     "transport": "QStash signed ID/environment messages; durable Firestore outbox, deletion-first redispatch, transactional expiry and credit checks, per-job/global leases and checkpoints",
+    "keyRotation": "New artifacts use the active encryption key. New receipts use an independent signing key when configured. One previous key per purpose supports artifact reads and digest-matched receipt replay, including legacy shared-key receipts.",
     "storage": "Private per-environment B2 bucket; gzip plus AES-256-GCM, filename AAD and SHA-256 integrity; 7 GB production / 1 GB staging internal ceilings",
     "retention": "AI access rejects expired records; RETENTION_ENABLED admits an hourly sweep independent of B2/account jobs. Recheck up to 200 ordinary candidates under lease in rotating batches of 25, starting batches for up to 10 seconds; no native TTL",
     "export": "Full attributable catalog plus discovered private descendants; live paged reads; processing at most seven days, owner download access 24 hours after ready, processing object fallback expiry eight days; failed processing remains visible 24 hours; manifest declares lifetime and status gives authoritative deadline; legacy unattributable receipts excluded pending retention",

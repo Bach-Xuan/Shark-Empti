@@ -1,3 +1,4 @@
+import { defineRequest } from '../request-builder';
 import 'server-only';
 
 /**
@@ -28,7 +29,6 @@ ${QUIZ_SCOPE_RULE}
 Accept clear interdisciplinary or advanced objectives. The generator may supply example values and formulas. Missing optional fields alone are fine.
 For a non-academic topic or clear subject conflict, return isValid=false and a brief reason with a useful correction. Only ask one focused question in reason when unresolved ambiguity changes the task, including a required missing source. Do not generate questions here.`;
 
-export function buildAcademicValidationRequest(input: AcademicValidationInput) {
-  const data = AcademicValidationInputSchema.parse(input);
+export const buildAcademicValidationRequest = defineRequest('academic-validation', AcademicValidationInputSchema, AcademicValidationOutputSchema, data => {
   return { system: SYSTEM_PROMPT, prompt: JSON.stringify(data) };
-}
+});
