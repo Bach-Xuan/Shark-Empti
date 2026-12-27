@@ -32,6 +32,32 @@ interface AiChatbotProps {
   trigger: { message: string, timestamp: number } | null;
 }
 
+const ChatTranscript = React.memo(function ChatTranscript({ intro, messages }: { intro: string; messages: ChatMessage[] }) {
+  const transcript: ChatMessage[] = [{ role: 'model', message: intro }, ...messages];
+  return transcript.map((m, i) => (
+    <div key={i} className={cn("flex items-end gap-2", m.role === 'user' ? 'flex-row-reverse' : 'flex-row')}>
+      <div className={cn(
+        "w-6 h-6 rounded-full flex items-center justify-center shrink-0 border-2",
+        m.role === 'user' ? 'bg-primary border-primary/20' : 'bg-muted border-border'
+      )}>
+        {m.role === 'user' ? <User className="w-3 h-3 text-primary" /> : <Sparkles className="w-3 h-3 text-primary" />}
+      </div>
+      <div className={cn(
+        "max-w-[85%] p-3 md:p-4 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold leading-relaxed shadow-duo border-[2px] md:border-[3px] transition-all",
+        m.role === 'user'
+          ? 'bg-primary text-primary-foreground border-primary/20 rounded-br-none'
+          : 'bg-card text-foreground border-border rounded-bl-none'
+      )}>
+        <LatexText text={m.message} />
+      </div>
+    </div>
+  ));
+});
+
+function newConversation() {
+  return { exchanges: [] as ChatMessage[], recentStart: 0, byteLengths: new WeakMap<object, number>() };
+}
+
 export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiChatbotProps) {
   const aiRequest = useAiRequestScope();
   const [isOpen, setIsOpen] = useState(false);
@@ -41,20 +67,18 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
   const scrollRef = useRef<HTMLDivElement>(null);
   const externalHandlerRef = useRef<((message: string) => Promise<void>) | null>(null);
   const generation = useRef(0);
-  const conversation = useRef({ exchanges: [] as ChatMessage[], recentStart: 0 });
+  const conversation = useRef<ReturnType<typeof newConversation> | null>(null);
   const requestPending = useRef(false);
   useLayoutEffect(() => {
     const lifecycle = generation;
     lifecycle.current++;
-    conversation.current = { exchanges: [], recentStart: 0 };
+    conversation.current = newConversation();
     requestPending.current = false;
     setMessages([]);
     setInput('');
     setIsTyping(false);
     return () => { lifecycle.current++; aiRequest.cancel(); };
   }, [sessionId, aiRequest]);
-
-  const transcript: ChatMessage[] = [{ role: 'model', message: t.botIntro }, ...messages];
 
   /**
    * Onboarding: Auto-open on first visit
@@ -78,38 +102,43 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
     }
   }, [messages, isTyping, t.botIntro]);
 
+  const { summary, questions } = React.useMemo(() => {
+    const analysis = results?.analysis;
+
+    const errorAnalysis: Record<string, number> = Object.create(null);
+    let correctAnswers = 0;
+    const questions = (results?.quizResults ?? []).map((item, index) => {
+      const category = mistakeLabel(item, index, analysis);
+      if (category) errorAnalysis[category] = (errorAnalysis[category] ?? 0) + 1;
+      if (item.isCorrect) correctAnswers++;
+      return {
+        questionText: item.question,
+        userAnswer: item.userAnswer,
+        correctAnswer: item.correct,
+        isCorrect: item.isCorrect,
+        explanation: item.explanation,
+        errorCategory: category ?? undefined
+      };
+    });
+    const summary = {
+      totalQuestions: questions.length,
+      correctAnswers,
+      incorrectAnswers: questions.length - correctAnswers,
+      ...(analysis?.cognitiveMetrics ? { cognitiveMetrics: analysis.cognitiveMetrics } : {}),
+      ...(analysis?.skillEvidence ? { skillEvidence: analysis.skillEvidence } : {}),
+      errorAnalysis
+    };
+
+    return { summary, questions };
+  }, [results]);
+
   const fetchAiResponse = useCallback(async (userMsg: string) => {
-    if (requestPending.current) return;
+    const session = conversation.current;
+    if (requestPending.current || !session) return;
     requestPending.current = true;
     const requestGeneration = generation.current;
     setIsTyping(true);
     try {
-      const analysis = results?.analysis;
-
-      const errorAnalysis: Record<string, number> = Object.create(null);
-      results?.quizResults.forEach((item, index) => {
-        const category = mistakeLabel(item, index, analysis);
-        if (category) errorAnalysis[category] = (errorAnalysis[category] ?? 0) + 1;
-      });
-      const summary = {
-        totalQuestions: results?.quizResults?.length || 0,
-        correctAnswers: results?.quizResults?.filter(r => r.isCorrect).length || 0,
-        incorrectAnswers: results?.quizResults?.filter(r => !r.isCorrect).length || 0,
-        ...(analysis?.cognitiveMetrics ? { cognitiveMetrics: analysis.cognitiveMetrics } : {}),
-        ...(analysis?.skillEvidence ? { skillEvidence: analysis.skillEvidence } : {}),
-        errorAnalysis
-      };
-
-      const questions = results?.quizResults?.map((r, index) => ({
-        questionText: r.question,
-        userAnswer: r.userAnswer,
-        correctAnswer: r.correct,
-        isCorrect: r.isCorrect,
-        explanation: r.explanation,
-        errorCategory: mistakeLabel(r, index, analysis) ?? undefined
-      })) || [];
-
-      const session = conversation.current;
       const context = fitCoachingContext({
         userMessage: userMsg,
         preferredLanguage: lang as 'en' | 'vi',
@@ -117,7 +146,7 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
         quizSummary: summary,
         quizQuestions: questions,
         chatHistory: session.exchanges,
-      }, session.recentStart);
+      }, session.recentStart, session.byteLengths);
       if (!context) {
         showErrorToast(createAppError('APP-PAYLOAD-TOO-LARGE', ''), lang as 'en' | 'vi');
         return;
@@ -151,7 +180,7 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
     } finally {
       if (requestGeneration === generation.current) { requestPending.current = false; setIsTyping(false); }
     }
-  }, [results, lang, aiRequest]);
+  }, [summary, questions, lang, aiRequest]);
 
   const handleExternalMessage = useCallback(async (msg: string) => {
     if (isTyping || requestPending.current) return;
@@ -210,24 +239,7 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
 
           {/* Chat Messages */}
           <div ref={scrollRef} role="log" aria-label={uiMessage(lang, 'aichatbot.messages')} tabIndex={0} className="flex-1 min-h-0 overflow-y-auto p-4 md:p-5 space-y-4 md:space-y-6 bg-background/50 backdrop-blur-xs custom-scrollbar focus-visible:outline-2 focus-visible:outline-primary">
-            {transcript.map((m, i) => (
-              <div key={i} className={cn("flex items-end gap-2", m.role === 'user' ? 'flex-row-reverse' : 'flex-row')}>
-                <div className={cn(
-                  "w-6 h-6 rounded-full flex items-center justify-center shrink-0 border-2",
-                  m.role === 'user' ? 'bg-primary border-primary/20' : 'bg-muted border-border'
-                )}>
-                  {m.role === 'user' ? <User className="w-3 h-3 text-primary" /> : <Sparkles className="w-3 h-3 text-primary" />}
-                </div>
-                <div className={cn(
-                  "max-w-[85%] p-3 md:p-4 rounded-xl md:rounded-2xl text-xs md:text-sm font-bold leading-relaxed shadow-duo border-[2px] md:border-[3px] transition-all",
-                  m.role === 'user'
-                    ? 'bg-primary text-primary-foreground border-primary/20 rounded-br-none'
-                    : 'bg-card text-foreground border-border rounded-bl-none'
-                )}>
-                  <LatexText text={m.message} />
-                </div>
-              </div>
-            ))}
+            <ChatTranscript intro={t.botIntro} messages={messages} />
             {isTyping && (
               <div className="flex justify-start items-end gap-2">
                 <div className="w-6 h-6 rounded-full bg-muted flex items-center justify-center border-2 border-border">

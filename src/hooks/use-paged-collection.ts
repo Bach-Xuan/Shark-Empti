@@ -4,17 +4,18 @@ import { FirestorePermissionError } from '@/firebase/errors';
 import { getDocs,limit,onSnapshot,query,startAfter,type DocumentData,type Query,type QueryDocumentSnapshot } from 'firebase/firestore';
 import { useCallback,useEffect,useRef,useState } from 'react';
 export const PAGE_SIZE = 50;
-type PageOrder = 'createdAt' | 'mostLiked';
+type PageOrder = 'date' | 'createdAt' | 'mostLiked';
 
 // Compare raw ordering values, including Firestore timestamp nanoseconds. Two
 // identical ID lists alone cannot prove that a continuation cursor is valid.
 function pageIdentity(docs: QueryDocumentSnapshot<DocumentData>[], order: PageOrder) {
  const keys = [];
  for (const doc of docs) {
-  const created = doc.get('createdAt');
+  const created = doc.get(order === 'date' ? 'date' : 'createdAt');
   const likes = order === 'mostLiked' ? doc.get('likesCount') : 0;
   // A malformed sort value must never preserve an unverified cursor.
   if (!Number.isFinite(likes)) return;
+  if (order === 'date' && (!Number.isInteger(created?.seconds) || !Number.isInteger(created?.nanoseconds) || created.nanoseconds < 0 || created.nanoseconds >= 1e9)) return;
   if (created === null || typeof created === 'string' || Number.isFinite(created)) {
    keys.push([doc.id, likes, created]);
   } else if (Number.isInteger(created?.seconds) && Number.isInteger(created?.nanoseconds)) {
@@ -28,6 +29,7 @@ function pageIdentity(docs: QueryDocumentSnapshot<DocumentData>[], order: PageOr
 export function usePagedCollection<T>(source: Query<DocumentData> | null, read: (id: string, data: DocumentData) => T | null, order?: PageOrder) {
  const reader = useRef(read);
  useEffect(() => { reader.current = read; }, [read]);
+ const currentSource = useRef(source);
  const epoch = useRef(0), busy = useRef(false);
  const seenIds = useRef(new Set<string>());
  const cursor = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
@@ -35,6 +37,7 @@ export function usePagedCollection<T>(source: Query<DocumentData> | null, read: 
  const [activeSource, setActiveSource] = useState(source);
  const [loading, setLoading] = useState(Boolean(source)), [hasMore, setHasMore] = useState(false);
  const [error, setError] = useState<FirestorePermissionError | null>(null);
+ const [pageError, setPageError] = useState<FirestorePermissionError | null>(null);
  const [retryEpoch, setRetryEpoch] = useState(0);
  const [invalidRecords, setInvalidRecords] = useState(0);
  const report = useCallback((cause: unknown) => {
@@ -52,7 +55,9 @@ export function usePagedCollection<T>(source: Query<DocumentData> | null, read: 
  useEffect(() => {
   const lifecycle = epoch;
   const generation = ++lifecycle.current;
+  currentSource.current = source;
   setActiveSource(source);
+  setPageError(null);
   busy.current = false; cursor.current = null; seenIds.current.clear(); setItems([]); setHasMore(false); setLoading(!!source); setError(null); setInvalidRecords(0);
   if (!source) return;
   let head: { identity: string; valid: number; invalid: number } | undefined;
@@ -62,48 +67,66 @@ export function usePagedCollection<T>(source: Query<DocumentData> | null, read: 
   const unsubscribe = onSnapshot(query(source, limit(PAGE_SIZE)), snapshot => {
    clearTimeout(timer);
    if (generation !== epoch.current) return;
-   const items = decode(snapshot.docs);
+   // The Firestore docs getter materializes the entire page on each access.
+   const docs = snapshot.docs;
+   const items = decode(docs);
    const invalid = snapshot.size - items.length;
    const previous = head;
-   const identity = order ? pageIdentity(snapshot.docs, order) : undefined;
+   const identity = order ? pageIdentity(docs, order) : undefined;
    head = identity === undefined ? undefined : { identity, valid: items.length, invalid };
    setError(null);
    if (previous && previous.identity === identity && cursor.current) {
-    setItems(all => [...items, ...all.slice(previous.valid)]);
+    setItems(all => all.length === previous.valid ? items : [...items, ...all.slice(previous.valid)]);
     setInvalidRecords(count => count - previous.invalid + invalid);
     return;
    }
-   cursor.current = snapshot.docs[snapshot.docs.length - 1] ?? null;
-   seenIds.current = new Set(snapshot.docs.map(doc => doc.id));
+   setPageError(null);
+   cursor.current = docs[docs.length - 1] ?? null;
+   seenIds.current = new Set(docs.map(doc => doc.id));
    busy.current = false;
    setItems(items);
    setInvalidRecords(invalid);
    setHasMore(snapshot.size === PAGE_SIZE);
    setLoading(false);
-  }, cause => { clearTimeout(timer); if (generation === epoch.current) { setError(report(cause)); setItems([]); setHasMore(false); cursor.current = null; setLoading(false); } });
+  }, cause => { clearTimeout(timer); if (generation === epoch.current) { setPageError(null); setError(report(cause)); setItems([]); setHasMore(false); cursor.current = null; setLoading(false); setInvalidRecords(0); } });
   return () => { clearTimeout(timer); lifecycle.current++; unsubscribe(); };
  }, [source, order, decode, report, retryEpoch]);
  const retry = useCallback(() => setRetryEpoch(value => value + 1), []);
  const loadMore = useCallback(async () => {
-  if (!source || !cursor.current || busy.current || !hasMore) return;
+  if (!source || currentSource.current !== source || !cursor.current || busy.current || !hasMore) return;
   const generation = epoch.current, anchor = cursor.current, seen = seenIds.current;
-  busy.current = true; setLoading(true);
+  busy.current = true; setLoading(true); setPageError(null);
   try {
    let timer: ReturnType<typeof setTimeout> | undefined;
    const snapshot = await Promise.race([getDocs(query(source, startAfter(anchor), limit(PAGE_SIZE))), new Promise<never>((_, reject) => { timer = setTimeout(() => reject({ code: 'deadline-exceeded' }), 15000); })]).finally(() => clearTimeout(timer));
    // Ignore continuations invalidated by a source, membership or sort-key change.
    if (generation !== epoch.current || seen !== seenIds.current || cursor.current !== anchor) return;
-   cursor.current = snapshot.docs[snapshot.docs.length - 1] ?? anchor;
-   const unseen = snapshot.docs.filter(doc => !seenIds.current.has(doc.id));
+   const docs = snapshot.docs;
+   cursor.current = docs[docs.length - 1] ?? anchor;
+   const unseen = docs.filter(doc => !seenIds.current.has(doc.id));
    unseen.forEach(doc => seenIds.current.add(doc.id));
    const additions = decode(unseen);
    setInvalidRecords(previous => previous + unseen.length - additions.length);
-   setItems(previous => [...previous, ...additions]);
+   if (additions.length) setItems(previous => previous.concat(additions));
    setHasMore(snapshot.size === PAGE_SIZE);
-  } catch (cause) { if (generation === epoch.current && seen === seenIds.current && cursor.current === anchor) { setError(report(cause)); setItems([]); cursor.current = null; setHasMore(false); } }
+  } catch (cause) {
+   if (generation !== epoch.current || seen !== seenIds.current || cursor.current !== anchor) return;
+   const problem = report(cause);
+   if (problem.code === 'FIRESTORE-TIMEOUT' || problem.code === 'FIRESTORE-UNAVAILABLE') {
+    setPageError(problem);
+   } else {
+    // Access failures and invalid queries invalidate the entire page chain.
+    cursor.current = null;
+    seen.clear();
+    setError(problem);
+    setItems([]);
+    setHasMore(false);
+    setInvalidRecords(0);
+   }
+  }
   finally { if (generation === epoch.current && seen === seenIds.current) { busy.current = false; setLoading(false); } }
  }, [source, hasMore, decode, report]);
  // A newly enabled reader must not briefly expose the previous query's empty state or rows.
  if (activeSource !== source) return { items: [], loading: Boolean(source), hasMore: false, loadMore, error: null, retry, invalidRecords: 0 };
- return { items, loading, hasMore, loadMore, error, retry, invalidRecords };
+ return { items, loading, hasMore, loadMore, error, pageError, retry, invalidRecords };
 }

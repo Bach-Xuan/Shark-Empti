@@ -74,7 +74,7 @@ export async function enforceRequestBudget(uid: string, scope: BudgetScope, acce
 
 /** Check consent, maintenance and account locks with traffic admission in one transaction.
  * Business writes still recheck the barriers in their own transaction after parsing. */
-export async function admitTraffic(request: Request, scope: 'community-traffic' | 'learning-traffic') {
+export async function admitTraffic(request: Request, scope: 'community-traffic' | 'learning-traffic' | 'ai-traffic') {
   const uid = await verifyRequestIdentity(request);
   await enforceRequestBudget(uid, scope);
   return uid;

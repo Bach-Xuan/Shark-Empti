@@ -1,5 +1,5 @@
 import { readProgress } from './draft-progress';
-import { expect, test } from './fixtures';
+import { expect, reloadWithConfirmation, test } from './fixtures';
 import { signInDemoUid } from './auth';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
@@ -42,8 +42,7 @@ for (const mode of ['flashcards', 'practice'] as const) {
     await expect.poll(async () => (await progress())?.index).toBe(1);
     const before = await progress();
     const paidCreates = creations.length;
-    page.once('dialog', dialog => dialog.accept());
-    await page.reload();
+    await reloadWithConfirmation(page);
     await open();
     await expect(page.getByText('Progress restored in this tab.', { exact: true })).toBeVisible();
     const restored = await progress();

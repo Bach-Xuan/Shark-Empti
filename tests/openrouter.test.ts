@@ -120,3 +120,13 @@ describe('single-attempt OpenRouter adapter', () => {
     expect(classifyAiFailure({ kind: 'provider', code: 'AI-PROVIDER-429', httpStatus: 429, retryAfterMs: NaN })).toEqual({ decision: 'terminal' });
   });
 });
+
+it('reports optional usage without requiring it or mixing it into the answer', async () => {
+  const usage = { prompt_tokens: 1024, prompt_tokens_details: { cached_tokens: 1024 }, cost: 0.01 };
+  const onUsage = vi.fn();
+  vi.stubGlobal('fetch', vi.fn(async () => response({ usage, choices: [{ message: { content: '{"answer":"yes"}' } }] })));
+  const result = await requestStructuredOnce({ operation: 'academic-validation', system: 'Teach clearly.', prompt: 'Question',
+    schema, signal: new AbortController().signal, onUsage });
+  expect(onUsage).toHaveBeenCalledWith(usage);
+  expect(result).toEqual({ ok: true, data: { answer: 'yes' } });
+});

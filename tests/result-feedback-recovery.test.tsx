@@ -39,3 +39,22 @@ it('retries persistence of recovered feedback without requesting another generat
   expect(mocks.feedback).toHaveBeenCalledTimes(1);
   await waitFor(() => expect(screen.queryByRole('button', { name: uiMessage('en', 'resultview.retry') })).toBeNull());
 });
+
+it('keeps one analysis in flight when the save callback changes for the same result', async () => {
+  const { analysis: _previous, ...results } = history;
+  void _previous;
+  const feedback = { ...analysis, topicEn: 'Addition', topicVi: 'Phép cộng' };
+  let finish!: () => void;
+  mocks.feedback.mockImplementationOnce(() => new Promise(resolve => {
+    finish = () => resolve({ ok: true, data: feedback });
+  }));
+  const first = vi.fn(), latest = vi.fn().mockResolvedValue(true);
+  const props = { t: translations.en, lang: 'en' as const, results,
+    onRetakeNew: vi.fn(), onRetakeSame: vi.fn(), onViewDashboard: vi.fn() };
+  const view = render(<ResultView {...props} onRecoverAnalysis={first} />);
+  view.rerender(<ResultView {...props} onRecoverAnalysis={latest} />);
+  expect(mocks.feedback).toHaveBeenCalledOnce();
+  finish();
+  await waitFor(() => expect(latest).toHaveBeenCalledWith(feedback));
+  expect(first).not.toHaveBeenCalled();
+});

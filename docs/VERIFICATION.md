@@ -47,13 +47,13 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | D13 | Require authenticated key verification and distinguish it from model listing. | [openrouter-health](../tests/openrouter-health.test.ts) |
 | D14 | Keep an early draft while authentication resolves and isolate the next owner. | [forum-draft](../tests/forum-draft.test.tsx) |
 | D15 | Compute elapsed time from the server session. | [community](../tests/integration/community.test.ts) · [arena-scoring](../tests/arena-scoring.test.ts) |
-| D16 | Apply duration tie-breaking before taking the leading ranks. | [leaderboard query](../src/lib/arena-leaderboard.ts) · [firestore.indexes.json](../firestore.indexes.json) |
+| D16 | Apply duration tie-breaking before taking the leading ranks. | [Tied scores](../tests/firebase.rules.test.ts) · [leaderboard query](../src/lib/arena-leaderboard.ts) · [firestore.indexes.json](../firestore.indexes.json) |
 | D17 | Describe the first eligible non-author bonus consistently in both languages. | [Arena copy](../src/lib/i18n/ui.ts) · [api](../tests/integration/api.test.ts) |
 | D18 | Merge concurrent day entries without replacing the activity map. | [user-activity](../tests/user-activity.test.tsx) |
 | D19 | Associate failure stages with incident identifiers and public error envelopes. | [ai-attempt-route](../tests/ai-attempt-route.test.ts) · [server-api](../tests/server-api.test.ts) |
 | D20 | Limit canonical entries and discovery links to approved public pages. | [discovery](../tests/discovery.test.ts) |
 | D21 | Provide localized recovery navigation and a usable focus path. | [recovery-page](../tests/e2e/recovery-page.spec.ts) |
-| D22 | Check accessible avatar names in the rendered profile. | [page.tsx](../src/app/profile/page.tsx) |
+| D22 | Inspect both avatar wrappers and check the rendered owner name in English and Vietnamese, including the initials fallback. | [Profile](../src/app/profile/page.tsx) · [browser](../tests/e2e/platform-accessibility.spec.ts) |
 | D23 | Deny non-owner access to private profile fields. | [firebase.rules](../tests/firebase.rules.test.ts) · [community-privacy](../tests/integration/community-privacy.test.ts) |
 | D24 | Withhold answer keys and replay a graded submission without granting another reward. | [api](../tests/integration/api.test.ts) · [firebase.rules](../tests/firebase.rules.test.ts) |
 | D25 | Prevent direct removal of protected balances and exercise managed deletion. | [firebase.rules](../tests/firebase.rules.test.ts) · [account-data](../tests/integration/account-data.test.ts) |
@@ -96,7 +96,7 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | D62 | Check indexed labels, derived totals and timeouts. Do not infer a category from legacy counts. | [learning-contracts.test.ts](../tests/learning-contracts.test.ts) · [mistakes.ts](../src/lib/mistakes.ts) |
 | D63 | Reject a wrong fixed level or a section over 200 characters. Check Mixed distribution separately. | [ai-flows.test.ts](../tests/ai-flows.test.ts) · [question-schema.ts](../src/ai/question-schema.ts) |
 | D64 | Reject invalid choices, reversed verdicts and inconsistent practice scores. | [learning-contracts.test.ts](../tests/learning-contracts.test.ts) · [learning-records.ts](../src/lib/learning-records.ts) |
-| D65 | Reject unsupported labels and inconsistent observation or reduction counts. | [learning-contracts.test.ts](../tests/learning-contracts.test.ts) · [analysis-schema.ts](../src/lib/analysis-schema.ts) |
+| D65 | Reject unsupported labels and inconsistent observation or reduction counts. | [Observation thresholds](../tests/ai-flows.test.ts) · [learning-contracts.test.ts](../tests/learning-contracts.test.ts) · [analysis-schema.ts](../src/lib/analysis-schema.ts) |
 | D66 | Interrupt a write and remount in the same tab. Retry the original ID and payload without regenerating. | [playground.test.tsx](../tests/playground.test.tsx) · [flashcard-game.tsx](../src/components/playground/flashcard-game.tsx) |
 | D67 | Check history without analysis, original labels and known subject fallbacks. | [playground.test.tsx](../tests/playground.test.tsx) · [learning-contracts.test.ts](../tests/learning-contracts.test.ts) |
 | D68 | Reverse input order and repeat a label across attempts. Keep the newest distinct insights. | [learning-contracts.test.ts](../tests/learning-contracts.test.ts) · [stats-utils.ts](../src/lib/stats-utils.ts) |
@@ -123,6 +123,7 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | D89 | Verify `parse5` 8.1.1 in the development dependency tree, retain unrelated parser versions and run the advisory gate and component suite after a clean install. | [Lockfile](../package-lock.json) and [dependency audit](../scripts/dependency-audit.mjs) |
 | D90 | Place transient notices after the Forum toolbar and post actions. Finish loading reactions between press and release, then open the composer or return to the list. | [Component regression](../tests/forum-edit.test.tsx) and [browser publication](../tests/e2e/audit-fixes.spec.ts) |
 | D91 | Verify `es-toolkit` 1.54.0 and `hono` 4.13.28 against their parent ranges. Check registry evidence, chart rendering and the local Emulator suites. | [Lockfile](../package-lock.json) and [dependency audit](../scripts/dependency-audit.mjs) |
+| D92 | Simulate a stalled read and an outage after two pages. Retry the same cursor. Discard rows after denial or owner change. | [Continuation and denial](../tests/paged-collection.test.tsx) |
 
 ## CODE QUALITY
 
@@ -182,6 +183,12 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | P28 | Admit eight concurrent owners, verify identifier-free timing and retry fields, then simulate an SDK abort and confirm the original error propagates. | [Admission](../tests/admission-transaction.test.ts) · [Emulator](../tests/integration/account-jobs.test.ts) |
 | P29 | Advance both timer modes. Keep the parent idle between actions, submit once at expiry and retry a failed save with the same results. | [Clock](../src/components/quiz-clock.tsx) · [quiz lifecycle](../tests/quiz-lifecycle.test.tsx) |
 | P30 | Preserve each occurrence and display mode. Reuse identical markup only within the current render and bound retained entries and text size. | [Math text](../src/components/math-text.tsx) · [rendering tests](../tests/remediation-contracts.test.tsx) |
+| P31 | Count the create and attempt transactions. Verify quota, account locks, consent, recovery and rejection before provider work. | [AI admission](../tests/integration/ai-security.test.ts) · [consent](../tests/integration/service-consent.test.ts) |
+| P32 | Advance 26 empty phases in two deliveries. Stop for slow work, populated pages, completion or lease loss. Check durable deletion recovery separately. | [Batch boundaries](../tests/worker-batch.test.ts) · [account jobs](../tests/integration/account-jobs.test.ts) |
+| P33 | Keep all three pages on an unchanged ordered head. Change one nanosecond or the owner and verify invalidation. | [History pagination](../tests/history-pagination.test.tsx) |
+| P34 | Start a challenge. Check that both ranking subscriptions stop while the exam remains live. Resume Details with a new subscription. | [Arena lifecycle](../tests/arena-lifecycle.test.tsx) · [details](../tests/arena-detail.test.tsx) |
+| P35 | Check bounded expiry, eviction, owner and prompt changes, cancellation, error exclusion and one provider dispatch for equivalent concurrent validations. Verify that hits still require admission and a distinct lease. | [Reuse tests](../tests/validation-cache.test.ts) · [ledger](../tests/integration/ai-security.test.ts) |
+| P36 | Check message roles, exact byte fitting, quote recall, refreshed feedback and isolation across quiz sessions. | [Prompt tests](../tests/ai-flows.test.ts) · [session tests](../tests/coaching-chat.test.tsx) |
 
 ## VALIDATION GAPS
 
@@ -200,5 +207,7 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | V13 | Run English and Vietnamese as separate cases in every project. Preserve the same route scans, both themes and detection of transient reader timeouts. | [Platform accessibility](../tests/e2e/platform-accessibility.spec.ts) |
 | V14 | Switch the Quiz result to dark mode and wait for two consecutive frames without pending or running finite animations. Check all contrast targets including both retake buttons. | [Accessibility helper](../tests/e2e/accessibility.ts) and [theme regression](../tests/e2e/feedback-recovery.spec.ts) |
 | V15 | Assign a unique email to each new demo identity. Verify the first-use prompt, user-specific profile and consent checks across browser projects sharing the same Emulator. | [Identity fixture](../tests/e2e/auth.ts) and [account controls](../tests/e2e/account-controls.spec.ts) |
+| V16 | Pass optional usage with extra private fields, negative values and missing counts. Verify that only approved numeric fields reach the event and the answer remains unchanged. | [Adapter](../tests/openrouter.test.ts) · [event test](../tests/validation-cache.test.ts) |
+| V17 | Reload a saved Arena attempt and then reload after a lost submission response. Release each dialog listener even if the first navigation skips its prompt. Verify a single stored attempt. | [Scoped reload](../tests/e2e/fixtures.ts) · [Arena replay](../tests/e2e/app.spec.ts) · [Draft recovery](../tests/e2e/draft-recovery.spec.ts) · [Playground](../tests/e2e/playground-recovery.spec.ts) |
 | V09 | **Recovery time.** Reject reuse of the partial target with `APP-RESTORE-TARGET`. Measure from interruption through verified recovery on a fresh target. *The four-hour objective still needs a staging-scale run.* | [timing and exclusions](VALIDATION.md#v09-recovery-time) · [restore-recovery.ts](../scripts/restore-recovery.ts) · [account-jobs](../tests/integration/account-jobs.test.ts) |
 | V10 | **Native browsers.** Record sign-in, quiz persistence, report printing and physical camera release for each outstanding browser and device pair. Check Safari, Chrome and Firefox individually on both iOS and iPadOS. *A touch viewport alone cannot verify a mobile release.* | [target versions](VALIDATION.md#optimized-build-and-browser-matrix) · [minimum](../tests/browser-floors/minimum.spec.ts) · [app](../tests/e2e/app.spec.ts) |

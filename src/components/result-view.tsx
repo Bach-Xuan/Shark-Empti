@@ -43,14 +43,19 @@ export default function ResultView({ t, lang, results, onViewDashboard, onRetake
   const { toast } = useToast();
   const [analysisData, setAnalysisData] = useState<QuizAnalysis | null>(results.analysis || null);
   const [requestLanguage] = useState(lang);
-  const mounted = useRef(true);
+  // Changing the save callback must not start another paid analysis.
+  const recover = useRef(onRecoverAnalysis);
+  useEffect(() => { recover.current = onRecoverAnalysis; }, [onRecoverAnalysis]);
+  const pending = useRef<{ source: ResultViewProps['results']; signal: AbortSignal } | null>(null);
   const generatedFeedback = useRef<{ source: ResultViewProps['results']; value: PersonalizedQuizFeedbackOutput } | null>(null);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [isAnalyzing, setIsAnalyzing] = useState(!results.analysis);
   const [error, setError] = useState<boolean>(false);
   const [activeCopiedId, setActiveCopiedId] = useState<string | null>(null);
 
   const fetchAnalysis = useCallback(async () => {
+    if (pending.current?.source === results && !pending.current.signal.aborted) return;
+    const signal = aiRequest.start();
+    pending.current = { source: results, signal };
     setIsAnalyzing(true);
     setError(false);
     try {
@@ -59,8 +64,8 @@ export default function ResultView({ t, lang, results, onViewDashboard, onRetake
         const data = await personalizedQuizPerformanceFeedback({
           quizResults: results.quizResults,
           originalTopic: results.config.topic
-        }, { signal: aiRequest.start() });
-        if (!mounted.current) return;
+        }, { signal });
+        if (signal.aborted) return;
         if (!data.ok) {
           showErrorToast(data.error, requestLanguage);
           setError(true);
@@ -70,29 +75,37 @@ export default function ResultView({ t, lang, results, onViewDashboard, onRetake
         // A failed Firestore merge retries this result, without another provider call.
         generatedFeedback.current = { source: results, value: feedback };
       }
-      if (!isArena && !await onRecoverAnalysis?.(feedback)) {
-        if (mounted.current) {
+      if (!isArena && !await recover.current?.(feedback)) {
+        if (!signal.aborted) {
           setError(true);
           showUnexpectedErrorToast('APP-PERSISTENCE-UNAVAILABLE', '', {}, requestLanguage);
         }
         return;
       }
-      if (mounted.current) setAnalysisData(feedback);
+      if (!signal.aborted) setAnalysisData(feedback);
     } catch (e) {
+      if (signal.aborted) return;
       console.error("AI Performance Analysis failed", e);
-      if (!mounted.current) return;
       showErrorToast(getAiError(e), requestLanguage);
       setError(true);
     } finally {
-      if (mounted.current) setIsAnalyzing(false);
+      if (pending.current?.signal === signal) pending.current = null;
+      if (!signal.aborted) setIsAnalyzing(false);
     }
-  }, [results, requestLanguage, isArena, onRecoverAnalysis, aiRequest]);
+  }, [results, requestLanguage, isArena, aiRequest]);
 
   useEffect(() => {
-    if (!results.analysis) {
-      fetchAnalysis();
+    if (results.analysis) {
+      // Persisted feedback supersedes any pending recovery for the previous input.
+      aiRequest.cancel();
+      setAnalysisData(results.analysis);
+      setError(false);
+      setIsAnalyzing(false);
+      return;
     }
-  }, [results.analysis, fetchAnalysis]);
+    setAnalysisData(null);
+    void fetchAnalysis();
+  }, [results.analysis, fetchAnalysis, aiRequest]);
 
   // Determine current language analysis
   const currentAnalysis = analysisData?.[lang];

@@ -1,5 +1,5 @@
+import { validateOnce } from '@/ai/validation-cache';
 import { providerAvailability } from '@/ai/provider-availability';
-import { authenticatedUser } from '@/lib/server-api';
 import { requireDocumentId } from '@/lib/forum-deletion';
 import { buildAiRequest } from '@/ai/operation-registry';
 import { claimGeneration,finalizeGeneration } from '@/ai/generation-store';
@@ -8,7 +8,7 @@ import { classifyAiFailure } from '@/ai/error-classifier';
 import { protocolJson, aiApiFailure } from '@/ai/route-utils';
 import { recordAiEvent, type AiStage } from '@/ai/telemetry';
 import type { AiOperation } from '@/ai/protocol';
-import { enforceRequestBudget } from '@/lib/request-budget';
+import { admitTraffic } from '@/lib/request-budget';
 
 export const runtime = 'nodejs';
 type Context = { params: Promise<{ generationId: string }> };
@@ -21,11 +21,10 @@ export async function POST(request: Request, { params }: Context) {
     if (generationId) recordAiEvent({ generationId, operation, stage: value });
   };
   try {
-    const uid = await authenticatedUser(request);
+    const uid = await admitTraffic(request, 'ai-traffic');
     generationId = (await params).generationId;
     requireDocumentId(generationId);
     checkpoint('claim_started');
-    await enforceRequestBudget(uid, 'ai-traffic');
     const claim = await claimGeneration(generationId, uid);
     if (claim.kind === 'response') { checkpoint('claim_observed'); return protocolJson(claim.value); }
     operation = claim.record.operation;
@@ -33,9 +32,19 @@ export async function POST(request: Request, { params }: Context) {
     const built = buildAiRequest(claim.record.operation, claim.record.validatedInput);
     const startedAt = Date.now();
     stage = 'provider';
-    checkpoint('provider_dispatch');
-    const result = await requestStructuredOnce({ operation, ...built, signal: request.signal, checkpoint });
-    providerAvailability.record(result);
+    const dispatch = async (signal: AbortSignal) => {
+      checkpoint('provider_dispatch');
+      const result = await requestStructuredOnce({ operation: claim.record.operation, ...built, signal, checkpoint,
+        onUsage: usage => {
+          if (generationId) recordAiEvent({ generationId, operation, stage: 'provider_usage', usage });
+        },
+      });
+      providerAvailability.record(result);
+      return result;
+    };
+    const result = operation === 'academic-validation'
+      ? await validateOnce(uid, built, request.signal, dispatch, checkpoint)
+      : await dispatch(request.signal);
     const durationMs = Date.now() - startedAt;
     const outcome = result.ok ? { data: result.data } : { failure: result.failure, ...classifyAiFailure(result.failure) };
     if (!result.ok) checkpoint('provider_failed');

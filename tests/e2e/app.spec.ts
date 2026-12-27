@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { expect, reloadWithConfirmation, test } from './fixtures';
 import { publishForumFixture } from './community-fixtures';
 import { history as quizHistory } from '../fixtures/quiz';
 import { createDemoIdentity, signInDemo as signIn, signInDemoUid } from './auth';
@@ -122,8 +122,7 @@ test('Forum comment and Arena submission use real demo APIs', async ({ page, fau
   });
   await page.getByRole('button', { name: 'Start Challenge', exact: true }).click();
   await expect(page.getByRole('button', { name: '4', exact: true })).toBeVisible();
-  page.once('dialog', dialog => dialog.accept());
-  await page.reload();
+  await reloadWithConfirmation(page);
   await expect(page.getByText(/Resume the saved attempt/)).toBeVisible();
   await page.getByRole('button', { name: 'Start Challenge', exact: true }).click();
   await page.getByRole('button', { name: '4', exact: true }).click({ delay: 350 });
@@ -141,8 +140,7 @@ test('Forum comment and Arena submission use real demo APIs', async ({ page, fau
   });
   await page.getByRole('button', { name: /finish|results/i }).click();
   await expect(page.getByRole('alert').getByRole('button', { name: /retry/i })).toBeVisible();
-  page.once('dialog', dialog => dialog.accept());
-  await page.reload();
+  await reloadWithConfirmation(page);
   await page.getByRole('button', { name: 'Start Challenge', exact: true }).click();
   await expect(page.getByRole('heading', { name: /100%/ })).toBeVisible();
   expect(starts).toHaveLength(2);

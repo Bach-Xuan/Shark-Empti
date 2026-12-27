@@ -78,7 +78,7 @@ Firebase Auth provides the learner identity. The application bootstraps the prof
 | Flow | Durable record and recovery |
 |---|---|
 | **Learning writes** | A stable record ID and fingerprint let the client retry the same completed result after losing the response. A separate feedback update can attach analysis to a saved quiz. |
-| **AI generation** | The owner-bound ledger records claims, results and retry decisions. One eligible attempt makes one provider call. After losing an attempt response, the browser checks the ledger before claiming again. |
+| **AI generation** | The owner-bound ledger records claims, results and retry decisions. An eligible attempt makes at most one provider call. Only equivalent academic validations for the same owner may share work within a server process. After losing an attempt response, the browser checks the ledger before claiming again. |
 | **Account export or deletion** | Firestore stores the job, lease and progress cursor. QStash delivers work, and the signed maintenance schedule resumes due jobs. Deletion admission locks writes. The worker processes private data and attributable contributions, then removes Auth. The independent receipt endpoint exposes limited status. |
 | **Backup and restore** | The worker reads the inventory in adaptive batches and checkpoints only consumed paths before continuing. It writes encrypted parts to private B2. Operators restore into a separate target and reconcile deletion history before promotion. Firestore-only retention can run with signed queue configuration independently of account jobs and B2. |
 

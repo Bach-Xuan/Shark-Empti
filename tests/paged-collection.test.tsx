@@ -1,4 +1,5 @@
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { PageControls } from '@/components/page-controls';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Query } from 'firebase/firestore';
 import { usePagedCollection, PAGE_SIZE } from '@/hooks/use-paged-collection';
@@ -100,8 +101,15 @@ it('ends an unresponsive continuation with a recoverable error rather than an em
  act(() => { pending = result.current.loadMore(); });
  await act(async () => { vi.advanceTimersByTime(20_000); await pending; });
  expect(result.current.loading).toBe(false);
- expect(result.current.error?.code).toBe('FIRESTORE-TIMEOUT');
- expect(result.current.hasMore).toBe(false);
+ expect(result.current.pageError?.code).toBe('FIRESTORE-TIMEOUT');
+ expect(result.current.error).toBeNull();
+ expect(result.current.items).toHaveLength(50);
+ expect(result.current.hasMore).toBe(true);
+ mocks.get.mockResolvedValueOnce(page(50, 1));
+ await act(() => result.current.loadMore());
+ expect(result.current.items).toHaveLength(51);
+ expect(result.current.pageError).toBeNull();
+ expect(mocks.callbacks).toHaveLength(1);
 });
 
 function ordered(value: number, likesCount = 1, nanos = 0) {
@@ -162,4 +170,62 @@ it('invalidates the tail for changed membership or unsafe ordering values', asyn
  await act(() => result.current.loadMore());
  act(() => mocks.callbacks[0]({ ...head, docs: head.docs.map(doc => ({ ...doc, get: () => BigInt(1) })) }));
  expect(result.current.items).toHaveLength(50);
+});
+
+it('retains a retriable tail across head edits and drops everything on denial', async () => {
+ const { result } = renderHook(() => usePagedCollection(source, (_, data) => data.value, 'createdAt'));
+ act(() => mocks.callbacks[0](ordered(0)));
+ mocks.get.mockResolvedValueOnce(page(50, 50)).mockRejectedValueOnce({ code: 'unavailable' }).mockRejectedValueOnce({ code: 'permission-denied' });
+ await act(() => result.current.loadMore());
+ await act(() => result.current.loadMore());
+ act(() => mocks.callbacks[0](ordered(42)));
+ expect(result.current.items).toHaveLength(100);
+ expect(result.current.pageError?.code).toBe('FIRESTORE-UNAVAILABLE');
+ await act(() => result.current.loadMore());
+ expect(mocks.get.mock.calls[2][0][1]).toBe(mocks.get.mock.calls[1][0][1]);
+ expect(result.current.items).toEqual([]);
+ expect(result.current.error?.code).toBe('FIRESTORE-PERMISSION-DENIED');
+ expect(result.current.hasMore).toBe(false);
+});
+
+it('rejects an old load callback even after the next owner receives a full first page', async () => {
+ const { result, rerender } = renderHook(({ query }) => usePagedCollection(query, id => id), { initialProps: { query: source } });
+ act(() => mocks.callbacks[0](page(0, PAGE_SIZE)));
+ const stale = result.current.loadMore;
+ rerender({ query: {} as Query });
+ act(() => mocks.callbacks[1](page(100, PAGE_SIZE)));
+ await act(() => stale());
+ expect(mocks.get).not.toHaveBeenCalled();
+ expect(result.current.items[0]).toBe('100');
+});
+
+it.each([['en', 'Retry'], ['vi', 'Thử lại']])('routes %s retry to the failed continuation while preserving the first page', async (lang, label) => {
+ function Reader() {
+  const state = usePagedCollection(source, id => id);
+  return <><output>{state.items.length}</output><PageControls {...state} lang={lang} /></>;
+ }
+ render(<Reader />);
+ act(() => mocks.callbacks[0](page(0, PAGE_SIZE)));
+ mocks.get.mockRejectedValueOnce({ code: 'unavailable' }).mockResolvedValueOnce(page(50, 1));
+ await act(async () => { fireEvent.click(screen.getByRole('button')); });
+ expect(screen.getByText('50')).toBeTruthy();
+ expect(screen.getByRole('alert')).toBeTruthy();
+ await act(async () => { fireEvent.click(screen.getByRole('button', { name: label })); });
+ expect(screen.getByText('51')).toBeTruthy();
+ expect(screen.queryByRole('alert')).toBeNull();
+ expect(mocks.callbacks).toHaveLength(1);
+});
+
+it('materializes each snapshot once and keeps the current rows when a page adds nothing', async () => {
+ const { result } = renderHook(() => usePagedCollection(source, id => id));
+ const head = vi.fn(() => page(0, PAGE_SIZE).docs);
+ act(() => mocks.callbacks[0]({ size: PAGE_SIZE, get docs() { return head(); } }));
+ const rows = result.current.items;
+ const tail = vi.fn(() => page(0, 1).docs);
+ mocks.get.mockResolvedValueOnce({ size: 1, get docs() { return tail(); } });
+ await act(async () => result.current.loadMore());
+ expect(head).toHaveBeenCalledOnce();
+ expect(tail).toHaveBeenCalledOnce();
+ expect(result.current.items).toBe(rows);
+ expect(result.current.hasMore).toBe(false);
 });

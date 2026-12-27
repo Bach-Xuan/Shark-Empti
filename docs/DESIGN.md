@@ -64,6 +64,8 @@ Rounded cards, thick borders and offset shadows give buttons and panels depth. U
 
 The root font is 16 px on small screens and 12.8 px from 1024 px wide. The main desktop container is capped at 80% of the viewport width. Size type and touch targets with their rendered dimensions in mind. Check narrow portrait screens, short landscape screens and long translated labels.
 
+Profile avatars use a localized image name on the wrapper so it remains available when a photo falls back to initials. The nested image has empty alternative text to avoid a second announcement.
+
 Keep navigation reachable while scrolling, constrain chat and Focus Shield panels within the viewport, and let long panel contents scroll. Dialogs need a readable title, an accessible close action, keyboard focus containment and focus return. Honour reduced-motion preferences for decorative animation and intentional scrolling.
 
 On a narrow Quiz result page, stack the retake buttons and keep each touch target at least 44 CSS pixels high. Allow either translation to wrap. Use equal-width flexible buttons once the actions form a row.

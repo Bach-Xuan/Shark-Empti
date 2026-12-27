@@ -1,11 +1,8 @@
 // @vitest-environment node
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from 'vitest';
 vi.mock('server-only', () => ({}));
-vi.mock('@/lib/request-budget', () => ({ enforceRequestBudget: vi.fn() }));
+vi.mock('@/lib/request-budget', () => ({ admitTraffic: vi.fn(async () => 'owner') }));
 const mocks = vi.hoisted(() => ({ claim: vi.fn(), finalize: vi.fn(), provider: vi.fn() }));
-vi.mock('@/lib/server-api', async importOriginal => ({
-  ...await importOriginal<typeof import('@/lib/server-api')>(), authenticatedUser: vi.fn(async () => 'owner'),
-}));
 vi.mock('@/ai/generation-store', () => ({ claimGeneration: mocks.claim, finalizeGeneration: mocks.finalize }));
 vi.mock('@/ai/openrouter', () => ({ requestStructuredOnce: mocks.provider }));
 import { POST } from '@/app/api/ai/generations/[generationId]/attempt/route';

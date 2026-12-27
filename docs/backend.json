@@ -801,6 +801,7 @@
       "provider": "OpenRouter chat/completions",
       "model": "openai/gpt-6-luna",
       "reasoning": { "effort": "medium", "exclude": true },
+      "validationReuse": { "scope": "process and owner after quota admission", "maxEntries": 128, "maxFlights": 128, "positiveTtlMs": 1800000, "retainFreeText": false },
       "operationLimits": {
         "generate-questions": { "maxSerializedInputBytes": 32768, "maxSectionCharacters": 200, "maxDifficultyCharacters": 100, "mixedTargetPercent": { "Recognition": 16, "Comprehension": 26, "Application": 36, "Advanced Application": 16, "Master": 6 }, "numericShortAnswersRequired": true, "maxKeyCharacters": 4, "decimalSeparators": [".", ","], "maxDecimalSeparators": 1, "signAndSeparatorCountTowardLimit": true, "integerPartRequired": true, "zeroRepresentation": "0", "minus": "optional once at the start", "minimum": -999, "maximum": 9999 },
         "generate-flashcards": { "maximumConsecutiveSameForm": 3, "providerOnlyField": "form", "storedCardFields": ["front", "back"] },
@@ -810,7 +811,7 @@
         "ai-coaching-chatbot": { "maxSerializedInputBytes": 131072, "encoding": "UTF-8 JSON" }
       },
       "validation": "Zod input/output validation plus operation-specific cross-field checks",
-      "state": "At most three server-ordered attempts; one OpenRouter request per attempt-route invocation; idempotent status recovery and explicit cancellation",
+      "state": "At most three server-ordered attempts; at most one OpenRouter request per attempt-route invocation; idempotent status recovery and explicit cancellation",
       "quota": "Two concurrent generations per user; 30 weighted attempts per 15-minute user window; global ceiling 300",
       "description": "Creation is gated by AI_GENERATION_PROTOCOL_ENABLED; deployment acceptance and operational evidence are tracked in the audit report."
     },
@@ -824,6 +825,7 @@
       "authority": "src/lib/jobs/types.ts, store.ts, queue.ts, worker.ts; owner API or exact raw-body QStash signature; minimal read-only deletion receipt",
       "admission": "Authenticated creation/list/status/download use account-traffic before private work; read controls retain consent/lock/maintenance exceptions. Receipt-only status validates a 43-character base64url HMAC before database work and charges account-receipt_global before the job lookup, without persisting a credential identifier or requiring Auth. Capacities/refill follow request-budget.ts; authentication/admission cost and edge protection remain separate.",
       "documentation": "ACCOUNT_OPERATIONS.md",
+      "workerBatch": { "standardSteps": 2, "emptyDeletionSteps": 20, "targetMs": 20000, "leasePerStep": true },
       "backupCheckpoint": { "maxPages": 12, "maxPaths": 100, "initialReadBatch": 10, "maxReadBatch": 25, "pendingBatchHint": "cursor.readBatch", "maxPendingCollections": 2000, "maxSuspendedTokens": 100, "maxSerializedBytes": 750000, "windowMs": 300000, "onConfirmedInterruption": "Fail an active snapshot and release only its own write barrier." },
       "deletionRecovery": "After the cause of failure is addressed, a recently authenticated owner can explicitly confirm the deletion again. The matching deletion lock and journal identify the existing checkpoint and receipt. A public receipt grants status access only.",
       "clientRecovery": "Serial read-only status polling: 12-second active/15-minute quota intervals; 30-second owner and 15-second public-receipt deadlines; four transient retries after 5/15/30/60 seconds, then pause. Hidden tabs suspend reads; online/visible focus can resume with a five-second minimum interval. Terminal/unavailable and permanent denial/protocol results stop automatic checks. Auth rejection may use a currently held minimal receipt; 429 does not use that fallback. File/request generations prevent stale replacement. No job mutation is replayed automatically.",

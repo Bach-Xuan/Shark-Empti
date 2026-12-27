@@ -60,7 +60,10 @@ ${LATEX_RULE}`;
 export const buildAiCoachingChatbotRequest = defineRequest('ai-coaching-chatbot', AiCoachingChatbotInputSchema, AiCoachingChatbotOutputSchema, data => {
   return {
     system: `${SYSTEM_PROMPT}\nRequested language: ${data.preferredLanguage}.`,
-    prompt: JSON.stringify({ userMessage: data.userMessage, quizSummary: data.quizSummary, quizQuestions: data.quizQuestions }),
-    messages: data.chatHistory?.map(message => ({ role: message.role === 'model' ? 'assistant' as const : 'user' as const, content: message.message })),
+    prompt: JSON.stringify({ userMessage: data.userMessage }),
+    messages: [
+      { role: 'user' as const, content: JSON.stringify({ quizSummary: data.quizSummary, quizQuestions: data.quizQuestions }) },
+      ...(data.chatHistory ?? []).map(message => ({ role: message.role === 'model' ? 'assistant' as const : 'user' as const, content: message.message })),
+    ],
   };
 });

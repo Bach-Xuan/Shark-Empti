@@ -2,7 +2,7 @@
 
 <strong>SHARK EMPTI · V2.2.0</strong>
 
-This register covers **170 findings**. **168 are resolved and 2 remain open.**
+This register covers **179 findings**. **177 are resolved and 2 remain open.**
 
 See the [product release criteria](PRD.md#release-gates), [system architecture](ARCHITECTURE.md), the [application flow guide](FLOW.md), [technical documentation](TECHNICAL_DOCUMENTATION.md), [validation guide](VALIDATION.md), [verification matrix](VERIFICATION.md), [account operations](ACCOUNT_OPERATIONS.md) and [interface design guide](DESIGN.md) for implementation and verification guidance.
 
@@ -14,11 +14,11 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 |---|---|---:|---:|
 | **M** | Major cross-system finding | 1 | 0 |
 | **F** | Initial audit finding | 14 | 0 |
-| **D** | Subsequent defect | 91 | 0 |
+| **D** | Subsequent defect | 92 | 0 |
 | **N** | Naming and readability | 4 | 0 |
 | **S** | Structure and consistency | 15 | 0 |
-| **P** | Performance opportunity | 30 | 0 |
-| **V** | Validation gap | 15 | **2** |
+| **P** | Performance opportunity | 36 | 0 |
+| **V** | Validation gap | 17 | **2** |
 
 ## UNRESOLVED FINDINGS
 
@@ -67,7 +67,7 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | D19 | AI finalization and API errors lacked stage-specific diagnostics and incident identifiers for tracing failures | Resolved | 18 November 2026 |
 | D20 | Public pages lacked consistent discovery metadata and private or user-generated routes lacked explicit indexing rules | Resolved | 18 November 2026 |
 | D21 | Unknown routes lacked accessible recovery navigation and consistent handling for nested missing pages | Resolved | 18 November 2026 |
-| D22 | **Profile avatar images** lacked localized alternative text for users of assistive technology | Resolved | 18 November 2026 |
+| D22 | **Profile avatars** lacked a localized accessible name for the photo and initials fallback, leaving screen readers without a consistent description in the owner and lookup views | Resolved | 27 December 2026 |
 | D23 | Looking up a known profile identifier could expose private email and unrecognized legacy fields | Resolved | 18 November 2026 |
 | D24 | Public Arena answer keys and repeat reward claims undermined server grading and one-time eligibility | Resolved | 18 November 2026 |
 | D25 | Deleting a profile could remove protected coin state while leaving private descendants or active AI requests behind | Resolved | 18 November 2026 |
@@ -137,6 +137,7 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | D89 | **Development HTML parsing** used `parse5` 8.0.1, affected by [GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84). The high-severity finding blocked CI under the existing dependency policy | Resolved | 22 December 2026 |
 | D90 | **Forum controls** could move between pointer press and release when a reaction notice appeared or cleared, preventing the post composer from opening | Resolved | 22 December 2026 |
 | D91 | **Locked dependencies** included `es-toolkit` 1.52.0 and `hono` 4.13.19. The [high-severity advisory](https://github.com/advisories/GHSA-mc5p-3gj7-h877) blocked CI and the [low-severity advisory](https://github.com/advisories/GHSA-fchq-xxfc-3c5m) affected development tooling | Resolved | 23 December 2026 |
+| D92 | **Load more** cleared all loaded rows and discarded the continuation cursor on a timeout or temporary Firestore outage, forcing the learner to repeat earlier reads. | Resolved | 27 December 2026 |
 | N01 | Inconsistent domain and file names made related modules harder to identify across features | Resolved | 18 November 2026 |
 | N02 | Shared types blurred the distinction between draft sessions, validated configurations and persisted operations | Resolved | 18 November 2026 |
 | N03 | Duplicated domain logic and insufficient unused-code checks obscured active implementation paths | Resolved | 18 November 2026 |
@@ -186,6 +187,12 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | P28 | **Traffic and AI admission** lacked transaction timing, callback retry counts and terminal abort classification for requests sharing global quota documents | Resolved | 21 December 2026 |
 | P29 | **Quiz timing** updated the full question view every second, repeating parent work even when the question and answer stayed unchanged | Resolved | 22 December 2026 |
 | P30 | **Math rendering** repeated the same KaTeX conversion for each occurrence of an identical formula within one text block | Resolved | 22 December 2026 |
+| P31 | **AI admission** read consent, account locks and maintenance twice before charging each create and attempt request, adding two transactions to a successful generation. | Resolved | 27 December 2026 |
+| P32 | **Account deletion** requeued after every two steps even when each phase found no records, wasting delivery credits for small inventories. | Resolved | 27 December 2026 |
+| P33 | **History** discarded loaded pages on a content-only first-page update, forcing Dashboard and report readers to fetch the same older sessions again. | Resolved | 27 December 2026 |
+| P34 | **Arena Details** kept public and owner ranking listeners active during a challenge and its result, reading updates for hidden controls. | Resolved | 27 December 2026 |
+| P35 | **Academic validation** dispatched equivalent concurrent requests and repeated positive checks for the same learner, even when a verified decision contained no free text. | Resolved | 27 December 2026 |
+| P36 | **Shark Guru** reconstructed the same quiz projection on every turn and placed stable evidence after changing chat history, limiting prefix reuse. | Resolved | 27 December 2026 |
 | V01 | **WebKit coverage** omitted Firestore transport behavior during authentication and persisted learning flows | Resolved | 18 November 2026 |
 | V02 | **Browser regression coverage** lacked a repeatable way to exercise desktop and touch layouts and check camera startup, permission denial and release. *Native device acceptance is tracked under V10* | Resolved | 18 November 2026 |
 | V03 | Local checks did not distinguish verified build settings from hosted CI, deployed headers and Firestore index readiness | Resolved | 18 November 2026 |
@@ -199,3 +206,5 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | V13 | **Accessibility checks** shared a single timeout across both languages and themes. A slow mobile WebKit run could exhaust it before completing the Vietnamese screens | Resolved | 23 December 2026 |
 | V14 | **Quiz results on mobile WebKit** could fail the dark-mode contrast check when a child colour transition continued after its parent finished, leaving the retake buttons in an intermediate state during measurement | Resolved | 23 December 2026 |
 | V15 | **Emulator sign-in** could reuse an email from an earlier test. A previously accepted account bypassed the consent prompt, causing a fresh-account test to time out before reaching the feature under review | Resolved | 23 December 2026 |
+| V16 | **AI telemetry** omitted provider-reported cache reads, writes and cost, preventing per-operation comparison of observed usage and local validation reuse. | Resolved | 27 December 2026 |
+| V17 | **Browser recovery tests** left a dialog handler registered when a reload skipped its prompt. Two handlers could then accept the next prompt and interrupt verification of a recovered Arena submission. | Resolved | 27 December 2026 |

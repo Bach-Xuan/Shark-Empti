@@ -5,7 +5,7 @@ export const DELETION_CUTOVER = '_serviceState/deletionCutover';
 
 export const JOB_LIMITS = {
   pageSize: 10, partBytes: 2_000_000, objectBytes: 10_000_000,
-  leaseMs: 60_000, stepMs: 20_000, stepsPerInvocation: 2, exportLifetimeMs: 24 * 60 * 60 * 1000,
+  leaseMs: 60_000, stepMs: 20_000, stepsPerInvocation: 20, exportLifetimeMs: 24 * 60 * 60 * 1000,
   exportProcessingMs: 7 * 24 * 60 * 60 * 1000,
   backupLifetimeMs: 7 * 24 * 60 * 60 * 1000, journalLifetimeMs: 30 * 24 * 60 * 60 * 1000,
   retries: 3, maintenanceDeletes: 100, retentionRecords: 200, retentionBatch: 25, retentionMs: 10_000,

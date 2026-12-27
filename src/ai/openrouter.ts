@@ -10,7 +10,7 @@ import { ProviderBodyLimitError, readProviderBody } from './provider-body';
 export type AiFailureKind = 'cancelled' | 'configuration' | 'provider' | 'timeout' | 'dns' | 'tls' | 'reset' | 'transport' | 'empty' | 'invalid_json' | 'invalid_schema' | 'response_too_large' | 'unknown';
 export type NormalizedAiFailure = { kind: AiFailureKind; code: string; httpStatus?: number; retryAfterMs?: number };
 export type SingleAttemptResult<T> = { ok: true; data: T; upstreamRequestId?: string } | { ok: false; failure: NormalizedAiFailure };
-type SingleAttemptRequest<T> = { operation: AiOperation; system: string; prompt: string; messages?: AiMessage[]; schema: z.ZodType<T>; signal: AbortSignal; checkpoint?: (stage: AiStage) => void };
+type SingleAttemptRequest<T> = { operation: AiOperation; system: string; prompt: string; messages?: AiMessage[]; schema: z.ZodType<T>; signal: AbortSignal; checkpoint?: (stage: AiStage) => void; onUsage?: (usage: unknown) => void };
 
 const providerEnvelope = z.object({
   id: z.string().optional(),
@@ -59,7 +59,7 @@ function providerFailure(status: number, headers: Headers): SingleAttemptResult<
 }
 
 /** Performs exactly one request to the server-selected model. */
-export async function requestStructuredOnce<T>({ system, prompt, schema, messages = [], signal: requestSignal, checkpoint }: SingleAttemptRequest<T>): Promise<SingleAttemptResult<T>> {
+export async function requestStructuredOnce<T>({ system, prompt, schema, messages = [], signal: requestSignal, checkpoint, onUsage }: SingleAttemptRequest<T>): Promise<SingleAttemptResult<T>> {
   const apiKey = process.env.OPENROUTER_API_KEY?.trim();
   const endpoint = apiKey ? endpointForEnvironment(apiKey) : null;
   if (!apiKey || !endpoint) return { ok: false, failure: { kind: 'configuration', code: 'AI-CONFIG-MISSING' } };
@@ -97,6 +97,7 @@ export async function requestStructuredOnce<T>({ system, prompt, schema, message
       : transportFailure(error, requestSignal, deadline) };
   }
   const envelope = providerEnvelope.safeParse(payload);
+  if (envelope.success && envelope.data.usage) onUsage?.(envelope.data.usage);
   const embedded = envelope.success ? envelope.data.error : undefined;
   if (embedded) {
     const status = Number(embedded.code) || 502;

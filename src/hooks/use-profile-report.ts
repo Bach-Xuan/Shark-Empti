@@ -30,10 +30,8 @@ export function useProfileReport(user: { uid: string } | null, t: TranslationSet
     setReportSearchQuery('');
   }, [user?.uid]);
 
-  const selectedRows = useMemo(() => {
-    const ids = new Set(selectedSessionIds);
-    return history.filter(row => row.id && ids.has(row.id));
-  }, [history, selectedSessionIds]);
+  const selectedIds = useMemo(() => new Set(selectedSessionIds), [selectedSessionIds]);
+  const selectedRows = useMemo(() => history.filter(row => row.id && selectedIds.has(row.id)), [history, selectedIds]);
   const reportStats = useMemo(() => preview ? calculateDashboardStats(preview.rows, t, lang) : null, [preview, t, lang]);
 
   const openSelection = () => {
@@ -78,7 +76,7 @@ export function useProfileReport(user: { uid: string } | null, t: TranslationSet
 
   return {
     historyPage, isReportSelectOpen, isReportViewOpen, openSelection, closeReport, generateReport, selectedCount: selectedRows.length,
-    selectedSessionIds, setSelectedSessionIds, roadmapStatus, reportSearchQuery, setReportSearchQuery,
+    selectedSessionIds, isSelected: (id: string) => selectedIds.has(id), setSelectedSessionIds, roadmapStatus, reportSearchQuery, setReportSearchQuery,
     reportSortOrder, setReportSortOrder, reportStats, filteredReportHistory,
   };
 }

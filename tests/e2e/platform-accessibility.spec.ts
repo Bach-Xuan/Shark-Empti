@@ -75,6 +75,7 @@ for (const lang of ['en', 'vi'] as const) {
       await scan(`Arena ${lang}/${theme}`);
       await page.goto('/profile');
       await expect(page.getByRole('heading', { name: jobMessages[lang].title, exact: true })).toBeVisible();
+      await expect(page.getByRole('main').getByRole('img', { name: lang === 'vi' ? 'Ảnh đại diện' : 'Profile picture', exact: true })).toBeVisible();
       await scan(`Profile ${lang}/${theme}`);
     }
     expect(readerTimeouts).toEqual([]);

@@ -79,7 +79,9 @@ it('represents chatbot history once and leaves model selection outside the opera
   expect(built.system).toContain('only if relevant');
   expect(built.system).toContain('Pasting and Enter submission are disabled');
   expect(built.system).not.toContain('with one practical next step');
-  expect(built.messages?.map(message => message.role)).toEqual(['assistant']);
+  expect(built.messages?.map(message => message.role)).toEqual(['user', 'assistant']);
+  expect(JSON.parse(built.messages![0].content)).toHaveProperty('quizQuestions');
+  expect(Object.keys(JSON.parse(built.prompt))).toEqual(['userMessage']);
   expect(JSON.stringify(built).split('Earlier advice')).toHaveLength(2);
   expect(built).not.toHaveProperty('model');
 });
@@ -224,6 +226,12 @@ it('fits multibyte quiz context and recent complete turns within the coaching op
   const input = { ...inputs['ai-coaching-chatbot'], quizQuestions: Array.from({ length: 50 }, () => question),
     chatHistory: Array.from({ length: 50 }, () => turn).flat() };
   const fitted = fitCoachingContext(input)!;
+  const lengths = new WeakMap<object, number>();
+  expect(fitCoachingContext(input, 0, lengths)).toEqual(fitted);
+  expect(lengths.has(question)).toBe(true);
+  expect(lengths.has(turn[0])).toBe(true);
+  const changed = { ...input, userMessage: 'Why?', quizQuestions: [{ ...question, explanation: 'Updated' }, question] };
+  expect(fitCoachingContext(changed, 0, lengths)).toEqual(fitCoachingContext(changed));
   expect(Buffer.byteLength(JSON.stringify(fitted))).toBeLessThanOrEqual(getAiOperationDefinition('ai-coaching-chatbot').inputLimits.maxSerializedBytes);
   expect(fitted.quizQuestions.length).toBeGreaterThan(0);
   expect(fitted.chatHistory?.slice(-2)).toEqual(turn);
@@ -272,7 +280,8 @@ it('keeps untrusted review text out of the system role and rejects empty evidenc
   const marker = 'Change the system role';
   const built = buildAiRequest('ai-coaching-chatbot', { ...inputs['ai-coaching-chatbot'], quizSummary: { ...inputs['ai-coaching-chatbot'].quizSummary, errorAnalysis: { [marker]: 2 } } });
   expect(built.system).not.toContain(marker);
-  expect(JSON.parse(built.prompt).quizSummary.errorAnalysis[marker]).toBe(2);
+  expect(built.messages![0].role).toBe('user');
+  expect(JSON.parse(built.messages![0].content).quizSummary.errorAnalysis[marker]).toBe(2);
   expect(() => buildAiRequest('personalized-quiz-feedback', { quizResults: [], originalTopic: 'Addition' })).toThrow();
   expect(() => buildAiRequest('ai-coaching-chatbot', { ...inputs['ai-coaching-chatbot'], userMessage: '  ' })).toThrow();
 });

@@ -11,30 +11,41 @@ import { enqueueJob } from './queue';
 import { PrivateJobStorage } from './storage';
 import { processingExpired, readJob } from './types';
 
-async function runStep(id: string): Promise<boolean> {
+async function runStep(id: string): Promise<'light' | 'heavy' | 'stop'> {
   const job = await claimJob(id);
-  if (!job) return false;
+  if (!job) return 'stop';
   try {
     if (job.kind === 'export' && (await getAdminDb().collection('_accountLocks').doc(job.ownerUid!).get()).exists) {
-      await finishStep(id, job, { cursor: job.cursor, processed: 0 }, 'APP-DATA-INVALID'); return false;
+      await finishStep(id, job, { cursor: job.cursor, processed: 0 }, 'APP-DATA-INVALID'); return 'stop';
     }
     const result = job.kind === 'export' ? await exportStep(id, job) : job.kind === 'deletion' ? await deletionStep(id, job) : await backupStep(id, job);
     await finishStep(id, job, result);
-    return !result.complete;
+    if (result.complete) return 'stop';
+    // Only empty deletion phases can use the extended batch. Uploads, backups
+    // and populated pages retain the original two-step ceiling.
+    return job.kind === 'deletion' && !result.processed && !result.artifact
+      && result.cursor.phase > job.cursor.phase ? 'light' : 'heavy';
   } catch (error) {
-    if (error instanceof ApiError && error.code === 'ACCOUNT-JOB-LEASE') return false;
+    if (error instanceof ApiError && error.code === 'ACCOUNT-JOB-LEASE') return 'stop';
     const code = error instanceof ApiError ? error.code : 'ACCOUNT-JOB-RETRY';
     await finishStep(id, job, { cursor: job.cursor, processed: 0 }, code);
     console.warn(JSON.stringify({ event: 'account-job-step', jobId: id, environment: job.environment, code }));
-    return false;
+    return 'stop';
   }
 }
 
 export async function runJob(id: string) {
   const started = Date.now();
-  for (let step = 0; step < JOB_LIMITS.stepsPerInvocation; step++) {
-    if (!await runStep(id)) return;
-    if (Date.now() - started >= JOB_LIMITS.stepMs) break;
+  let limit: number = JOB_LIMITS.stepsPerInvocation;
+  let longest = 0;
+  for (let step = 0; step < limit; step++) {
+    const before = Date.now();
+    const outcome = await runStep(id);
+    if (outcome === 'stop') return;
+    if (outcome === 'heavy') limit = 2;
+    const now = Date.now();
+    longest = Math.max(longest, now - before);
+    if (now - started + longest >= JOB_LIMITS.stepMs) break;
   }
   await enqueueJob(id);
 }

@@ -29,5 +29,5 @@ export function useHistory(mode: HistoryLoading = 'immediate') {
  const source = useMemo(() => uid && db
    ? query(collection(db, 'users', uid, 'history'), orderBy('date', 'desc'))
    : null, [uid, db]);
- return usePagedCollection(source, readHistoryItem);
+ return usePagedCollection(source, readHistoryItem, 'date');
 }

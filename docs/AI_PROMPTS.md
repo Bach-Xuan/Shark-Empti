@@ -131,6 +131,8 @@ Return only a JSON object matching the requested result. Do not use Markdown fen
 
 ## AI COACHING CHATBOT
 
+The first user message carries the selected quiz summary and questions as untrusted JSON. Successful exchanges follow in chronological order. The last user message carries only `userMessage`. The client memoizes the quiz projection while the result object remains unchanged and still fits the byte budget for every turn. Language, evidence and relevant question selection can change the prefix.
+
 [`ai-coaching-chatbot`](../src/ai/flows/ai-coaching-chatbot-flow.ts) · Vietnamese · [English](#chat-language)
 
 ```text

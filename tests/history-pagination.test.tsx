@@ -18,7 +18,7 @@ vi.mock('firebase/firestore', async importOriginal => ({
 afterEach(() => { cleanup(); mocks.callbacks = []; mocks.uid = 'owner'; vi.clearAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 const page = (start: number, size: number) => ({ size, docs: Array.from({ length: size }, (_, index) => {
   const millis = Date.parse('2026-09-03') - Math.floor((start + index) / 3) * 2000;
-  return { id: 'session' + (start + index), data: () => ({ ...history, date: { toDate: () => new Date(millis) } }) };
+  return { id: 'session' + (start + index), get: (key: string) => key === 'date' ? { seconds: millis / 1000, nanoseconds: 0 } : undefined, data: () => ({ ...history, date: { toDate: () => new Date(millis) } }) };
 }) });
 
 it('uses one listener and a document cursor across three pages, including equal timestamps', async () => {
@@ -32,6 +32,10 @@ it('uses one listener and a document cursor across three pages, including equal 
   expect(result.current.items.map(item => item.id)).toEqual(Array.from({ length: 120 }, (_, i) => 'session' + i));
   expect(result.current.hasMore).toBe(false);
   act(() => mocks.callbacks[0](page(0, 50)));
+  expect(result.current.items).toHaveLength(120);
+  const changed = page(0, 50);
+  changed.docs[0].get = () => ({ seconds: Date.parse('2026-09-03') / 1000, nanoseconds: 1 });
+  act(() => mocks.callbacks[0](changed));
   expect(result.current.items).toHaveLength(50);
 });
 it('discards a delayed continuation after the account changes', async () => {

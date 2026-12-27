@@ -79,11 +79,12 @@ function ArenaDetailSession({ examId }: { examId: string }) {
   const [theme, setTheme] = useThemeState();
   const [exam, setExam] = useState<ArenaExam | null>(null);
   const [leaderboard, setLeaderboard] = useState<ArenaRanking[]>([]);
-  const ownRank = useDoc(user && isDocumentId(examId) ? `users/${user.uid}/${OWN_ARENA_RANKINGS_COLLECTION}/${examId}` : null);
+  const [view, setView] = useState<'details' | 'quiz' | 'result'>('details');
+  const showRankings = view === 'details';
+  const ownRank = useDoc(showRankings && user && isDocumentId(examId) ? `users/${user.uid}/${OWN_ARENA_RANKINGS_COLLECTION}/${examId}` : null);
   const ownRankValue = ownRank.data ? ownArenaRankingSchema.safeParse(ownRank.data) : null;
   const ownRankingId = ownRankValue?.success ? ownRankValue.data.rankingId : null;
   const [loading, setLoading] = useState(true);
-  const [view, setView] = useState<'details' | 'quiz' | 'result'>('details');
   const [activeQuestions, setActiveQuestions] = useState<QuizQuestion[]>([]);
   const [activeRequestId, setActiveRequestId] = useState<string | null>(null);
   const sessionKey = 'arena-session:' + examId;
@@ -146,7 +147,11 @@ function ArenaDetailSession({ examId }: { examId: string }) {
   }, [db, examId, examRetry]);
 
   useEffect(() => {
-    if (!isDocumentId(examId) || !db) return;
+    if (!showRankings || !isDocumentId(examId) || !db) {
+      setLeaderboard([]);
+      setLeaderboardError(null);
+      return;
+    }
     let active = true;
     const timer = setTimeout(() => {
       if (active) setLeaderboardError(createAppError('APP-TIMEOUT', ''));
@@ -167,7 +172,7 @@ function ArenaDetailSession({ examId }: { examId: string }) {
     });
 
     return () => { active = false; clearTimeout(timer); unsubLeaderboard(); };
-  }, [db, examId, leaderboardRetry]);
+  }, [db, examId, leaderboardRetry, showRankings]);
 
   const t: TranslationSet = translations[lang];
   useEffect(() => {

@@ -98,7 +98,7 @@ export default function ProfilePage() {
   const t: TranslationSet = translations[lang];
   const {
     historyPage, isReportSelectOpen, isReportViewOpen, openSelection, closeReport, generateReport,
-    selectedCount, selectedSessionIds, setSelectedSessionIds, roadmapStatus, reportSearchQuery,
+    selectedCount, isSelected: isSessionSelected, setSelectedSessionIds, roadmapStatus, reportSearchQuery,
     setReportSearchQuery, reportSortOrder, setReportSortOrder, reportStats, filteredReportHistory,
   } = useProfileReport(user, t, lang);
   const sessionDateFormatter = useMemo(() => isReportSelectOpen
@@ -292,7 +292,7 @@ if (!authLoading && !user) {
         <Card className="card-duo overflow-hidden bg-card hover:translate-y-[-8px]">
           <div className="bg-primary/5 p-8 md:p-12 border-b-[4px] border-border flex flex-col items-center gap-6">
             <div className="relative">
-              <Avatar className="w-32 h-32 md:w-40 md:h-40 border-[6px] border-background shadow-duo rounded-[3rem] transition-transform">
+              <Avatar role="img" aria-label={uiMessage(lang, "profile.avatar")} className="w-32 h-32 md:w-40 md:h-40 border-[6px] border-background shadow-duo rounded-[3rem] transition-transform">
                 <AvatarImage src={user.photoURL || ''} alt="" />
                 <AvatarFallback className="bg-primary/10 text-primary text-4xl font-black">
                   {user.email?.[0].toUpperCase()}
@@ -456,7 +456,7 @@ if (!authLoading && !user) {
                 {sessionDateFormatter && filteredReportHistory.map((item) => {
                   const date = sessionDateFormatter.format(item.date);
                   const topic = lang === 'vi' ? (item.config.topicVi || item.config.topic) : (item.config.topicEn || item.config.topic);
-                  const isSelected = selectedSessionIds.includes(item.id!);
+                  const isSelected = isSessionSelected(item.id!);
 
                   return (
                     <ReportSelectionRow
@@ -647,7 +647,7 @@ if (!authLoading && !user) {
           <div className="relative">
             <div className="bg-primary h-32 w-full opacity-10" />
             <div className="px-8 pb-12 -mt-16 flex flex-col items-center gap-6">
-              <Avatar className="w-32 h-32 md:w-40 md:h-40 border-[8px] border-background shadow-2xl rounded-[3rem]">
+              <Avatar role="img" aria-label={uiMessage(lang, "profile.avatar")} className="w-32 h-32 md:w-40 md:h-40 border-[8px] border-background shadow-2xl rounded-[3rem]">
                 <AvatarImage src={searchResult?.photoURL || ''} alt="" />
                 <AvatarFallback className="bg-primary/10 text-primary text-4xl font-black">
                   {searchResult?.displayName?.[0]?.toUpperCase() || <UserIcon className="w-16 h-16" />}

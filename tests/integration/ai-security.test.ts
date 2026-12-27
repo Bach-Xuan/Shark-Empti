@@ -276,3 +276,34 @@ it('persists increasing retry delays without dispatching another attempt before 
   expect((await attempt(request(), context(id))).status).toBe(200);
   expect(provider).toHaveBeenCalledTimes(3);
 });
+
+it('charges each validation lease on reuse and refuses a cached answer after an account lock', async () => {
+  const db = getAdminDb();
+  const repeat = { ...input, topic: 'Geometry' };
+  const ids = [randomUUID(), randomUUID(), randomUUID()];
+  provider.mockResolvedValue({ ok: true, data: { isValid: true } });
+  for (const id of ids) await createGeneration(id, uid, 'academic-validation', repeat);
+  for (const id of ids.slice(0, 2)) {
+    const response = await attempt(request(), context(id));
+    expect(await response.json()).toMatchObject({ generationId: id, state: 'succeeded', data: { isValid: true } });
+  }
+  expect(provider).toHaveBeenCalledOnce();
+  expect((await db.doc('_aiQuota/user_' + uid).get()).get('used')).toBe(2);
+  await db.doc('_accountLocks/' + uid).set({ status: 'deleting' });
+  expect((await attempt(request(), context(ids[2]))).status).toBe(409);
+  expect((await db.doc('_aiGenerations/' + ids[2]).get()).get('status')).toBe('ready');
+  expect(provider).toHaveBeenCalledOnce();
+});
+
+it('uses five transactions for one clean create and attempt without relaxing traffic checks', async () => {
+  const id = randomUUID();
+  const run = vi.spyOn(getAdminDb(), 'runTransaction');
+  try {
+    expect((await create(request({ generationId: id, operation: 'academic-validation',
+      input: { ...input, topic: 'Linear functions' } }))).status).toBe(200);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect((await attempt(request(), context(id))).status).toBe(200);
+    expect(run).toHaveBeenCalledTimes(5);
+    expect(provider).toHaveBeenCalledOnce();
+  } finally { run.mockRestore(); }
+});

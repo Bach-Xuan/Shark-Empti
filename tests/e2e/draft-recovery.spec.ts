@@ -1,5 +1,5 @@
 import { readProgress } from './draft-progress';
-import { expect, test } from './fixtures';
+import { expect, reloadWithConfirmation, test } from './fixtures';
 import { signInDemoUid } from './auth';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp } from 'firebase-admin/firestore';
@@ -32,8 +32,7 @@ test('999-minute quiz restores its original history ID, answers and clock withou
   await expect.poll(async () => (await progress())?.index).toBe(1);
   const before = await progress();
   const paidCreates = creations.length;
-  page.once('dialog', dialog => dialog.accept());
-  await page.reload();
+  await reloadWithConfirmation(page);
   await expect(page.getByText('2 + 2 = ?', { exact: true })).toBeVisible();
   await expect.poll(async () => (await progress())?.index).toBe(1);
   const restored = await progress();
@@ -82,8 +81,7 @@ test('a committed save with two lost responses replays after locale change and r
   await page.getByRole('button', { name: 'Language', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Tiếng Việt', exact: true }).click();
   faultRoutes.delete(path);
-  page.once('dialog', dialog => dialog.accept());
-  await page.reload();
+  await reloadWithConfirmation(page);
   await page.getByRole('button', { name: uiMessage('vi', 'quizview.retry'), exact: true }).click();
   await expect(page.getByRole('heading', { name: /100%/ })).toBeVisible();
   const saved = (await ref.get()).data()!;

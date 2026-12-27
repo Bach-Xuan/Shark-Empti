@@ -309,3 +309,17 @@ it('replays the submitted answers after a lost response and reload without start
   expect(mocks.request.mock.calls[1][1].body).toBe(original);
   expect(screen.getByRole('button', { name: 'Retake same' })).toBeTruthy();
 });
+
+it('resubscribes only on Details and ignores the previous ranking callbacks', async () => {
+  render(<ArenaDetailPage />);
+  const previous = listener('attempts');
+  await start();
+  expect(previous.stop).toHaveBeenCalledOnce();
+  await finish();
+  expect(listener('attempts')).toBe(previous);
+  fireEvent.click(screen.getByRole('button', { name: 'Back to Arena' }));
+  expect(listener('attempts')).not.toBe(previous);
+  act(() => previous.error({ code: 'permission-denied' }));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(listener('exam').stop).not.toHaveBeenCalled();
+});

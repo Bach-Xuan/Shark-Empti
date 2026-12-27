@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { authenticatedUser,ApiError } from '@/lib/server-api';
+import { authenticatedUser, ApiError } from '@/lib/server-api';
 import { boundedJson,aiProtocolEnabled,protocolJson,aiApiFailure } from '@/ai/route-utils';
 import { isAiOperation } from '@/ai/protocol';
 import { getAiOperationDefinition } from '@/ai/operation-registry';
 import { createGeneration } from '@/ai/generation-store';
-import { enforceRequestBudget } from '@/lib/request-budget';
+import { admitTraffic } from '@/lib/request-budget';
 import { recordAiEvent } from '@/ai/telemetry';
 
 export const runtime = 'nodejs';
@@ -14,9 +14,11 @@ const envelopeSchema = z.object({ generationId: z.string().uuid(), operation: z.
 export async function POST(request: Request) {
   let generationId: string | undefined;
   try {
-    const uid = await authenticatedUser(request);
-    if (!aiProtocolEnabled()) throw new ApiError('AI-PROTOCOL-DISABLED', 503, 'The AI service is temporarily unavailable.');
-    await enforceRequestBudget(uid, 'ai-traffic');
+    if (!aiProtocolEnabled()) {
+      await authenticatedUser(request);
+      throw new ApiError('AI-PROTOCOL-DISABLED', 503, 'The AI service is temporarily unavailable.');
+    }
+    const uid = await admitTraffic(request, 'ai-traffic');
     const envelope = envelopeSchema.parse(await boundedJson(request, 140_000));
     generationId = envelope.generationId;
     if (!isAiOperation(envelope.operation)) throw new ApiError('AI-UNKNOWN-OPERATION', 400, 'Invalid AI operation.');
