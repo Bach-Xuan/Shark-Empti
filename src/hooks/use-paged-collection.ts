@@ -66,7 +66,9 @@ export function usePagedCollection<T>(source: Query<DocumentData> | null, read: 
   const timer = setTimeout(() => {
    if (generation === epoch.current) { setError(report({ code: 'deadline-exceeded' })); setLoading(false); setHasMore(false); }
   }, 15000);
-  const unsubscribe = onSnapshot(query(source, limit(PAGE_SIZE)), snapshot => {
+  const unsubscribe = onSnapshot(query(source, limit(PAGE_SIZE)), { includeMetadataChanges: true }, snapshot => {
+   // A cache-only head cannot establish membership or invalidate server-confirmed pages.
+   if (snapshot.metadata?.fromCache || snapshot.metadata?.hasPendingWrites) return;
    clearTimeout(timer);
    if (generation !== epoch.current) return;
    // The Firestore docs getter materializes the entire page on each access.
@@ -103,6 +105,7 @@ export function usePagedCollection<T>(source: Query<DocumentData> | null, read: 
    const snapshot = await Promise.race([getDocs(query(source, startAfter(anchor), limit(PAGE_SIZE))), new Promise<never>((_, reject) => { timer = setTimeout(() => reject({ code: 'deadline-exceeded' }), 15000); })]).finally(() => clearTimeout(timer));
    // Ignore continuations invalidated by a source, membership or sort-key change.
    if (generation !== epoch.current || seen !== seenIds.current || cursor.current !== anchor) return;
+   if (snapshot.metadata?.fromCache || snapshot.metadata?.hasPendingWrites) throw { code: 'unavailable' };
    const docs = snapshot.docs;
    cursor.current = docs[docs.length - 1] ?? anchor;
    const unseen = docs.filter(doc => !seenIds.current.has(doc.id));

@@ -13,12 +13,21 @@ const disconnected: Result = { ok: false, failure: { kind: 'transport', code: 'A
 export function createValidationCache(capacity = 128) {
   const accepted = new Map<string, { until: number; emptyReason: boolean }>();
   const flights = new Map<string, Flight>();
-  return async function validate(uid: string, request: BuiltAiRequest, signal: AbortSignal,
+  const cacheKey = (uid: string, request: BuiltAiRequest) => createHash('sha256').update(JSON.stringify([
+    'academic-validation-v1', OPENROUTER_MODEL, REASONING_EFFORT, uid, request.system, request.prompt,
+  ])).digest('hex');
+
+  // Firestore can replay a claim transaction. A peek must not mutate LRU state,
+  // emit events or start a flight. Capture the approved result at admission.
+  function peek(uid: string, request: BuiltAiRequest) {
+    const entry = accepted.get(cacheKey(uid, request));
+    if (entry && entry.until > Date.now()) return { isValid: true as const, ...(entry.emptyReason ? { reason: '' } : {}) };
+  }
+
+  async function validate(uid: string, request: BuiltAiRequest, signal: AbortSignal,
     dispatch: (signal: AbortSignal) => Promise<Result>, onReuse: (stage: Reuse) => void): Promise<Result> {
     if (signal.aborted) return disconnected;
-    const key = createHash('sha256').update(JSON.stringify([
-      'academic-validation-v1', OPENROUTER_MODEL, REASONING_EFFORT, uid, request.system, request.prompt,
-    ])).digest('hex');
+    const key = cacheKey(uid, request);
     const expiry = accepted.get(key);
     if (expiry !== undefined) {
       accepted.delete(key);
@@ -62,7 +71,8 @@ export function createValidationCache(capacity = 128) {
         flight.controller.abort();
       }
     }
-  };
+  }
+  return Object.assign(validate, { peek });
 }
 
 export const validateOnce = createValidationCache();

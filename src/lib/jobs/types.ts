@@ -16,7 +16,11 @@ export type JobMessage = z.infer<typeof jobMessageSchema>;
 
 export type Artifact = { fileId: string; name: string; bytes: number; sha256: string; plaintextSha256: string; records: number; expiresAtMs: number };
 export type JobCursor = { phase: number; archiveIndexed?: boolean; after?: string; collections?: string[]; collectionIndex?: number; pending?: string[]; readBatch?: number; resumes?: { path: string; token: string }[] };
-export type StepResult = { cursor: JobCursor; processed: number; artifact?: Artifact; complete?: boolean };
+export type StepResult = {
+  cursor: JobCursor; processed: number; artifact?: Artifact; complete?: boolean;
+  // Transient inventory metrics, never persisted as account progress or billing totals.
+  inventory?: { scannedRecords: number; mutatedRecords: number; selfOnly: boolean };
+};
 export type JobRecord = {
   kind: JobKind; ownerUid?: string; status: JobStatus; environment: JobMessage['environment'];
   cursor: JobCursor; artifacts: Artifact[]; processed: number; receiptHash?: string;

@@ -7,7 +7,7 @@ import { readForumPost } from '@/lib/public-firestore-schema';
 const mocks = vi.hoisted(() => ({ callbacks: [] as Array<(snapshot: unknown) => void>, errors: [] as Array<(error: unknown) => void>, get: vi.fn(), unsubscribe: vi.fn(), limit: vi.fn(), report: vi.fn() }));
 vi.mock('@/firebase/error-emitter', () => ({ errorEmitter: { emit: mocks.report } }));
 vi.mock('firebase/firestore', () => ({ query: (...args: unknown[]) => args, limit: mocks.limit, startAfter: (cursor: unknown) => cursor, getDocs: mocks.get,
- onSnapshot: (_: unknown, callback: (snapshot: unknown) => void, error: (cause: unknown) => void) => { mocks.callbacks.push(callback); mocks.errors.push(error); return mocks.unsubscribe; } }));
+ onSnapshot: (_: unknown, options: unknown, callback: (snapshot: unknown) => void, error: (cause: unknown) => void) => { expect(options).toEqual({ includeMetadataChanges: true }); mocks.callbacks.push(callback); mocks.errors.push(error); return mocks.unsubscribe; } }));
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); mocks.callbacks = []; mocks.errors = []; });
 const page = (start: number, count: number) => ({ size: count, docs: Array.from({ length: count }, (_, i) => ({ id: String(start + i), data: () => ({ value: start + i }) })) });
 const source = {} as Query;
@@ -227,5 +227,23 @@ it('materializes each snapshot once and keeps the current rows when a page adds 
  expect(head).toHaveBeenCalledOnce();
  expect(tail).toHaveBeenCalledOnce();
  expect(result.current.items).toBe(rows);
+ expect(result.current.hasMore).toBe(false);
+});
+
+it('preserves a confirmed cursor across cached heads and partial offline continuations', async () => {
+ const { result } = renderHook(() => usePagedCollection(source, id => id));
+ const cached = { ...page(50, 8), metadata: { fromCache: true } };
+ act(() => mocks.callbacks[0](cached));
+ expect(result.current.loading).toBe(true);
+ act(() => mocks.callbacks[0](page(0, 50)));
+ act(() => mocks.callbacks[0](cached));
+ mocks.get.mockResolvedValueOnce(cached).mockResolvedValueOnce(page(50, 12));
+ await act(async () => result.current.loadMore());
+ expect(result.current.items).toHaveLength(50);
+ expect(result.current.hasMore).toBe(true);
+ expect(result.current.pageError?.code).toBe('FIRESTORE-UNAVAILABLE');
+ await act(async () => result.current.loadMore());
+ expect(mocks.get.mock.calls[1][0][1]).toBe(mocks.get.mock.calls[0][0][1]);
+ expect(result.current.items).toHaveLength(62);
  expect(result.current.hasMore).toBe(false);
 });

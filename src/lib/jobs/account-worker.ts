@@ -37,7 +37,7 @@ async function page(query: Query) {
     if (bytes > JOB_LIMITS.partBytes) break;
   }
   if (!documents.length && all.length) throw new ApiError('APP-EXPORT-LIMIT', 413, 'An account record exceeds the supported part size.');
-  return Object.assign(documents, { more: all.length > documents.length });
+  return Object.assign(documents, { more: all.length > documents.length, scannedRecords: all.length });
 }
 function advanced(job: JobRecord, patch: Partial<JobCursor>): JobCursor {
   const cursor = { ...job.cursor, ...patch };
@@ -125,7 +125,7 @@ export async function exportStep(id: string, job: JobRecord): Promise<StepResult
 
 async function deleteOrAnonymize(id: string, job: JobRecord, snapshot: DocumentSnapshot, source: typeof OWNED_RECORDS[number]) {
   const db = getAdminDb(), uid = job.ownerUid!, action = source.action;
-  if (snapshot.ref.path === '_accountJobs/' + id) return true;
+  if (snapshot.ref.path === '_accountJobs/' + id) return 'skipped';
   if (action === 'job') {
     const record = readJob(snapshot.data());
     const storage = new PrivateJobStorage();
@@ -137,16 +137,16 @@ async function deleteOrAnonymize(id: string, job: JobRecord, snapshot: DocumentS
     }
     // Absence in the version inventory is a durable checkpoint, even if upload
     // or parent-cursor acknowledgement was lost. Keep download indices stable.
-    if (versions.length > JOB_LIMITS.pageSize) return false;
+    if (versions.length > JOB_LIMITS.pageSize) return 'partial';
   }
-  await db.runTransaction(async transaction => {
+  return db.runTransaction(async transaction => {
     await assertJobLease(transaction, id, job);
     const current = await transaction.get(snapshot.ref);
-    if (!current.exists || current.get(source.field) !== uid) return;
+    if (!current.exists || current.get(source.field) !== uid) return 'skipped' as const;
     if (source.collection === '_aiGenerations') {
       // Jobs checkpointed by an older worker can already be past the first phase.
       await eraseOwnedGenerations(transaction, uid, [current]);
-      return;
+      return 'mutated' as const;
     }
     const publication = await prepareForumPublication(transaction, db, snapshot.ref.path);
     const publishArena = action === 'attempt' ? await prepareArenaPublication(transaction, db, snapshot.ref.path, current.data()!) : null;
@@ -172,8 +172,8 @@ async function deleteOrAnonymize(id: string, job: JobRecord, snapshot: DocumentS
       publishArena?.(anonymous);
       transaction.delete(snapshot.ref);
     } else transaction.delete(snapshot.ref);
+    return 'mutated' as const;
   });
-  return true;
 }
 
 export async function deletionStep(id: string, job: JobRecord): Promise<StepResult> {
@@ -205,14 +205,21 @@ export async function deletionStep(id: string, job: JobRecord): Promise<StepResu
   const index = job.cursor.phase - 2;
   if (index < OWNED_RECORDS.length) {
     const documents = await page(continuation(ownedQuery(index, uid), job.cursor.after));
+    const inventory = {
+      scannedRecords: documents.scannedRecords, mutatedRecords: 0,
+      selfOnly: documents.scannedRecords === 1 && documents[0]?.ref.path === '_accountJobs/' + id,
+    };
     let after = job.cursor.after, processed = 0;
     for (const document of documents) {
-      if (isOwnedRecordPath(index, document.ref.path) && !await deleteOrAnonymize(id, job, document, OWNED_RECORDS[index])) {
-        return { cursor: advanced(job, { after }), processed };
+      if (isOwnedRecordPath(index, document.ref.path)) {
+        const outcome = await deleteOrAnonymize(id, job, document, OWNED_RECORDS[index]);
+        if (outcome === 'partial') return { cursor: advanced(job, { after }), processed, inventory };
+        if (outcome === 'mutated') inventory.mutatedRecords++;
       }
-      after = document.ref.path; processed++;
+      after = document.ref.path;
+      processed++;
     }
-    return { cursor: advanced(job, documents.more ? { after: documents.at(-1)!.ref.path } : { phase: job.cursor.phase + 1 }), processed: documents.length };
+    return { cursor: advanced(job, documents.more ? { after } : { phase: job.cursor.phase + 1 }), processed, inventory };
   }
   const likesIndex = index - OWNED_RECORDS.length;
   if (likesIndex < 3) {

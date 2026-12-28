@@ -21,9 +21,11 @@ async function runStep(id: string): Promise<'light' | 'heavy' | 'stop'> {
     const result = job.kind === 'export' ? await exportStep(id, job) : job.kind === 'deletion' ? await deletionStep(id, job) : await backupStep(id, job);
     await finishStep(id, job, result);
     if (result.complete) return 'stop';
-    // Only empty deletion phases can use the extended batch. Uploads, backups
-    // and populated pages retain the original two-step ceiling.
-    return job.kind === 'deletion' && !result.processed && !result.artifact
+    // The current job is a read-only inventory entry. All other populated
+    // pages, including partial storage work, retain the conservative ceiling.
+    const scan = result.inventory;
+    const light = !result.processed || (scan?.selfOnly && scan.scannedRecords === 1 && !scan.mutatedRecords);
+    return job.kind === 'deletion' && light && !result.artifact
       && result.cursor.phase > job.cursor.phase ? 'light' : 'heavy';
   } catch (error) {
     if (error instanceof ApiError && error.code === 'ACCOUNT-JOB-LEASE') return 'stop';

@@ -78,7 +78,7 @@ function ArenaDetailSession({ examId }: { examId: string }) {
   useEffect(() => { currentLanguage.current = lang; }, [lang]);
   const [theme, setTheme] = useThemeState();
   const [exam, setExam] = useState<ArenaExam | null>(null);
-  const [leaderboard, setLeaderboard] = useState<ArenaRanking[]>([]);
+  const [leaderboard, setLeaderboard] = useState<ArenaRanking[] | null>(null);
   const [view, setView] = useState<'details' | 'quiz' | 'result'>('details');
   const showRankings = view === 'details';
   const ownRank = useDoc(showRankings && user && isDocumentId(examId) ? `users/${user.uid}/${OWN_ARENA_RANKINGS_COLLECTION}/${examId}` : null);
@@ -147,9 +147,9 @@ function ArenaDetailSession({ examId }: { examId: string }) {
   }, [db, examId, examRetry]);
 
   useEffect(() => {
+    setLeaderboard(null);
+    setLeaderboardError(null);
     if (!showRankings || !isDocumentId(examId) || !db) {
-      setLeaderboard([]);
-      setLeaderboardError(null);
       return;
     }
     let active = true;
@@ -157,9 +157,9 @@ function ArenaDetailSession({ examId }: { examId: string }) {
       if (active) setLeaderboardError(createAppError('APP-TIMEOUT', ''));
     }, 15_000);
     const q = arenaLeaderboardQuery(db, examId);
-    const unsubLeaderboard = onSnapshot(q, (snapshot) => {
+    const unsubLeaderboard = onSnapshot(q, { includeMetadataChanges: true }, (snapshot) => {
+      if (!active || snapshot.metadata?.fromCache || snapshot.metadata?.hasPendingWrites) return;
       clearTimeout(timer);
-      if (!active) return;
       const parsed = snapshot.docs.map(item => readPublicArenaRanking(item.id, item.data()));
       const data = parsed.filter((item): item is ArenaRanking => item !== null);
       setLeaderboardError(data.length !== parsed.length ? createAppError('ARENA-DATA-INVALID', '') : null);
@@ -424,9 +424,13 @@ function ArenaDetailSession({ examId }: { examId: string }) {
                     </div>
                  </div>
                  <div className="divide-y-2 divide-border/20">
-                    {leaderboard.length === 0 && !leaderboardError ? (
+                    {leaderboard === null && !leaderboardError ? (
+                      <div role="status" className="p-12 text-center text-sm text-muted-foreground">
+                        {lang === 'vi' ? 'Đang tải bảng xếp hạng…' : 'Loading leaderboard…'}
+                      </div>
+                    ) : leaderboard?.length === 0 && !leaderboardError ? (
                       <div className="p-12 text-center text-muted-foreground italic font-black uppercase text-xs opacity-50">{uiMessage(lang, "arena.no_results_yet")}</div>
-                    ) : leaderboard.map((item, idx) => (
+                    ) : leaderboard?.map((item, idx) => (
                       <div key={item.id} className={cn("p-4 md:p-6 grid grid-cols-12 items-center gap-2 md:gap-4 transition-all hover:bg-primary/5", item.id === ownRankingId && "bg-primary/10 border-y-2 border-primary/20")}>
                          <div className="col-span-2 flex justify-center">
                             {idx < 3 ? (
@@ -487,7 +491,12 @@ function ArenaDetailSession({ examId }: { examId: string }) {
                 onViewDashboard={() => router.push('/arena')}
                 onRetakeSame={startAttempt}
                 onRetakeNew={startAttempt}
+                key={activeRequestId}
                 arenaScore={lastResults.arenaScore}
+                onArenaAnalysis={analysis => {
+                  // Only enrich this submission. The server owns verdicts, score and rewards.
+                  setLastResults(current => current === lastResults ? { ...current, analysis } : current);
+                }}
               />
               <div className="flex justify-center">
                  <Button onClick={() => setView('details')} variant="outline" className="btn-duo h-14 md:h-20 px-10 md:px-16 rounded-2xl md:rounded-[2rem] font-black uppercase tracking-widest text-xs md:text-xl bg-card">

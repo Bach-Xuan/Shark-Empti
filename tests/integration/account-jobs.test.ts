@@ -13,6 +13,7 @@ import { OWNED_RECORDS } from '@/lib/jobs/catalog';
 import { JOB_LIMITS } from '@/lib/jobs/config';
 import { digest } from '@/lib/jobs/crypto';
 import { enqueueJob } from '@/lib/jobs/queue';
+import * as accountWorker from '@/lib/jobs/account-worker';
 import { exportStep, deletionStep } from '@/lib/jobs/account-worker';
 import { restoreBackup } from '@/lib/jobs/restore';
 import { finalizeRestoredDeletions, releaseDeletionCutover, RESTORE_MARKER } from '@/lib/jobs/restore-cutover';
@@ -769,3 +770,36 @@ it('resumes an indexed page across deleted cursor keys and includes overflow row
   await deletionStep(created.id, { ...job, cursor: { phase } });
   expect((await large.get()).updateTime).toEqual(scrubbed.updateTime);
 });
+
+it.each([0, 1, 25])('measures deletion batches with activity, own job and %i history rows', async count => {
+  const db = getAdminDb();
+  const user = db.doc('users/' + uid);
+  await user.collection('activity').doc('main').set({ active: true });
+  if (count) {
+    await seedServiceConsent(uid);
+    await createGeneration(randomUUID(), uid, 'academic-validation', { topic: 'Algebra', language: 'en' });
+    const batch = db.batch();
+    for (let i = 0; i < count; i++) batch.set(user.collection('history').doc(String(i)), { totalTime: 30 });
+    await batch.commit();
+  }
+  const { id } = await createAccountJob(uid, 'deletion', randomUUID());
+  const step = vi.spyOn(accountWorker, 'deletionStep');
+  const batches: number[] = [];
+  const started = performance.now();
+  for (let n = 0; n < 30; n++) {
+    const before = step.mock.calls.length;
+    await runJob(id);
+    batches.push(step.mock.calls.length - before);
+    if ((await db.doc('_accountJobs/' + id).get()).get('status') === 'completed') break;
+  }
+  const elapsedMs = Math.round(performance.now() - started);
+  const results = await Promise.all(step.mock.results.map(result => result.value));
+  expect(results.at(-1)?.complete).toBe(true);
+  expect(results.find(result => result.inventory?.selfOnly)?.inventory)
+    .toEqual({ scannedRecords: 1, mutatedRecords: 0, selfOnly: true });
+  expect(batches.every(size => size > 0 && size <= JOB_LIMITS.stepsPerInvocation)).toBe(true);
+  expect(batches[0]).toBeLessThanOrEqual(2);
+  expect((await user.collection('history').get()).empty).toBe(true);
+  expect((await user.collection('activity').get()).empty).toBe(true);
+  console.info(JSON.stringify({ event: 'deletion-fixture', historyRows: count, batches, elapsedMs }));
+}, 60_000);

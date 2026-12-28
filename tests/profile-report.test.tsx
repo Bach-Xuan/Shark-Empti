@@ -67,7 +67,15 @@ it('counts available selections, preserves the generated report across live upda
   expect(result.current.selectedCount).toBe(2);
   mocks.items = [older];
   rerender();
-  expect(result.current.selectedCount).toBe(1);
+  expect(result.current).toMatchObject({ selectedCount: 2, availableCount: 1, missingCount: 1 });
+  expect(result.current.generateReport()).toBe(false);
+  mocks.items = [older, first];
+  rerender();
+  expect(result.current.missingCount).toBe(0);
+  mocks.items = [older];
+  rerender();
+  act(() => result.current.keepAvailable());
+  expect(result.current.selectedSessionIds).toEqual(['older']);
   mocks.loading = true;
   rerender();
   expect(result.current.generateReport()).toBe(false);

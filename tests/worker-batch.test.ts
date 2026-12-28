@@ -44,3 +44,13 @@ it('stops immediately when another worker wins the next lease', async () => {
   expect(job.finish).toHaveBeenCalledOnce();
   expect(job.enqueue).not.toHaveBeenCalled();
 });
+
+it('continues after scanning only the active job, never after a mixed inventory page', async () => {
+  const scan = { scannedRecords: 1, mutatedRecords: 0, selfOnly: true };
+  job.step.mockReturnValueOnce({ cursor: { phase: 1 }, processed: 1, inventory: scan });
+  await runJob('id');
+  expect(job.finish).toHaveBeenCalledTimes(20);
+  job.step.mockReturnValueOnce({ cursor: { phase: 21 }, processed: 2, inventory: { ...scan, scannedRecords: 2, selfOnly: false } });
+  await runJob('id');
+  expect(job.finish).toHaveBeenCalledTimes(22);
+});

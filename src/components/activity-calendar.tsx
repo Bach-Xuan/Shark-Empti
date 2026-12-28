@@ -10,12 +10,6 @@ DialogHeader,
 DialogTitle,
 DialogTrigger
 } from '@/components/ui/dialog';
-import {
-Tooltip,
-TooltipContent,
-TooltipProvider,
-TooltipTrigger
-} from '@/components/ui/tooltip';
 import { useUserActivity } from '@/firebase/firestore/use-user-activity';
 import {
 getDaysInMonth,
@@ -103,11 +97,35 @@ function CalendarGrid({ activeMonths, activity, lang, t }: {
   lang: string;
   t: TranslationSet;
 }) {
-  const dateFormatter = new Intl.DateTimeFormat(lang === 'vi' ? 'vi-VN' : 'en-US', {
+  const [selected, setSelected] = useState('');
+  const dateFormatter = useMemo(() => new Intl.DateTimeFormat(lang === 'vi' ? 'vi-VN' : 'en-US', {
     day: 'numeric', month: 'long', year: 'numeric',
-  });
+  }), [lang]);
   const getDayKey = (date: Date) => {
     return `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')}`;
+  };
+
+  const months = useMemo(() => activeMonths.map(({ year, month }) => getDaysInMonth(year, month)), [activeMonths]);
+  const first = months[0]?.[0];
+  const current = months.flat().find(date => getDayKey(date) === selected) ?? first;
+  const label = (date: Date) => {
+    const status = activity[getDayKey(date)] ? t.visited : lang === 'vi' ? 'Không có hoạt động' : 'No activity';
+    return dateFormatter.format(date) + ' — ' + status;
+  };
+  const move = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    const cells = Array.from(event.currentTarget.closest('[data-calendar]')!.querySelectorAll<HTMLButtonElement>('button[data-day]'));
+    const index = cells.indexOf(event.currentTarget);
+    const step = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
+    let next = index + step;
+    if (event.key === 'Home') next = 0;
+    if (event.key === 'End') next = cells.length - 1;
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      while (cells[next] && cells[next].dataset.day !== event.currentTarget.dataset.day) next += step;
+    }
+    cells[next]?.focus();
   };
 
   const monthNamesEn = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -115,7 +133,10 @@ function CalendarGrid({ activeMonths, activity, lang, t }: {
   const monthNames = lang === 'vi' ? monthNamesVi : monthNamesEn;
 
   return (
-    <div className="space-y-10 max-h-[60vh] overflow-y-auto pr-2 custom-scrollbar">
+    <div data-calendar className="space-y-6 max-h-[55vh] overflow-y-auto pr-2 custom-scrollbar">
+      {current && <p className="sticky top-0 z-10 bg-background py-2 text-sm font-bold">
+        {activity[getDayKey(current)] && '✓ '}{label(current)}
+      </p>}
       {activeMonths.length === 0 ? (
         <div className="text-center py-12 opacity-50">
           <Info className="w-12 h-12 mx-auto mb-4" />
@@ -124,8 +145,8 @@ function CalendarGrid({ activeMonths, activity, lang, t }: {
           </p>
         </div>
       ) : (
-        activeMonths.map((mInfo) => {
-          const days = getDaysInMonth(mInfo.year, mInfo.month);
+        activeMonths.map((mInfo, index) => {
+          const days = months[index];
           const firstDayOfWeek = days[0].getDay();
 
           return (
@@ -135,36 +156,24 @@ function CalendarGrid({ activeMonths, activity, lang, t }: {
                 {monthNames[mInfo.month]} {mInfo.year}
               </h3>
 
-              <div className="grid grid-cols-7 gap-1.5 md:gap-2">
-                {Array.from({ length: firstDayOfWeek }).map((_, i) => (
-                  <div key={`empty-${i}`} className="aspect-square w-full" />
-                ))}
-
-                <TooltipProvider delayDuration={0}>
-                  {days.map((date) => {
-                    const key = getDayKey(date);
-                    const isActive = !!activity[key];
-                    return (
-                      <Tooltip key={key}>
-                        <TooltipTrigger asChild>
-                          <div
-                            className={cn(
-                              "aspect-square w-full rounded-md md:rounded-lg border-[2px] transition-all duration-300",
-                              isActive
-                                ? "bg-primary border-primary/20 shadow-xs animate-in zoom-in-50"
-                                : "bg-muted/40 border-border/30"
-                            )}
-                          />
-                        </TooltipTrigger>
-                        <TooltipContent className="rounded-xl border-2 font-black text-xs uppercase tracking-wide p-2">
-                          {dateFormatter.format(date)}
-                          {isActive && <span className="text-primary block mt-1">✓ {t.visited.toUpperCase()}</span>}
-                        </TooltipContent>
-                      </Tooltip>
-                    );
-                  })}
-                </TooltipProvider>
-              </div>
+              <ul aria-label={monthNames[mInfo.month] + ' ' + mInfo.year} className="grid grid-cols-7 gap-1.5 md:gap-2">
+                {days.map((date, i) => {
+                  const key = getDayKey(date);
+                  const active = !!activity[key];
+                  const name = label(date);
+                  return <li key={key} style={i === 0 ? { gridColumnStart: firstDayOfWeek + 1 } : undefined}>
+                    <button type="button" data-day={date.getDay()} tabIndex={date === current ? 0 : -1}
+                      aria-label={name} title={name} onKeyDown={move}
+                      onFocus={() => setSelected(key)} onClick={() => setSelected(key)}
+                      className={cn(
+                        "relative aspect-square w-full min-h-6 scroll-mt-20 rounded-md border-2 text-xs font-bold focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                        active ? "bg-primary text-primary-foreground border-primary" : "bg-muted/40 text-foreground border-border"
+                      )}>
+                      {date.getDate()}{active && <span aria-hidden="true" className="absolute right-0 top-0 text-[9px] leading-none">✓</span>}
+                    </button>
+                  </li>;
+                })}
+              </ul>
             </div>
           );
         })

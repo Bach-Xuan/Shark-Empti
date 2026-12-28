@@ -2,7 +2,7 @@
 
 <strong>SHARK EMPTI · V2.2.0</strong>
 
-This register covers **196 findings**. **194 are resolved and 2 remain open.**
+This register covers **206 findings**. **204 are resolved and 2 remain open.**
 
 See the [product release criteria](PRD.md#release-gates), [system architecture](ARCHITECTURE.md), the [application flow guide](FLOW.md), [technical documentation](TECHNICAL_DOCUMENTATION.md), [validation guide](VALIDATION.md), [verification matrix](VERIFICATION.md), [account operations](ACCOUNT_OPERATIONS.md) and [interface design guide](DESIGN.md) for implementation and verification guidance.
 
@@ -14,7 +14,7 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 |---|---|---:|---:|
 | **M** | Major cross-system finding | 1 | 0 |
 | **F** | Initial audit finding | 14 | 0 |
-| **D** | Subsequent defect | 109 | 0 |
+| **D** | Subsequent defect | 119 | 0 |
 | **N** | Naming and readability | 4 | 0 |
 | **S** | Structure and consistency | 15 | 0 |
 | **P** | Performance opportunity | 36 | 0 |
@@ -155,6 +155,16 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | D107 | **Study priorities** favored tiny samples and hid topics without AI recommendations despite recorded errors. | Resolved | 28 December 2026 |
 | D108 | **Error summaries** could select one tied category by declaration order and treat an unknown cause like a classified error. | Resolved | 28 December 2026 |
 | D109 | **Exact arithmetic questions** could pass validation with an incorrect key or two numerically correct options in a direct calculation. | Resolved | 28 December 2026 |
+| D110 | **Firestore pagination** accepted partial cached results as confirmed pages and could hide older records after a network interruption. | Resolved | 28 December 2026 |
+| D111 | **Arena review** kept feedback inside the result panel, leaving Shark Guru without the skill evidence and classifications visible to the learner. | Resolved | 28 December 2026 |
+| D112 | **Deletion batching** treated the worker’s own inventory entry as a mutation and relied on empty synthetic phases to estimate deliveries for active accounts. | Resolved | 28 December 2026 |
+| D113 | **Provider cooldown** blocked reusable academic decisions even after the learner met access requirements. | Resolved | 28 December 2026 |
+| D114 | **AI telemetry** could record several provider failures for one transport failure or one shared validation request. | Resolved | 28 December 2026 |
+| D115 | **Report selection** silently reduced the requested set when loaded pages changed before preview. | Resolved | 28 December 2026 |
+| D116 | **Arena rankings** showed an empty result while the leaderboard was still waiting for its first confirmed snapshot. | Resolved | 28 December 2026 |
+| D117 | **Shark Guru** copied and mounted the entire visible conversation on new messages, increasing rendering work in long sessions. | Resolved | 28 December 2026 |
+| D118 | **Activity Calendar** relied on pointer hover and color for day status, preventing keyboard and screen reader access to individual dates. | Resolved | 28 December 2026 |
+| D119 | **Reload verification** accepted unexpected browser dialogs, hiding application regressions during navigation. | Resolved | 28 December 2026 |
 | N01 | Inconsistent domain and file names made related modules harder to identify across features | Resolved | 18 November 2026 |
 | N02 | Shared types blurred the distinction between draft sessions, validated configurations and persisted operations | Resolved | 18 November 2026 |
 | N03 | Duplicated domain logic and insufficient unused-code checks obscured active implementation paths | Resolved | 18 November 2026 |

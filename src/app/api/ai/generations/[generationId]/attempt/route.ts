@@ -16,7 +16,7 @@ type Context = { params: Promise<{ generationId: string }> };
 export async function POST(request: Request, { params }: Context) {
   let generationId: string | undefined;
   let operation: AiOperation | undefined;
-  let stage: 'claim' | 'provider' | 'finalize' = 'claim';
+  let stage: 'claim' | 'attempt' | 'finalize' = 'claim';
   const checkpoint = (value: AiStage) => {
     if (generationId) recordAiEvent({ generationId, operation, stage: value });
   };
@@ -31,9 +31,12 @@ export async function POST(request: Request, { params }: Context) {
     checkpoint('claim_accepted');
     const built = buildAiRequest(claim.record.operation, claim.record.validatedInput);
     const startedAt = Date.now();
-    stage = 'provider';
+    stage = 'attempt';
     const dispatch = async (signal: AbortSignal) => {
-      checkpoint('provider_dispatch');
+      // The breaker may open while Firestore commits the lease.
+      if (!providerAvailability.available()) return { ok: false as const, failure: {
+        kind: 'provider' as const, code: 'AI-PROVIDER-UNAVAILABLE', httpStatus: 503,
+      } };
       const result = await requestStructuredOnce({ operation: claim.record.operation, ...built, signal, checkpoint,
         onUsage: usage => {
           if (generationId) recordAiEvent({ generationId, operation, stage: 'provider_usage', usage });
@@ -42,21 +45,37 @@ export async function POST(request: Request, { params }: Context) {
       providerAvailability.record(result);
       return result;
     };
-    const result = operation === 'academic-validation'
-      ? await validateOnce(uid, built, request.signal, dispatch, checkpoint)
-      : await dispatch(request.signal);
+    let joined = false;
+    const reuse = (value: 'validation_hit' | 'validation_join') => {
+      joined = value === 'validation_join';
+      checkpoint(value);
+    };
+    const resolveAttempt = async () => {
+      if (claim.cached && !request.signal.aborted) {
+        checkpoint('validation_hit');
+        return { ok: true as const, data: claim.cached };
+      }
+      return operation === 'academic-validation'
+        ? validateOnce(uid, built, request.signal, dispatch, reuse)
+        : dispatch(request.signal);
+    };
+    const result = await resolveAttempt();
     const durationMs = Date.now() - startedAt;
     const outcome = result.ok ? { data: result.data } : { failure: result.failure, ...classifyAiFailure(result.failure) };
-    if (!result.ok) checkpoint('provider_failed');
+    if (!result.ok) {
+      if (result.failure.code === 'AI-CLIENT-DISCONNECTED') checkpoint('client_disconnected');
+      else if (joined) checkpoint('validation_join_failed');
+    }
     stage = 'finalize';
     checkpoint('finalize_started');
     const finalized = await finalizeGeneration(generationId, uid, claim.leaseId, claim.attempt, durationMs, outcome);
+    if (finalized.state === 'failed') checkpoint('generation_failed');
     recordAiEvent({ generationId, operation, stage: 'finalize_succeeded', state: finalized.state, durationMs,
       outcome: result.ok ? finalized.error?.code ?? finalized.state : result.failure.code,
       ...(!result.ok ? { failureKind: result.failure.kind } : {}),
     });
     return protocolJson(finalized);
   } catch (error) {
-    return aiApiFailure(error, { generationId, stage: `${stage}_failed`, persistence: stage !== 'provider' });
+    return aiApiFailure(error, { generationId, stage: `${stage}_failed`, persistence: stage !== 'attempt' });
   }
 }

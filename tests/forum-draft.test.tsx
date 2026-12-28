@@ -19,7 +19,7 @@ vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: mocks.toast }) }
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('firebase/firestore', () => ({
   limit: vi.fn(), where: vi.fn(), collection: () => 'posts', query: () => 'posts', orderBy: vi.fn(), serverTimestamp: () => 1, addDoc: mocks.write,
-  onSnapshot: (_ref: unknown, callback: (snapshot: unknown) => void) => { callback({ docs: [], size: 0 }); return vi.fn(); },
+  onSnapshot: (_ref: unknown, _options: unknown, callback: (snapshot: unknown) => void) => { callback({ docs: [], size: 0 }); return vi.fn(); },
 }));
 beforeEach(() => { vi.clearAllMocks(); mocks.user = { uid: 'author' }; mocks.loading = false; });
 afterEach(cleanup);

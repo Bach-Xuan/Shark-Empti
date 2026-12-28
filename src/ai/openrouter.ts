@@ -59,7 +59,23 @@ function providerFailure(status: number, headers: Headers): SingleAttemptResult<
 }
 
 /** Performs exactly one request to the server-selected model. */
-export async function requestStructuredOnce<T>({ system, prompt, schema, messages = [], signal: requestSignal, checkpoint, onUsage }: SingleAttemptRequest<T>): Promise<SingleAttemptResult<T>> {
+export async function requestStructuredOnce<T>(request: SingleAttemptRequest<T>): Promise<SingleAttemptResult<T>> {
+  let dispatched = false;
+  let terminal: AiStage = 'provider_failed';
+  try {
+    const result = await executeRequest(request, () => {
+      dispatched = true;
+      request.checkpoint?.('provider_dispatch');
+    });
+    if (result.ok) terminal = 'provider_succeeded';
+    else if (result.failure.code === 'AI-CLIENT-DISCONNECTED') terminal = 'provider_aborted';
+    return result;
+  } finally {
+    if (dispatched) request.checkpoint?.(terminal);
+  }
+}
+
+async function executeRequest<T>({ system, prompt, schema, messages = [], signal: requestSignal, checkpoint, onUsage }: SingleAttemptRequest<T>, dispatch: () => void): Promise<SingleAttemptResult<T>> {
   const apiKey = process.env.OPENROUTER_API_KEY?.trim();
   const endpoint = apiKey ? endpointForEnvironment(apiKey) : null;
   if (!apiKey || !endpoint) return { ok: false, failure: { kind: 'configuration', code: 'AI-CONFIG-MISSING' } };
@@ -73,11 +89,14 @@ export async function requestStructuredOnce<T>({ system, prompt, schema, message
     // Optional fields and category maps require non-strict provider mode. Validate every result locally.
     response_format: { type: 'json_schema', json_schema: { name: 'response', strict: false, schema: z.toJSONSchema(schema, { io: 'input' }) } },
   };
+  const serializedBody = JSON.stringify(body);
+  if (requestSignal.aborted) return { ok: false, failure: { kind: 'transport', code: 'AI-CLIENT-DISCONNECTED' } };
+  dispatch();
   let response: Response;
   let payload: unknown;
   let receivedHeaders = false;
   try {
-    response = await fetch(endpoint, { method: 'POST', redirect: 'error', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
+    response = await fetch(endpoint, { method: 'POST', redirect: 'error', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }, body: serializedBody, signal });
     receivedHeaders = true;
     checkpoint?.('provider_received');
     if (!response.ok) {
@@ -91,7 +110,7 @@ export async function requestStructuredOnce<T>({ system, prompt, schema, message
     catch { checkpoint?.('envelope_parse_failed'); return { ok: false, failure: { kind: 'invalid_json', code: 'AI-INVALID-RESPONSE' } }; }
     checkpoint?.('envelope_parse_succeeded');
   } catch (error) {
-    checkpoint?.(receivedHeaders ? 'provider_body_failed' : 'provider_failed');
+    if (receivedHeaders) checkpoint?.('provider_body_failed');
     return { ok: false, failure: error instanceof ProviderBodyLimitError
       ? { kind: 'response_too_large', code: 'AI-INVALID-RESPONSE' }
       : transportFailure(error, requestSignal, deadline) };

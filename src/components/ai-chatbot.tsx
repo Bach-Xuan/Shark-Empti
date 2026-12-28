@@ -32,10 +32,10 @@ interface AiChatbotProps {
   trigger: { message: string, timestamp: number } | null;
 }
 
-const ChatTranscript = React.memo(function ChatTranscript({ intro, messages }: { intro: string; messages: ChatMessage[] }) {
-  const transcript: ChatMessage[] = [{ role: 'model', message: intro }, ...messages];
-  return transcript.map((m, i) => (
-    <div key={i} className={cn("flex items-end gap-2", m.role === 'user' ? 'flex-row-reverse' : 'flex-row')}>
+const WINDOW_SIZE = 60;
+const ChatBubble = React.memo(function ChatBubble({ m }: { m: ChatMessage }) {
+  return (
+    <div className={cn("flex items-end gap-2", m.role === 'user' ? 'flex-row-reverse' : 'flex-row')}>
       <div className={cn(
         "w-6 h-6 rounded-full flex items-center justify-center shrink-0 border-2",
         m.role === 'user' ? 'bg-primary border-primary/20' : 'bg-muted border-border'
@@ -51,8 +51,29 @@ const ChatTranscript = React.memo(function ChatTranscript({ intro, messages }: {
         <LatexText text={m.message} />
       </div>
     </div>
-  ));
+  );
 });
+
+// Only the current window is React state. Failed messages stay visible in
+// the local transcript but never enter the successful exchanges used for recall.
+function useTranscript() {
+  const history = useRef<ChatMessage[]>([]);
+  const boundary = useRef<number | null>(null);
+  const [page, setPage] = useState({ start: 0, messages: [] as ChatMessage[], latest: true });
+  const show = useCallback((end: number | null) => {
+    const total = history.current.length;
+    boundary.current = end !== null && end < total ? end : null;
+    const stop = boundary.current ?? total;
+    const start = Math.max(0, stop - WINDOW_SIZE);
+    setPage({ start, messages: history.current.slice(start, stop), latest: boundary.current === null });
+  }, []);
+  const append = useCallback((item: ChatMessage) => {
+    history.current.push(item);
+    if (item.role === 'user' || boundary.current === null) show(null);
+  }, [show]);
+  const reset = useCallback(() => { history.current = []; show(null); }, [show]);
+  return { page, show, append, reset };
+}
 
 function newConversation() {
   return { exchanges: [] as ChatMessage[], recentStart: 0, byteLengths: new WeakMap<object, number>() };
@@ -61,7 +82,8 @@ function newConversation() {
 export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiChatbotProps) {
   const aiRequest = useAiRequestScope();
   const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const { page, show, append, reset } = useTranscript();
+  const savedScroll = useRef<number | null>(null);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -74,11 +96,12 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
     lifecycle.current++;
     conversation.current = newConversation();
     requestPending.current = false;
-    setMessages([]);
+    savedScroll.current = null;
+    reset();
     setInput('');
     setIsTyping(false);
     return () => { lifecycle.current++; aiRequest.cancel(); };
-  }, [sessionId, aiRequest]);
+  }, [sessionId, aiRequest, reset]);
 
   /**
    * Onboarding: Auto-open on first visit
@@ -93,14 +116,22 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
     } catch { /* The chat can still be opened manually. */ }
   }, []);
 
-  /**
-   * Auto-scroll logic
-   */
-  useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [messages, isTyping, t.botIntro]);
+  useLayoutEffect(() => {
+    const log = scrollRef.current;
+    if (!isOpen || !log) return;
+    log.scrollTop = savedScroll.current ?? log.scrollHeight;
+    savedScroll.current = null;
+  }, [isOpen, page]);
+
+  const visibleMessages = React.useMemo(() => page.messages.map((message, index) =>
+    <ChatBubble key={page.start + index} m={message} />), [page]);
+  const intro = React.useMemo<ChatMessage>(() => ({ role: 'model', message: t.botIntro }), [t.botIntro]);
+
+  const browse = (end: number) => {
+    savedScroll.current = end > page.start ? 0 : null;
+    show(end);
+    scrollRef.current?.focus();
+  };
 
   const { summary, questions } = React.useMemo(() => {
     const analysis = results?.analysis;
@@ -152,14 +183,15 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
         return;
       }
       const question: ChatMessage = { role: 'user', message: userMsg };
-      setMessages(previous => [...previous, question]);
+      savedScroll.current = null;
+      append(question);
       setInput(current => current.trim() === userMsg ? '' : current);
       const response = await aiCoachingChatbotForQuizReview(context, { signal: aiRequest.start() });
 
       if (requestGeneration !== generation.current) return;
       if (!response.ok) {
         showErrorToast(response.error, lang as 'en' | 'vi');
-        setMessages(prev => [...prev, { role: 'model', message: translatedError(response.error.code, lang === 'vi' ? 'vi' : 'en') }]);
+        append({ role: 'model', message: translatedError(response.error.code, lang === 'vi' ? 'vi' : 'en') });
         return;
       }
 
@@ -167,20 +199,20 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
       // Recall swaps one pair for one pair, so the ordinary recency window advances by the same count.
       session.recentStart = session.exchanges.length - (context.chatHistory?.length ?? 0);
       session.exchanges.push(question, answer);
-      setMessages(prev => [...prev, answer]);
+      append(answer);
     } catch (e) {
       if (requestGeneration !== generation.current) return;
       console.error("Chatbot error:", e);
       const aiError = getAiError(e);
       showErrorToast(aiError, lang as 'en' | 'vi');
-      setMessages(prev => [...prev, {
+      append({
         role: 'model',
         message: translatedError(aiError.code, lang === 'vi' ? 'vi' : 'en')
-      }]);
+      });
     } finally {
       if (requestGeneration === generation.current) { requestPending.current = false; setIsTyping(false); }
     }
-  }, [summary, questions, lang, aiRequest]);
+  }, [summary, questions, lang, aiRequest, append]);
 
   const handleExternalMessage = useCallback(async (msg: string) => {
     if (isTyping || requestPending.current) return;
@@ -206,6 +238,7 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
 
   const handleClose = (e: React.MouseEvent) => {
     e.stopPropagation();
+    savedScroll.current = scrollRef.current?.scrollTop ?? null;
     setIsOpen(false);
   };
 
@@ -239,8 +272,16 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
 
           {/* Chat Messages */}
           <div ref={scrollRef} role="log" aria-label={uiMessage(lang, 'aichatbot.messages')} tabIndex={0} className="flex-1 min-h-0 overflow-y-auto p-4 md:p-5 space-y-4 md:space-y-6 bg-background/50 backdrop-blur-xs custom-scrollbar focus-visible:outline-2 focus-visible:outline-primary">
-            <ChatTranscript intro={t.botIntro} messages={messages} />
-            {isTyping && (
+            {page.start > 0
+              ? <Button type="button" variant="outline" onClick={() => browse(page.start)}>
+                  {lang === 'vi' ? 'Tin nhắn cũ hơn' : 'Older messages'}
+                </Button>
+              : <ChatBubble m={intro} />}
+            {visibleMessages}
+            {!page.latest && <Button type="button" variant="outline" onClick={() => browse(page.start + page.messages.length + WINDOW_SIZE)}>
+              {lang === 'vi' ? 'Tin nhắn mới hơn' : 'Newer messages'}
+            </Button>}
+            {isTyping && page.latest && (
               <div className="flex justify-start items-end gap-2">
                 <div className="w-6 h-6 rounded-full bg-muted flex items-center justify-center border-2 border-border">
                   <Sparkles className="w-3 h-3 text-primary" />

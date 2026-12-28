@@ -307,3 +307,28 @@ it('uses five transactions for one clean create and attempt without relaxing tra
     expect(provider).toHaveBeenCalledOnce();
   } finally { run.mockRestore(); }
 });
+
+it('serves an authorized positive cache hit under cooldown with a charged, finalized lease', async () => {
+  const scoped = { ...input, topic: 'Plane geometry ' + randomUUID() };
+  const start = async () => {
+    const generationId = randomUUID();
+    expect((await create(request({ generationId, operation: 'academic-validation', input: scoped }))).status).toBe(200);
+    return generationId;
+  };
+  provider.mockResolvedValueOnce({ ok: true, data: { isValid: true } });
+  const first = await start();
+  expect((await attempt(request(), context(first))).status).toBe(200);
+  const quota = getAdminDb().doc('_aiQuota/user_' + uid);
+  const before = (await quota.get()).get('used');
+  const id = await start();
+  const breaker = vi.spyOn(providerAvailability, 'available').mockReturnValue(false);
+  try {
+    await expect(claimGeneration(id, 'another-user')).rejects.toMatchObject({ code: 'APP-NOT-FOUND' });
+    const result = await attempt(request(), context(id));
+    expect(await result.json()).toMatchObject({ state: 'succeeded', data: { isValid: true } });
+    expect(provider).toHaveBeenCalledOnce();
+    const after = await quota.get();
+    expect(after.get('used')).toBeGreaterThan(before);
+    expect(after.get('active')).toEqual([]);
+  } finally { breaker.mockRestore(); }
+});

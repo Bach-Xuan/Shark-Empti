@@ -22,7 +22,8 @@ const router = { push: mocks.push };
 vi.mock('next/navigation', () => ({ useParams: () => ({ examId: mocks.examId }), useRouter: () => router }));
 vi.mock('firebase/firestore', () => ({
   doc: () => 'exam', collection: () => 'attempts', query: () => 'attempts', orderBy: vi.fn(), limit: vi.fn(), where: vi.fn(), documentId: () => '__name__',
-  onSnapshot: (ref: string, next: Listener['next'], error: Listener['error']) => {
+  onSnapshot: (ref: string, ...args: unknown[]) => {
+    const [next, error] = args.slice(-2) as [Listener['next'], Listener['error']];
     const stop = vi.fn(); mocks.listeners.push({ ref, next, error, stop });
     if (mocks.initialError === ref) error({ code: 'permission-denied', message: 'secret SDK message' });
     else if (!mocks.holdSnapshot) next(ref === 'exam' ? examSnapshot() : { docs: [] });
@@ -322,4 +323,15 @@ it('resubscribes only on Details and ignores the previous ranking callbacks', as
   act(() => previous.error({ code: 'permission-denied' }));
   expect(screen.queryByRole('alert')).toBeNull();
   expect(listener('exam').stop).not.toHaveBeenCalled();
+});
+
+it('waits for a confirmed leaderboard before announcing an empty result', async () => {
+  mocks.holdSnapshot = true;
+  render(<ArenaDetailPage />);
+  act(() => listener('exam').next(examSnapshot()));
+  const ranking = listener('attempts');
+  act(() => ranking.next({ docs: [], metadata: { fromCache: true } }));
+  expect(await screen.findByText('Loading leaderboard…')).toBeTruthy();
+  act(() => ranking.next({ docs: [], metadata: { fromCache: false } }));
+  expect(screen.queryByText('Loading leaderboard…')).toBeNull();
 });

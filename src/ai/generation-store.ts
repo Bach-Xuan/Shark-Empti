@@ -6,7 +6,8 @@ import { FieldValue,Timestamp,type DocumentSnapshot,type Transaction } from 'fir
 import { getAdminDb } from '@/lib/firebase-admin';
 import { ApiError, assertWritable } from '@/lib/server-api';
 import { createAppError,type AppError } from '@/lib/app-error';
-import { getAiOperationDefinition } from './operation-registry';
+import { validateOnce } from './validation-cache';
+import { buildAiRequest, getAiOperationDefinition } from './operation-registry';
 import type { AiGenerationState,AiOperation,AiProtocolResponse } from './protocol';
 import type { NormalizedAiFailure } from './openrouter';
 import type { RetryDecision } from './error-classifier';
@@ -124,7 +125,7 @@ async function reserveQuota(transaction: Transaction, uid: string, generationId:
   transaction.set(globalRef, apply(globalSnapshot.data() ?? {}, GLOBAL_BUDGET));
 }
 
-export async function claimGeneration(id: string, uid: string): Promise<{ kind: 'claimed'; record: GenerationRecord; attempt: AttemptOrdinal; leaseId: string } | { kind: 'response'; value: AiProtocolResponse }> {
+export async function claimGeneration(id: string, uid: string): Promise<{ kind: 'claimed'; record: GenerationRecord; attempt: AttemptOrdinal; leaseId: string; cached?: ReturnType<typeof validateOnce.peek> } | { kind: 'response'; value: AiProtocolResponse }> {
   const db = getAdminDb();
   const ref = db.collection(COLLECTION).doc(id);
   return runAdmissionTransaction(db, 'ai-claim', async transaction => {
@@ -144,7 +145,13 @@ export async function claimGeneration(id: string, uid: string): Promise<{ kind: 
       transaction.update(ref, { status: 'failed', terminalError, nextAttempt: 3, updatedAt: now, inFlight: FieldValue.delete(), validatedInput: FieldValue.delete() });
       return { kind: 'response', value: { generationId: id, state: 'failed', error: terminalError } };
     }
-    if (!providerAvailability.available()) throw new ApiError('AI-PROVIDER-UNAVAILABLE', 503, 'The AI service is temporarily unavailable.');
+    let cached: ReturnType<typeof validateOnce.peek>;
+    if (!providerAvailability.available()) {
+      if (record.operation === 'academic-validation') {
+        cached = validateOnce.peek(uid, buildAiRequest(record.operation, record.validatedInput));
+      }
+      if (!cached) throw new ApiError('AI-PROVIDER-UNAVAILABLE', 503, 'The AI service is temporarily unavailable.');
+    }
     const definition = getAiOperationDefinition(record.operation);
     await reserveQuota(transaction, uid, id, definition.costWeight, now.toMillis());
     const attempt = recoveredAttempt as AttemptOrdinal;
@@ -153,7 +160,7 @@ export async function claimGeneration(id: string, uid: string): Promise<{ kind: 
       ? [...record.attempts, { attempt: record.inFlight.attempt, outcome: 'lease_expired', durationMs: Math.max(0, now.toMillis() - record.inFlight.startedAt.toMillis()), completedAt: now }]
       : record.attempts;
     transaction.update(ref, { status: 'running', nextAttempt: attempt, attempts: recoveredAttempts, inFlight: { attempt, leaseId, leaseExpiresAt: Timestamp.fromMillis(now.toMillis() + LEASE_MS), startedAt: now }, updatedAt: now, retryNotBefore: FieldValue.delete() });
-    return { kind: 'claimed', record, attempt, leaseId };
+    return { kind: 'claimed', record, attempt, leaseId, cached };
   });
 }
 

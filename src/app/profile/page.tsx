@@ -94,7 +94,7 @@ export default function ProfilePage() {
   const t: TranslationSet = translations[lang];
   const {
     historyPage, isReportSelectOpen, isReportViewOpen, openSelection, closeReport, generateReport,
-    selectedCount, isSelected: isSessionSelected, setSelectedSessionIds, roadmapStatus, reportSearchQuery,
+    selectedCount, availableCount, missingCount, keepAvailable, isSelected: isSessionSelected, setSelectedSessionIds, roadmapStatus, reportSearchQuery,
     setReportSearchQuery, reportSortOrder, setReportSortOrder, reportStats, filteredReportHistory,
   } = useProfileReport(user, t, lang);
   const sessionDateFormatter = useMemo(() => isReportSelectOpen
@@ -410,14 +410,14 @@ if (!authLoading && !user) {
         <DialogContent onCloseAutoFocus={event => {
           event.preventDefault();
           if (!isReportViewOpen) reportTrigger.current?.focus();
-        }} className="max-w-3xl w-[95vw] rounded-[2.5rem] border-[4px] shadow-2xl p-6 md:p-10 bg-card overflow-hidden flex flex-col max-h-[90vh]">
+        }} className="max-w-3xl w-[95vw] rounded-[2.5rem] border-[4px] shadow-2xl p-6 md:p-10 bg-card overflow-y-auto flex flex-col max-h-[90vh]">
           <DialogHeader className="shrink-0 mb-4">
             <DialogTitle className="text-2xl md:text-3xl font-headline font-black text-primary uppercase tracking-tight flex items-center gap-3">
               <FileText className="w-8 h-8" /> {t.selectSessions}
             </DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-6 flex-1 flex flex-col min-h-0">
+          <div className="space-y-6 flex-1 flex flex-col min-h-fit">
             {/* Filter & Search Bar */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 shrink-0">
               <div className="relative group">
@@ -443,7 +443,7 @@ if (!authLoading && !user) {
               </div>
             </div>
 
-            <ScrollArea className="flex-1 border-4 border-border rounded-3xl p-4 bg-muted/5 shadow-inner">
+            <ScrollArea className="flex-1 min-h-36 border-4 border-border rounded-3xl p-4 bg-muted/5 shadow-inner">
               <div className="grid grid-cols-1 gap-3">
                 {sessionDateFormatter && filteredReportHistory.map((item) => {
                   const date = sessionDateFormatter.format(item.date);
@@ -489,6 +489,14 @@ if (!authLoading && !user) {
               <PageControls lang={lang} {...historyPage} />
             </ScrollArea>
 
+            {missingCount > 0 && <div className="space-y-2 text-sm">
+              <p role="status">{lang === 'vi'
+                ? `Đã tải ${availableCount}/${selectedCount} bài đã chọn. Còn ${missingCount} bài chưa xác nhận. Hãy tải lại các trang hoặc bỏ chọn các bài chưa tải.`
+                : `${availableCount} of ${selectedCount} selected sessions are loaded. Reload the missing ${missingCount} or remove them from the selection.`}</p>
+              <Button variant="outline" onClick={keepAvailable} disabled={historyPage.loading || Boolean(historyPage.error)}>
+                {lang === 'vi' ? 'Chỉ giữ bài đã tải' : 'Keep only loaded sessions'}
+              </Button>
+            </div>}
             <div className="flex flex-col sm:flex-row gap-4 pt-4 shrink-0">
               <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-muted-foreground px-2 flex-1">
                 {selectedCount} {uiMessage(lang, "profile.items_selected")}
@@ -497,7 +505,7 @@ if (!authLoading && !user) {
                 <Button variant="ghost" onClick={closeReport} className="btn-duo h-14 px-4 sm:px-8 rounded-xl font-black uppercase text-xs tracking-widest bg-card">{t.cancel}</Button>
                 <Button
                   onClick={handleGenerateReport}
-                  disabled={historyPage.loading || Boolean(historyPage.error) || selectedCount === 0}
+                  disabled={historyPage.loading || Boolean(historyPage.error) || missingCount > 0 || selectedCount === 0}
                   className="btn-duo sm:min-w-[200px] h-14 rounded-xl bg-primary text-primary-foreground font-black uppercase text-xs tracking-widest border-4 border-primary/20 shadow-duo"
                 >
                   {t.generateReport} <ArrowRight className="ml-2 w-4 h-4" />

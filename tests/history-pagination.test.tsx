@@ -12,7 +12,7 @@ vi.mock('firebase/firestore', async importOriginal => ({
   collection: (_db: unknown, ...path: string[]) => path.join('/'),
   query: (...parts: unknown[]) => parts, where: (...parts: unknown[]) => parts, orderBy: (...parts: unknown[]) => parts,
   limit: (count: number) => count, startAfter: (anchor: unknown) => anchor,
-  onSnapshot: (_source: unknown, next: (page: unknown) => void) => { mocks.callbacks.push(next); return mocks.stop; },
+  onSnapshot: (_source: unknown, _options: unknown, next: (page: unknown) => void) => { mocks.callbacks.push(next); return mocks.stop; },
   getDocs: mocks.get,
 }));
 afterEach(() => { cleanup(); mocks.callbacks = []; mocks.uid = 'owner'; vi.clearAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });

@@ -130,3 +130,20 @@ it('reports optional usage without requiring it or mixing it into the answer', a
   expect(onUsage).toHaveBeenCalledWith(usage);
   expect(result).toEqual({ ok: true, data: { answer: 'yes' } });
 });
+
+it('counts one terminal event per transport and none before dispatch', async () => {
+  const checkpoint = vi.fn();
+  const signal = new AbortController().signal;
+  const call = () => requestStructuredOnce({ operation: 'academic-validation', system: 'Teach', prompt: 'Test', schema, signal, checkpoint });
+  const network = vi.fn().mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(response({}, 503))
+    .mockResolvedValueOnce(response({ choices: [{ message: { content: '{"answer":"ok"}' } }] }));
+  vi.stubGlobal('fetch', network);
+  await call(); await call(); await call();
+  vi.stubEnv('OPENROUTER_API_KEY', '');
+  await call();
+  expect(network).toHaveBeenCalledTimes(3);
+  expect(checkpoint.mock.calls.map(([stage]) => stage).filter(stage =>
+    ['provider_dispatch', 'provider_succeeded', 'provider_failed', 'provider_aborted'].includes(stage)))
+    .toEqual(['provider_dispatch', 'provider_failed', 'provider_dispatch', 'provider_failed', 'provider_dispatch', 'provider_succeeded']);
+});

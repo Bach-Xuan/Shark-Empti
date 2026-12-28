@@ -32,6 +32,8 @@ export function useProfileReport(user: { uid: string } | null, t: TranslationSet
 
   const selectedIds = useMemo(() => new Set(selectedSessionIds), [selectedSessionIds]);
   const selectedRows = useMemo(() => history.filter(row => row.id && selectedIds.has(row.id)), [history, selectedIds]);
+  const missingCount = selectedIds.size - selectedRows.length;
+  const keepAvailable = () => setSelectedSessionIds(selectedRows.flatMap(row => row.id ? [row.id] : []));
   const reportStats = useMemo(() => preview ? calculateDashboardStats(preview.rows, t, lang) : null, [preview, t, lang]);
 
   const openSelection = () => {
@@ -45,7 +47,7 @@ export function useProfileReport(user: { uid: string } | null, t: TranslationSet
     setSelectedSessionIds([]);
   };
   const generateReport = () => {
-    if (!user || !isReportSelectOpen || historyPage.loading || historyPage.error || !selectedRows.length) return false;
+    if (!user || !isReportSelectOpen || historyPage.loading || historyPage.error || missingCount || !selectedRows.length) return false;
     // Preview, copy and print must describe the same rows even if a live page changes.
     setDialog({ kind: 'preview', uid: user.uid, rows: selectedRows });
     return true;
@@ -75,7 +77,7 @@ export function useProfileReport(user: { uid: string } | null, t: TranslationSet
   }, [isReportSelectOpen, history, reportSearchQuery, reportSortOrder, lang]);
 
   return {
-    historyPage, isReportSelectOpen, isReportViewOpen, openSelection, closeReport, generateReport, selectedCount: selectedRows.length,
+    historyPage, isReportSelectOpen, isReportViewOpen, openSelection, closeReport, generateReport, selectedCount: selectedIds.size, availableCount: selectedRows.length, missingCount, keepAvailable,
     selectedSessionIds, isSelected: (id: string) => selectedIds.has(id), setSelectedSessionIds, roadmapStatus, reportSearchQuery, setReportSearchQuery,
     reportSortOrder, setReportSortOrder, reportStats, filteredReportHistory,
   };

@@ -81,3 +81,26 @@ it('does not resend a question opened from quiz feedback when the attempt change
   expect(screen.getByRole('log').textContent).toBe(translations.en.botIntro);
   expect(coach).toHaveBeenCalledTimes(1);
 });
+
+it('bounds mounted messages, restores the reading position and keeps earlier turns accessible', async () => {
+  coach.mockImplementation(({ userMessage }) => Promise.resolve({ ok: true, data: { aiResponse: 'Reply ' + userMessage } }));
+  const props = { sessionId: 'bounded', results: null, trigger: null, lang: 'en', t: translations.en };
+  const view = render(<AiChatbot {...props} />);
+  const box = screen.getByRole('textbox');
+  for (let i = 0; i < 32; i++) {
+    fireEvent.change(box, { target: { value: 'Item ' + i } });
+    await act(async () => fireEvent.keyDown(box, { key: 'Enter' }));
+  }
+  expect(screen.queryByText('Item 0')).toBeNull();
+  expect(screen.getByRole('log').children.length).toBeLessThanOrEqual(61);
+  fireEvent.click(screen.getByRole('button', { name: 'Older messages' }));
+  expect(screen.getByText('Item 0')).toBeTruthy();
+  screen.getByRole('log').scrollTop = 75;
+  fireEvent.click(screen.getByRole('button', { name: /minimize chat/i }));
+  fireEvent.click(screen.getByRole('button', { name: translations.en.askShark }));
+  expect(screen.getByRole('log').scrollTop).toBe(75);
+  fireEvent.click(screen.getByRole('button', { name: 'Newer messages' }));
+  expect(screen.getByText('Reply Item 31')).toBeTruthy();
+  view.rerender(<AiChatbot {...props} sessionId="fresh" />);
+  expect(screen.getByRole('log').textContent).toBe(translations.en.botIntro);
+}, 15000);

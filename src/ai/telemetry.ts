@@ -6,7 +6,8 @@ import type { AiFailureKind } from './openrouter';
 export type AiStage = 'create_started' | 'create_succeeded' | 'create_failed' | 'read_failed' | 'cancel_succeeded' | 'cancel_failed'
   | 'claim_started' | 'claim_accepted' | 'claim_observed' | 'claim_failed'
   | 'provider_usage' | 'validation_hit' | 'validation_join'
-  | 'provider_dispatch' | 'provider_received' | 'provider_failed' | 'parse_started' | 'parse_succeeded'
+  | 'attempt_failed' | 'generation_failed' | 'validation_join_failed' | 'client_disconnected'
+  | 'provider_succeeded' | 'provider_aborted' | 'provider_dispatch' | 'provider_received' | 'provider_failed' | 'parse_started' | 'parse_succeeded'
   | 'provider_body_received' | 'provider_body_failed' | 'envelope_parse_started' | 'envelope_parse_succeeded' | 'envelope_parse_failed' | 'envelope_validation_failed'
   | 'parse_failed' | 'validation_started' | 'validation_succeeded' | 'validation_failed'
   | 'finalize_started' | 'finalize_succeeded' | 'finalize_failed' | 'lease_recovered';

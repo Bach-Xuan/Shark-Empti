@@ -14,7 +14,11 @@ let events: MockInstance<typeof console.info>;
 beforeEach(() => {
   events = vi.spyOn(console, 'info').mockImplementation(() => {});
   mocks.claim.mockResolvedValue({ kind: 'claimed', record: { operation: 'academic-validation', validatedInput: { topic: 'Algebra', language: 'en' } }, attempt: 0, leaseId: 'private-lease' });
-  mocks.provider.mockResolvedValue({ ok: true, data: { isAcademic: true, reason: 'private provider output' } });
+  mocks.provider.mockImplementation(async ({ checkpoint }) => {
+    checkpoint('provider_dispatch');
+    checkpoint('provider_succeeded');
+    return { ok: true, data: { isAcademic: true, reason: 'private provider output' } };
+  });
   mocks.finalize.mockResolvedValue({ generationId, state: 'succeeded', data: { isAcademic: true } });
 });
 afterEach(() => { vi.restoreAllMocks(); vi.resetAllMocks(); });
@@ -22,7 +26,7 @@ const stages = () => events.mock.calls.map(call => JSON.parse(String(call[0])).s
 
 it('correlates successful claim, dispatch and persistence without logging inputs or outputs', async () => {
   expect((await run()).status).toBe(200);
-  expect(stages()).toEqual(['claim_started', 'claim_accepted', 'provider_dispatch', 'finalize_started', 'finalize_succeeded']);
+  expect(stages()).toEqual(['claim_started', 'claim_accepted', 'provider_dispatch', 'provider_succeeded', 'finalize_started', 'finalize_succeeded']);
   const logged = JSON.stringify(events.mock.calls);
   for (const privateValue of [generationId, 'owner', 'private-lease', 'Algebra', 'private provider output']) expect(logged).not.toContain(privateValue);
   expect(new Set(events.mock.calls.map(call => JSON.parse(String(call[0])).correlationId)).size).toBe(1);
@@ -53,6 +57,28 @@ it('keeps the unexpected-error boundary and records its last failed stage withou
   const response = await run();
   expect(response.status).toBe(500);
   expect(await response.json()).toMatchObject({ code: 'APP-REQUEST-FAILED' });
-  expect(stages().at(-1)).toBe('provider_failed');
+  expect(stages().at(-1)).toBe('attempt_failed');
   expect(JSON.stringify(events.mock.calls)).not.toContain('sensitive');
+});
+
+it('separates two failed generations from one shared provider failure', async () => {
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  mocks.provider.mockImplementationOnce(async ({ checkpoint }) => {
+    checkpoint('provider_dispatch');
+    await wait;
+    checkpoint('provider_failed');
+    return { ok: false, failure: { kind: 'invalid_json', code: 'AI-INVALID-RESPONSE' } };
+  });
+  mocks.finalize.mockResolvedValue({ state: 'failed' });
+  const a = run();
+  const b = POST(new Request('http://localhost/attempt'), { params: Promise.resolve({ generationId: 'second' }) });
+  await vi.waitFor(() => expect(stages()).toContain('validation_join'));
+  release();
+  await Promise.all([a, b]);
+  const count = (stage: string) => stages().filter(s => s === stage).length;
+  expect(count('provider_dispatch')).toBe(1);
+  expect(count('provider_failed')).toBe(1);
+  expect(count('generation_failed')).toBe(2);
+  expect(count('validation_join_failed')).toBe(1);
 });

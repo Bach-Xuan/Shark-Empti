@@ -4,8 +4,9 @@ import { afterEach,beforeEach,expect,it,vi } from 'vitest';
 import { analysis,history,question } from './fixtures/quiz';
 const mocks = vi.hoisted(() => ({
   user: { uid: 'player', getIdToken: async () => 'fixture' } as { uid: string; getIdToken: () => Promise<string> } | null,
-  unsubscribe: vi.fn(), rank: vi.fn(), feedback: vi.fn(), toast: vi.fn(), push: vi.fn(), request: vi.fn(),
+  guru: vi.fn(), unsubscribe: vi.fn(), rank: vi.fn(), feedback: vi.fn(), toast: vi.fn(), push: vi.fn(), request: vi.fn(),
 }));
+vi.mock('@/components/ai-chatbot', () => ({ default: ({ results }: { results: unknown }) => { mocks.guru(results); return null; } }));
 vi.mock('@/components/navigation', () => ({ default: () => null }));
 vi.mock('@/components/ui-text', () => ({ UiText: () => null }));
 vi.mock('@/components/app-preferences', () => ({ useLanguageState: () => ['en', vi.fn()], useThemeState: () => ['light', vi.fn()] }));
@@ -17,7 +18,8 @@ const router = { push: mocks.push };
 vi.mock('next/navigation', () => ({ useParams: () => ({ examId: 'exam' }), useRouter: () => router }));
 vi.mock('firebase/firestore', () => ({
   doc: () => 'exam', collection: () => 'attempts', query: () => 'attempts', orderBy: vi.fn(), limit: vi.fn(), where: vi.fn(), documentId: () => '__name__',
-  onSnapshot: (ref: string, callback: (snapshot: unknown) => void) => {
+  onSnapshot: (ref: string, ...args: unknown[]) => {
+    const callback = args.find(value => typeof value === 'function') as (snapshot: unknown) => void;
     callback(ref === 'exam' ? { id: 'exam', exists: () => true, data: () => ({ schemaVersion: 2, questionCount: 1, title: 'Test exam', authorId: 'author', createdAt: null, config: history.config, totalAttempts: 0 }) } : { docs: [] });
     return () => mocks.unsubscribe(ref);
   },
@@ -43,6 +45,7 @@ it('requests feedback only once, after server grading rather than during the bli
   await screen.findByRole('heading', { name: /100%/ });
   await act(async () => {});
   expect(mocks.rank).toHaveBeenLastCalledWith(null);
+  await waitFor(() => expect(mocks.guru).toHaveBeenLastCalledWith(expect.objectContaining({ analysis, arenaScore: 100 })));
   expect(mocks.feedback).toHaveBeenCalledTimes(1);
   expect(mocks.request).toHaveBeenCalledTimes(1);
 });

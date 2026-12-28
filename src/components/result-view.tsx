@@ -35,16 +35,19 @@ interface ResultViewProps {
   onRetakeNew: () => void;
   arenaScore?: number;
   sessionOnlyFeedback?: boolean;
+  onArenaAnalysis?: (feedback: QuizAnalysis) => void;
   onRecoverAnalysis?: (feedback: PersonalizedQuizFeedbackOutput) => Promise<boolean>;
 }
 
-export default function ResultView({ t, lang, results, onViewDashboard, onRetakeSame, onRetakeNew, arenaScore, onRecoverAnalysis, sessionOnlyFeedback }: ResultViewProps) {
+export default function ResultView({ t, lang, results, onViewDashboard, onRetakeSame, onRetakeNew, arenaScore, onArenaAnalysis, onRecoverAnalysis, sessionOnlyFeedback }: ResultViewProps) {
   const isArena = arenaScore !== undefined;
   const aiRequest = useAiRequestScope();
   const { toast } = useToast();
   const [analysisData, setAnalysisData] = useState<QuizAnalysis | null>(results.analysis || null);
   const [requestLanguage] = useState(lang);
   // Changing the save callback must not start another paid analysis.
+  const arenaAnalysis = useRef(onArenaAnalysis);
+  useEffect(() => { arenaAnalysis.current = onArenaAnalysis; }, [onArenaAnalysis]);
   const recover = useRef(onRecoverAnalysis);
   useEffect(() => { recover.current = onRecoverAnalysis; }, [onRecoverAnalysis]);
   const pending = useRef<{ source: ResultViewProps['results']; signal: AbortSignal } | null>(null);
@@ -83,7 +86,10 @@ export default function ResultView({ t, lang, results, onViewDashboard, onRetake
         }
         return;
       }
-      if (!signal.aborted) setAnalysisData(feedback);
+      if (!signal.aborted) {
+        setAnalysisData(feedback);
+        if (isArena) arenaAnalysis.current?.(feedback);
+      }
     } catch (e) {
       if (signal.aborted) return;
       console.error("AI Performance Analysis failed", e);

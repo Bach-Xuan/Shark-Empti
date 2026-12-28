@@ -35,7 +35,7 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | D01 | **Arena submissions.** Reuse the submission ID on a network retry. Assign a new ID when the learner deliberately retakes the exam. | [arena-lifecycle](../tests/arena-lifecycle.test.tsx) |
 | D02 | Preserve stored math escapes through rendering. | [math-text.tsx](../src/components/math-text.tsx) · [remediation-contracts](../tests/remediation-contracts.test.tsx) |
 | D03 | Retain dirty biography text across delayed snapshots and failed saves. | [profile-bio](../tests/profile-bio.test.tsx) |
-| D04 | Toggle each selected session once and exclude unavailable history. | [report-selection](../tests/report-selection.test.tsx) · [profile-report](../tests/profile-report.test.tsx) |
+| D04 | Toggle each session once and require an explicit choice when selected rows disappear. | [report-selection](../tests/report-selection.test.tsx) · [profile-report](../tests/profile-report.test.tsx) |
 | D05 | Discard obsolete validation after the setup or language changes. | [setup-lifecycle](../tests/setup-lifecycle.test.tsx) |
 | D06 | Keep the edit dialog and its text available after a rejected update. | [forum-edit](../tests/forum-edit.test.tsx) |
 | D07 | Deny orphan reads and resume cleanup after hiding the parent. | [API races](../tests/integration/api.test.ts) · [firebase.rules](../tests/firebase.rules.test.ts) |
@@ -141,6 +141,16 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | D107 | Compare small and large samples without AI and open the roadmap. | [Learning evidence](../tests/learning-evidence.test.ts) · [Dashboard interaction](../tests/dashboard-roadmap.test.tsx) |
 | D108 | Check ties, timeouts and unknown labels against totals. | [Learning evidence](../tests/learning-evidence.test.ts) |
 | D109 | Check rational and percentage equivalence, unit sums, wrong keys and unsupported formats. | [Learning evidence](../tests/learning-evidence.test.ts) |
+| D110 | Deliver cached snapshots to the head and continuation, then retry from the last confirmed cursor. | [paged-collection](../tests/paged-collection.test.tsx) |
+| D111 | Verify one analysis and one submission, then compare the coaching context with the graded attempt. | [arena-lifecycle](../tests/arena-lifecycle.test.tsx) |
+| D112 | Measure fresh, single-session and multi-page accounts, including the active job and activity record. | [integration/account-jobs](../tests/integration/account-jobs.test.ts) · [Batch limits](../tests/worker-batch.test.ts) |
+| D113 | Check a positive hit, a miss, ownership and quota settlement during cooldown. | [integration/ai-security](../tests/integration/ai-security.test.ts) |
+| D114 | Compare actual dispatch outcomes with failed generations and joined attempts. | [ai-attempt-route](../tests/ai-attempt-route.test.ts) · [Adapter](../tests/openrouter.test.ts) |
+| D115 | Evict and reload a selected page, then explicitly narrow the selection and verify the frozen preview. | [profile-report](../tests/profile-report.test.tsx) |
+| D116 | Check cached, loading, confirmed empty, failure and inactive subscriptions. | [arena-detail](../tests/arena-detail.test.tsx) |
+| D117 | Page through a long chat, minimize and reopen, then change attempts and check recall isolation. | [coaching-chat](../tests/coaching-chat.test.tsx) |
+| D118 | Check one tab stop, date and activity labels, arrow movement, touch selection and leap days. | [activity-calendar](../tests/activity-calendar.test.tsx) |
+| D119 | Exercise no dialog, one unload prompt, multiple dialogs and failed navigation. | [reload](../tests/reload.test.ts) |
 
 ## CODE QUALITY
 

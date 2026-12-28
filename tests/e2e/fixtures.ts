@@ -1,4 +1,4 @@
-import { test as base, expect, type Dialog, type Page, type Route } from '@playwright/test';
+import { test as base, expect, type Route } from '@playwright/test';
 import { allowedVerificationRequest } from './network-policy';
 import { requireLocalEmulators } from '../../scripts/lib/demo-build.mjs';
 
@@ -19,16 +19,5 @@ export const test = base.extend<{ faultRoutes: FaultRoutes }>({
   },
 });
 
-// A browser can skip beforeunload on one reload but show it on the next.
-// Always remove this handler, including when navigation fails or no prompt appears.
-export async function reloadWithConfirmation(page: Page) {
-  const accept = (dialog: Dialog) => dialog.accept();
-  page.on('dialog', accept);
-  try {
-    await page.reload();
-  } finally {
-    page.off('dialog', accept);
-  }
-}
-
+export { reloadWithConfirmation } from './reload';
 export { expect };
