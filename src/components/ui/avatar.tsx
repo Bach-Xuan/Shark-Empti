@@ -3,6 +3,7 @@
 import * as AvatarPrimitive from "@radix-ui/react-avatar"
 import * as React from "react"
 
+import { avatarUrl } from '@/lib/avatar-url'
 import { cn } from "@/lib/utils"
 
 const Avatar = React.forwardRef<
@@ -28,6 +29,8 @@ const AvatarImage = React.forwardRef<
     ref={ref}
     className={cn("aspect-square h-full w-full", className)}
     {...props}
+    src={avatarUrl(props.src) || undefined}
+    referrerPolicy="no-referrer"
   />
 ))
 AvatarImage.displayName = AvatarPrimitive.Image.displayName

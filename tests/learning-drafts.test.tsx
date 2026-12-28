@@ -187,7 +187,7 @@ it('writes unchanged content once, survives a failed pointer switch, and removes
 
 it('reopens a frozen obsolete zero as progress without silently changing the learner answer', () => {
   const id = crypto.randomUUID();
-  const item = { ...history.quizResults[0], type: 'Short Answer', correct: '00', userAnswer: '-0', options: undefined };
+  const item = { ...history.quizResults[0], question: '1-1?', type: 'Short Answer', correct: '00', userAnswer: '-0', options: undefined };
   const completion = { ...history, schemaVersion: 2, date: Date.now(), config: { ...history.config, type: 'Short Answer' }, quizResults: [item] };
   const restored = restoreQuizSession({ id, completion });
   expect(restored).toMatchObject({ id, questions: [{ correct: '0' }], progress: { index: 0, answers: [], input: '' } });

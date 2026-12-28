@@ -2,7 +2,7 @@ import type { FirebaseApp } from 'firebase/app';
 import { connectFirestoreEmulator, initializeFirestore, type Firestore } from 'firebase/firestore';
 import { firestoreTransportSettings } from './firestore-transport';
 
-export { ensureLearnerProfile } from './profile-bootstrap';
+export { watchLearnerSession } from './profile-bootstrap';
 
 const initialized = new WeakMap<FirebaseApp, Firestore>();
 

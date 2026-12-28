@@ -1,3 +1,4 @@
+import { avatarUrl } from '@/lib/avatar-url';
 import { LEARNING_LIMITS } from '@/lib/data-limits';
 import { calculateArenaScore, answersMatch, isArenaTimeout, validQuestionAnswer } from '@/lib/arena-scoring';
 import { ARENA_SESSION_TTL_MS,arenaFingerprint,arenaSessionId } from '@/lib/arena-session';
@@ -77,7 +78,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         examId,
         userId: uid,
         userName: decoded.displayName || 'Learner',
-        userPhoto: decoded.photoURL || '',
+        userPhoto: avatarUrl(decoded.photoURL),
         score,
         duration,
         timingVersion: 1,

@@ -91,7 +91,7 @@ export function DashboardInsightList({ title, icon, data, type, t, onCopy, isCop
           {title}
         </CardTitle>
         <div className="flex items-center gap-2 shrink-0">
-          {type === 'feedback' && data.length > 0 && onExpandRoadmap && (
+          {type === 'feedback' && onExpandRoadmap && (
             <Button
               variant="outline"
               size="sm"

@@ -44,6 +44,17 @@ it('passes the original topic identity to Practice when Dashboard displays a tra
   await userEvent.setup().click(screen.getAllByRole('button', { name: translations.vi.fixMyWeakness })[0]);
   expect(onFixWeakness).toHaveBeenCalledWith('Phép cộng', 'practice', JSON.stringify(['math', 'none', 'Addition']));
 });
+it('opens objective priorities and practices an exact topic without AI feedback', async () => {
+  const onFixWeakness = vi.fn();
+  const row = { ...history, analysis: undefined, quizResults: [{ ...history.quizResults[0], userAnswer: '3', isCorrect: false }] };
+  render(<DashboardView history={[row]} personalNotes="" notesRevision={0} notesReady onNotesChange={async () => true}
+    onFixWeakness={onFixWeakness} t={translations.en} lang="en" />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: translations.en.expandView }));
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: translations.en.fixMyWeakness }));
+  expect(onFixWeakness).toHaveBeenCalledWith('Addition', 'practice', JSON.stringify(['math', 'none', 'Addition']));
+});
+
 it('shares stable progress across dashboard, expanded roadmap, locale changes and remount', async () => {
   const props = { history: [history], personalNotes: '', notesRevision: 0, notesReady: true, onNotesChange: async () => true };
   const view = render(<DashboardView {...props} t={translations.en} lang="en" />);

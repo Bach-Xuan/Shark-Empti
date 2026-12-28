@@ -8,27 +8,25 @@ type Props = { scores: SkillScores; lang: Language };
 export function EvidenceNote({ scores, lang }: Props) {
   const vi = lang === 'vi';
   const groups = [
-    ['oneBand', vi ? 'Giảm 1 bậc' : 'Lowered by 1 band'],
-    ['twoBands', vi ? 'Giảm 2 bậc' : 'Lowered by 2 bands'],
-    ['provisional', vi ? 'Tạm tính, chưa có quan sát trực tiếp' : 'Provisional, no direct observations'],
+    ['unobserved', vi ? 'Chưa có bằng chứng' : 'No direct evidence'],
+    ['provisional', vi ? 'Ít bằng chứng' : 'Limited evidence'],
+    ['legacy', vi ? 'Ước tính cũ, chưa có chỉ số câu' : 'Legacy estimate without question references'],
   ] as const;
-  const notes = groups.flatMap(([key, label]) => {
-    const subjects = scores.filter(row => row[key]).map(row =>
-      row.count > 1 ? `${row.subject} (${row[key]}/${row.count})` : row.subject);
-    return subjects.length ? [<li key={key}><strong>{label}</strong> — {subjects.join(', ')}</li>] : [];
+  const notes = groups.flatMap(([status, label]) => {
+    const subjects = scores.filter(row => row.status === status).map(row =>
+      row.observations ? `${row.subject} (${row.observations})` : row.subject);
+    return subjects.length ? [<li key={status}><strong>{label}</strong> — {subjects.join(', ')}</li>] : [];
   });
   if (!notes.length) return null;
   return <aside role="note" className="mt-4 space-y-1 border-l-4 border-amber-500 pl-3 text-left text-sm leading-relaxed text-foreground print:text-black">
-    <p>{vi ? 'Dữ liệu còn ít nên một số điểm kỹ năng được điều chỉnh. Điểm bài làm giữ nguyên.'
-      : 'Limited evidence affected these skill estimates. Quiz scores are unchanged.'}</p>
     <ul>{notes}</ul>
-    {scores.some(row => row.count > 1) && <p>{vi ? 'Trong ngoặc là số bài bị ảnh hưởng trên tổng số bài có điểm kỹ năng đó.'
-      : 'Parentheses show affected attempts out of those scored for each skill.'}</p>}
+    {scores.some(row => row.status === 'provisional') && <p>{vi
+      ? 'Số trong ngoặc là số câu làm bằng chứng. Ít câu không làm giảm điểm.'
+      : 'Numbers in parentheses count supporting questions. Small samples do not lower scores.'}</p>}
   </aside>;
 }
 
 export function SkillSummary({ scores, lang, numbered = false }: Props & { numbered?: boolean }) {
-  if (!scores.some(row => row.A !== null)) return null;
   const title = lang === 'vi' ? 'Điểm kỹ năng ước tính' : 'Estimated skill scores';
   return <section className="text-left" aria-label={title}>
     <h3 className="mb-3 font-bold text-foreground">{title}</h3>
@@ -42,7 +40,7 @@ export function SkillSummary({ scores, lang, numbered = false }: Props & { numbe
             {subject}
           </dt>
           <dd className="shrink-0 text-right font-bold tabular-nums">
-            <span>{A === null ? '—' : A.toLocaleString(lang, { maximumFractionDigits: 1 }) + '/100'}</span>
+            <span>{A === null ? 'N/A' : A.toLocaleString(lang, { maximumFractionDigits: 1 }) + '/100'}</span>
             {alert && <span className="block text-xs">{alert.label[lang]}</span>}
           </dd>
         </div>;

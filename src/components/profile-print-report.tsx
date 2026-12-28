@@ -75,12 +75,12 @@ export function ProfilePrintDocument({ stats, roadmapStatus, name, issued, t, la
       <table><caption>{t.academicReport}</caption><thead><tr><th>{t.dashboard}</th><th>%</th></tr></thead>
         <tbody>{stats.radarData.map(({ subject, A }) => {
           const alert = scoreAlert(A);
-          const value = A === null ? '—' : A.toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+          const value = A === null ? 'N/A' : A.toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
           return <tr key={subject}><th scope="row">{subject}</th>
             <td>{alert ? <strong>{value} · {alert.label[lang]}</strong> : value}</td></tr>;
         })}</tbody></table>
       <EvidenceNote scores={stats.radarData} lang={lang} />
-      <table><caption>{t.totalErrors}</caption><thead><tr><th>{t.frequentError}</th><th>{t.totalErrors}</th></tr></thead>
+      <table><caption>{t.totalErrors}</caption><thead><tr><th>{t.errorCategoryLabel}</th><th>{t.totalErrors}</th></tr></thead>
         <tbody>{stats.barData.map(error => <tr key={error.name}><th scope="row">{error.name}</th><td>{error.count}</td></tr>)}</tbody></table>
     </section>
     {stats.processedGroupedInsights.map(group => {

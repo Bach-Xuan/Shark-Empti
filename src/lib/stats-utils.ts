@@ -14,6 +14,7 @@ export interface DashboardStats {
   totalAttempts: number;
   totalErrors: number;
   mostFrequentError: string;
+  focusTopics: { topicId: string; topic: string; errorCount: number; totalQuestions: number }[];
   radarData: SkillScores;
   barData: Array<{ name: string; count: number }>;
   processedGroupedInsights: Array<{
@@ -40,6 +41,9 @@ const ERROR_TYPES = [
 type ErrorType = (typeof ERROR_TYPES)[number];
 
 interface TopicInsight {
+  evaluated?: boolean;
+  missedSessions: number;
+  lastMiss?: number;
   topic: string;
   strengths: string[];
   weaknesses: string[];
@@ -57,6 +61,7 @@ interface LocalizedAnalysis {
 type SessionAnalysis = Partial<Record<Language, LocalizedAnalysis>>;
 
 const createEmptyTopicInsight = (): TopicInsight => ({
+  missedSessions: 0,
   topic: '',
   strengths: [],
   weaknesses: [],
@@ -97,7 +102,8 @@ export function calculateDashboardStats(
   const topicInsights = new Map<string, TopicInsight>();
 
   // Deterministic recency ordering also makes capped lists independent of fetch order.
-  newestFirst(history).forEach(session => {
+  const ordered = newestFirst(history);
+  ordered.forEach(session => {
     const topic = studyTopic(session.config, currentLang, t);
 
     const topicId = roadmapTopicId(session.config);
@@ -106,6 +112,10 @@ export function calculateDashboardStats(
     topicInsights.set(topicId, currentTopic);
 
     currentTopic.totalQuestions += session.quizResults.length;
+    if (session.quizResults.some(item => !item.isCorrect)) {
+      currentTopic.missedSessions++;
+      currentTopic.lastMiss ??= session.date;
+    }
 
     session.quizResults.forEach((result, index) => {
       if (result.isCorrect) return;
@@ -126,9 +136,28 @@ export function calculateDashboardStats(
     currentTopic.recommendations.push(...roadmapRecommendations(session, currentLang));
     if (!analysis) return;
 
-    currentTopic.strengths.push(...(analysis.strengths || []));
-    currentTopic.weaknesses.push(...(analysis.weaknesses || []));
+    // Free-text feedback has no stable knowledge ID. Keep both sides from
+    // the same latest assessment so an old weakness cannot shadow progress.
+    if (currentTopic.evaluated || !(analysis.strengths?.length || analysis.weaknesses?.length)) return;
+    currentTopic.evaluated = true;
+    const distinct = (values: string[] = []) => {
+      const entries = new Map<string, string>();
+      for (const value of values) {
+        const text = value.trim();
+        if (text) entries.set(text.normalize('NFC'), text);
+      }
+      return entries;
+    };
+    const strengths = distinct(analysis.strengths), weaknesses = distinct(analysis.weaknesses);
+    currentTopic.strengths = [...strengths].filter(([key]) => !weaknesses.has(key)).map(([, text]) => text);
+    currentTopic.weaknesses = [...weaknesses].filter(([key]) => !strengths.has(key)).map(([, text]) => text);
   });
+
+  // A one-in-four prior moderates small samples. Ties favor recurring and recent errors.
+  const focusTopics = [...topicInsights].filter(([, item]) => item.errorCount && item.topic)
+    .sort(([, a], [, b]) => (b.errorCount + 1) / (b.totalQuestions + 4) - (a.errorCount + 1) / (a.totalQuestions + 4)
+      || b.missedSessions - a.missedSessions || (b.lastMiss ?? 0) - (a.lastMiss ?? 0))
+    .slice(0, 3).map(([topicId, { topic, errorCount, totalQuestions }]) => ({ topicId, topic, errorCount, totalQuestions }));
 
   const processedGroupedInsights = Array.from(topicInsights.entries())
     .map(([topicId, data]) => ({
@@ -158,21 +187,18 @@ export function calculateDashboardStats(
     Unclassified: currentLang === 'vi' ? 'Chưa phân loại' : 'Unclassified',
   };
 
-  const dominantError = Object.entries(errorFrequency).reduce((prev, current) =>
-    current[1] >= prev[1] ? current : prev
-  );
-
-  const mostFrequentError =
-    dominantError[1] > 0
-      ? errorLabels[dominantError[0] as keyof typeof errorLabels] ||
-        dominantError[0]
-      : t.none;
+  // Timeouts and unclassified responses remain separate counts in barData.
+  const classified = ERROR_TYPES.filter(key => key !== 'Time Expired' && key !== 'Unclassified');
+  const peak = Math.max(...classified.map(key => errorFrequency[key]));
+  const mostFrequentError = peak ? classified.filter(key => errorFrequency[key] === peak)
+    .map(key => errorLabels[key]).join(' · ') : t.none;
 
   return {
     totalAttempts,
     totalErrors,
     mostFrequentError,
-    radarData: skillScores(history.map(item => item.analysis), t),
+    focusTopics,
+    radarData: skillScores(ordered.map(item => item.analysis), t, ordered),
     barData: Object.entries(errorFrequency).map(([key, count]) => ({
       name: errorLabels[key as keyof typeof errorLabels] || key,
       count,

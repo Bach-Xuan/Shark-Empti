@@ -1,5 +1,6 @@
 'use client';
 
+import { SessionRevision } from './session-revision';
 import { FirebaseErrorListener } from '@/components/firebase-error-listener';
 import type { FirebaseApp } from 'firebase/app';
 import { Auth,onAuthStateChanged,signOut,type User } from 'firebase/auth';
@@ -20,6 +21,21 @@ export function preloadLearnerModules() {
   return Promise.all([loadFirestore(), loadConsent()]).catch(() => undefined);
 }
 
+// This component is mounted only when ServiceConsent accepts the current user.
+function ProfileSession({ user, children, onFailure }: { user: User; children: React.ReactNode; onFailure: () => void }) {
+  const [generation, setGeneration] = useState(0);
+  useEffect(() => {
+    let active = true;
+    let stop: (() => void) | undefined;
+    void loadFirestore().then(({ watchLearnerSession }) => {
+      if (!active) return;
+      stop = watchLearnerSession(user, resume => setGeneration(value => !value || resume ? value + 1 : value), onFailure);
+    }).catch(() => { if (active) onFailure(); });
+    return () => { active = false; stop?.(); };
+  }, [user, onFailure]);
+  return generation ? <SessionRevision.Provider value={generation}>{children}</SessionRevision.Provider> : <RouteSkeleton view="setup" />;
+}
+
 interface FirebaseContextProps {
   firebaseApp: FirebaseApp;
   firestore?: Firestore;
@@ -38,6 +54,7 @@ export const FirebaseProvider: React.FC<{
   requireServiceConsent?: boolean;
 }> = ({ firebaseApp, firestore, auth, children, requireServiceConsent = true }) => {
   const [state, setState] = useState<{ user: User | null; loading: boolean; profileError: boolean; consent?: ConsentComponent }>({ user: null, loading: true, profileError: false });
+  const profileFailed = React.useCallback(() => setState(previous => ({ ...previous, loading: false, profileError: true })), []);
   const [repair, setRepair] = useState(0);
   const [authStalled, setAuthStalled] = useState(false);
   const epoch = useRef(0);
@@ -57,15 +74,15 @@ export const FirebaseProvider: React.FC<{
       if (!requireServiceConsent) { setState({ user, loading: false, profileError: false }); return; }
       const timer = setTimeout(() => { if (current === epoch.current) setState({ user, loading: false, profileError: true }); }, 15000);
       profileTimer = timer;
-      const prepareProfile = loadFirestore().then(({ initializeClientFirestore, ensureLearnerProfile }) => {
+      const prepareFirestore = loadFirestore().then(({ initializeClientFirestore }) => {
         if (current !== epoch.current) return;
-        return ensureLearnerProfile(firestore ?? initializeClientFirestore(firebaseApp), user);
+        if (!firestore) initializeClientFirestore(firebaseApp);
       });
       const prepareConsent = loadConsent().then(module => {
         if (current === epoch.current) setState(previous => ({ ...previous, consent: module.ServiceConsent }));
         return module;
       });
-      void Promise.all([prepareProfile, prepareConsent]).finally(() => clearTimeout(timer)).then(
+      void Promise.all([prepareFirestore, prepareConsent]).finally(() => clearTimeout(timer)).then(
         ([, { ServiceConsent }]) => { if (current === epoch.current) setState({ user, loading: false, profileError: false, consent: ServiceConsent }); },
         () => { if (current === epoch.current) setState({ user, loading: false, profileError: true }); },
       );
@@ -91,7 +108,9 @@ export const FirebaseProvider: React.FC<{
             <Link className="service-link border-2" href="/account/data">{publicMessages[lang].dataControls}</Link>
           </main>
         ) : state.user && requireServiceConsent ? (
-          ServiceConsent ? <ServiceConsent user={state.user} preparingProfile={state.loading}>{children}</ServiceConsent> : <RouteSkeleton view="setup" />
+          ServiceConsent ? <ServiceConsent user={state.user} preparingProfile={state.loading}>
+            <ProfileSession user={state.user} onFailure={profileFailed}>{children}</ProfileSession>
+          </ServiceConsent> : <RouteSkeleton view="setup" />
         ) : children}
       </React.Fragment>
       </AuthStateContext.Provider>

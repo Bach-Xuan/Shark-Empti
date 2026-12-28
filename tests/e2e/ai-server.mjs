@@ -14,9 +14,9 @@ createServer(async (request, response) => {
   const vi = data.language === 'vi' || system.includes('Requested language: vi');
   const explanation = vi ? 'Cộng hai và hai được bốn.' : 'Adding two and two gives four.';
   const answered = data.quizResults?.some(item => item.userAnswer && item.userAnswer !== '-');
-  const metrics = Object.fromEntries(skills.map(key => [key, answered && key !== 'errorAwareness' ? (key === 'applicationSkill' ? 64 : 70) : 39]));
+  const metrics = Object.fromEntries(skills.map(key => [key, answered && key !== 'errorAwareness' ? (key === 'applicationSkill' ? 64 : key === 'conceptMastery' ? 39 : 70) : 0]));
   const skillEvidence = Object.fromEntries(skills.map(key => [key, answered && key !== 'errorAwareness'
-    ? { observations: 1, bandsLowered: 2 } : { observations: 0, bandsLowered: 0 }]));
+    ? { evidenceQuestionIndices: [data.quizResults.findIndex(item => item.userAnswer && item.userAnswer !== '-' && !item.timedOut)] } : { evidenceQuestionIndices: [] }]));
   let output;
   if (health) output = { ready: true };
   else if ('userMessage' in data) output = { aiResponse: explanation };

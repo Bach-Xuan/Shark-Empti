@@ -42,12 +42,8 @@ import { useToast } from '@/hooks/use-toast';
 import { translations,TranslationSet } from '@/lib/translations';
 import { cn } from '@/lib/utils';
 import { signOut } from 'firebase/auth';
-import {
-doc,
-getDoc,
-serverTimestamp,
-updateDoc
-} from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
+import { communityRequest } from '@/lib/forum-client';
 import {
 AlertCircle,
 ArrowRight,
@@ -134,21 +130,17 @@ if (!authLoading && !user) {
 
   const handleSaveBio = async () => {
     if (!user) return;
-    const userRef = doc(firestore, 'users', user.uid);
-    await biography.save(value => updateDoc(userRef, {
-      bio: value,
-      updatedAt: serverTimestamp()
-    }), () => {
+    await biography.save(async value => {
+      await communityRequest(user, '/api/account/profile', { action: 'bio', bio: value });
+    }, () => {
       toast({
         title: uiMessage(lang, "profile.updated"),
         description: uiMessage(lang, "profile.your_profile_has_been_saved_successfully"),
       });
     }, error => {
-      errorEmitter.emit('permission-error', new FirestorePermissionError({
-        path: userRef.path,
-        operation: 'update',
-        requestResourceData: { bio },
-      }, error));
+      const code = error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+        ? error.code : 'APP-REQUEST-FAILED';
+      showUnexpectedErrorToast(code, 'Profile update failed.', {}, lang);
     });
   };
 

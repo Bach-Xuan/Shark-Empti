@@ -1,4 +1,5 @@
 'use client';
+import { useSessionRevision } from '@/firebase/session-revision';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { getDocs,limit,onSnapshot,query,startAfter,type DocumentData,type Query,type QueryDocumentSnapshot } from 'firebase/firestore';
@@ -27,6 +28,7 @@ function pageIdentity(docs: QueryDocumentSnapshot<DocumentData>[], order: PageOr
 
 /** Opt in only for queries with known sort fields. Other sources reset on every snapshot. */
 export function usePagedCollection<T>(source: Query<DocumentData> | null, read: (id: string, data: DocumentData) => T | null, order?: PageOrder) {
+ const sessionRevision = useSessionRevision();
  const reader = useRef(read);
  useEffect(() => { reader.current = read; }, [read]);
  const currentSource = useRef(source);
@@ -90,7 +92,7 @@ export function usePagedCollection<T>(source: Query<DocumentData> | null, read: 
    setLoading(false);
   }, cause => { clearTimeout(timer); if (generation === epoch.current) { setPageError(null); setError(report(cause)); setItems([]); setHasMore(false); cursor.current = null; setLoading(false); setInvalidRecords(0); } });
   return () => { clearTimeout(timer); lifecycle.current++; unsubscribe(); };
- }, [source, order, decode, report, retryEpoch]);
+ }, [source, order, decode, report, retryEpoch, sessionRevision]);
  const retry = useCallback(() => setRetryEpoch(value => value + 1), []);
  const loadMore = useCallback(async () => {
   if (!source || currentSource.current !== source || !cursor.current || busy.current || !hasMore) return;

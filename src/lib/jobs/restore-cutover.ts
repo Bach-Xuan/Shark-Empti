@@ -73,7 +73,7 @@ async function reconcileDocuments(db: Firestore, auth: Auth, deleted: Set<string
     let writes = 0;
     for (const row of rows) {
       const data = row.data(), path = row.ref.path;
-      if (!data || ['_accountLocks', '_deletionJournal', '_serviceState'].includes(path.split('/')[0])) continue;
+      if (!data || ['_accountLocks', '_deletionJournal', '_serviceState', '_sessionAccess'].includes(path.split('/')[0])) continue;
       if (isCommunityProjectionPath(path)) {
         if (!isManagedCommunityProjection(path, data)) throw new Error('Unknown data in a public projection namespace.');
         if (verify) await verifyProjection(db, path, data);

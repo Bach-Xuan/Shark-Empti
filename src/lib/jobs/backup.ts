@@ -10,7 +10,7 @@ import { PrivateJobStorage } from './storage';
 import type { JobCursor, JobRecord, StepResult } from './types';
 
 const WINDOW_MS = 5 * 60_000;
-const EXCLUDED_CONTROL_COLLECTIONS = new Set(['_jobWorkerState', '_serviceState']);
+const EXCLUDED_CONTROL_COLLECTIONS = new Set(['_jobWorkerState', '_serviceState', '_sessionAccess']);
 async function part(id: string, job: JobRecord, data: unknown, records: number) {
   const bytes = Buffer.from(JSON.stringify(data));
   return new PrivateJobStorage().put('backups/' + id + '/' + digest(bytes) + '.enc', bytes, records, job.expiresAtMs);

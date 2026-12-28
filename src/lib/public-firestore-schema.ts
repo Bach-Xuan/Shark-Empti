@@ -1,3 +1,4 @@
+import { avatarUrl } from './avatar-url';
 import { quizTypeSchema } from '@/lib/quiz-config';
 import { z } from 'zod';
 import { questionContentSchema, questionMetadata } from '@/ai/question-schema';
@@ -9,7 +10,7 @@ import { COMMUNITY_PRIVACY_VERSION } from './community-privacy';
 const text = (max: number) => z.string().trim().min(1).max(max);
 const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const identity = text(128);
-const photo = z.string().max(2048).refine(value => value === '' || /^https?:\/\//i.test(value));
+const photo = z.string().max(2048).refine(value => value === '' || /^https?:\/\//i.test(value)).transform(avatarUrl);
 // Dates are presentation metadata: a corrupt or pending legacy timestamp is unknown.
 const storedDate = z.unknown().transform(readTimeMillis).default(null);
 const author = {

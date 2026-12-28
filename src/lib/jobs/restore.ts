@@ -54,7 +54,7 @@ export async function restoreBackup(options: {
       }
     }
   }
-  const excluded = new Set(['_accountJobs', '_jobWorkerState', '_jobBudgets', '_serviceState', '_accountLocks', '_deletionJournal']);
+  const excluded = new Set(['_accountJobs', '_jobWorkerState', '_jobBudgets', '_serviceState', '_sessionAccess', '_accountLocks', '_deletionJournal']);
   const deletedBudgetPaths = new Set([...deleted].flatMap(userBudgetPaths));
   let documents = 0, users = 0;
   for (const artifact of parts) {

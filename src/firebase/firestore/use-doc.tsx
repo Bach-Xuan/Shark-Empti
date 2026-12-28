@@ -1,4 +1,5 @@
 'use client';
+import { useSessionRevision } from '@/firebase/session-revision';
 
 import { useEffect, useMemo, useState } from 'react';
 import { doc, onSnapshot, type DocumentData, type DocumentReference } from 'firebase/firestore';
@@ -6,6 +7,7 @@ import { useFirestore } from '../provider';
 import { FirestorePermissionError } from '../errors';
 
 export function useDoc<T extends DocumentData = DocumentData>(path: string | null) {
+  const sessionRevision = useSessionRevision();
   const firestore = useFirestore();
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(Boolean(path));
@@ -56,7 +58,7 @@ export function useDoc<T extends DocumentData = DocumentData>(path: string | nul
       active = false;
       unsubscribe();
     };
-  }, [docRef, path, retryEpoch]);
+  }, [docRef, path, retryEpoch, sessionRevision]);
 
   return {
     data: ownerPath === path ? data : null,

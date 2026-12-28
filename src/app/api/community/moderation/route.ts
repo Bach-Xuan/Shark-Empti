@@ -1,3 +1,5 @@
+import { avatarUrl } from '@/lib/avatar-url';
+import { isDocumentId } from '@/lib/document-id';
 import { archiveSubjects, indexedArchive } from '@/lib/jobs/archive-subjects';
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldPath, FieldValue, Timestamp, type Transaction } from 'firebase-admin/firestore';
@@ -21,7 +23,17 @@ function ownsArchive(status: unknown, reportId: string, archived: { exists: bool
 // A restore can move a record behind the deletion worker's live-data cursor.
 // Check the actual snapshot, including legacy archives without subject keys.
 async function assertRestorable(transaction: Transaction, snapshot: unknown) {
-  const pending = getAdminDb().collection('_accountLocks').where('status', '==', 'deleting')
+  const author = snapshot && typeof snapshot === 'object' && 'authorId' in snapshot ? snapshot.authorId : null;
+  if (!isDocumentId(author) || author !== author.trim()) {
+    throw new ApiError('APP-DATA-INVALID', 409, 'The archive author requires repair.');
+  }
+  const db = getAdminDb();
+  if (author !== '__deleted__') {
+    const [lock, journal] = await transaction.getAll(db.collection('_accountLocks').doc(author), db.collection('_deletionJournal').doc(author));
+    if (lock.exists || journal.exists) throw new ApiError('APP-REQUEST-CONFLICT', 409, 'The archived author requires anonymization.');
+  }
+  // Other identities, including legacy reactions, may also be awaiting erasure.
+  const pending = db.collection('_accountLocks').where('status', '==', 'deleting')
     .orderBy(FieldPath.documentId()).select().limit(32);
   let page = await transaction.get(pending);
   if (page.empty) return;
@@ -108,9 +120,13 @@ export async function POST(request: NextRequest) {
         if (parentRef) transaction.update(parentRef, { commentsCount: Math.max(0, count - 1) });
         if (parent) parentPublication?.write({ ...parent.data(), commentsCount: Math.max(0, count - 1) });
       } else if (input.action === 'restore') {
-        transaction.create(ref, archive.get('snapshot'));
+        const snapshot = archive.get('snapshot');
+        const restored = snapshot.authorId === '__deleted__'
+          ? { ...snapshot, authorName: 'Former member', authorPhoto: '' }
+          : { ...snapshot, authorPhoto: avatarUrl(snapshot.authorPhoto) };
+        transaction.create(ref, restored);
         if (target.kind !== 'exam') {
-          const projection = projectForumMetadata(archive.get('snapshot'), target.kind);
+          const projection = projectForumMetadata(restored, target.kind);
           if (!projection) throw new ApiError('APP-DATA-INVALID', 409, 'The archive metadata requires repair.');
           transaction.create(forumPublicReference(db, ref.path)!, projection);
         }

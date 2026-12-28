@@ -96,7 +96,7 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | D62 | Check indexed labels, derived totals and timeouts. Do not infer a category from legacy counts. | [learning-contracts.test.ts](../tests/learning-contracts.test.ts) · [mistakes.ts](../src/lib/mistakes.ts) |
 | D63 | Reject a wrong fixed level or a section over 200 characters. Check Mixed distribution separately. | [ai-flows.test.ts](../tests/ai-flows.test.ts) · [question-schema.ts](../src/ai/question-schema.ts) |
 | D64 | Reject invalid choices, reversed verdicts and inconsistent practice scores. | [learning-contracts.test.ts](../tests/learning-contracts.test.ts) · [learning-records.ts](../src/lib/learning-records.ts) |
-| D65 | Reject unsupported labels and inconsistent observation or reduction counts. | [Observation thresholds](../tests/ai-flows.test.ts) · [learning-contracts.test.ts](../tests/learning-contracts.test.ts) · [analysis-schema.ts](../src/lib/analysis-schema.ts) |
+| D65 | Reject unsupported labels, duplicate or missing references, inconsistent counts and score reductions. | [Evidence checks](../tests/ai-flows.test.ts) · [learning-contracts.test.ts](../tests/learning-contracts.test.ts) · [analysis-schema.ts](../src/lib/analysis-schema.ts) |
 | D66 | Interrupt a write and remount in the same tab. Retry the original ID and payload without regenerating. | [playground.test.tsx](../tests/playground.test.tsx) · [flashcard-game.tsx](../src/components/playground/flashcard-game.tsx) |
 | D67 | Check history without analysis, original labels and known subject fallbacks. | [playground.test.tsx](../tests/playground.test.tsx) · [learning-contracts.test.ts](../tests/learning-contracts.test.ts) |
 | D68 | Reverse input order and repeat a label across attempts. Keep the newest distinct insights. | [learning-contracts.test.ts](../tests/learning-contracts.test.ts) · [stats-utils.ts](../src/lib/stats-utils.ts) |
@@ -124,6 +124,23 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | D90 | Place transient notices after the Forum toolbar and post actions. Finish loading reactions between press and release, then open the composer or return to the list. | [Component regression](../tests/forum-edit.test.tsx) and [browser publication](../tests/e2e/audit-fixes.spec.ts) |
 | D91 | Verify `es-toolkit` 1.54.0 and `hono` 4.13.28 against their parent ranges. Check registry evidence, chart rendering and the local Emulator suites. | [Lockfile](../package-lock.json) and [dependency audit](../scripts/dependency-audit.mjs) |
 | D92 | Simulate a stalled read and an outage after two pages. Retry the same cursor. Discard rows after denial or owner change. | [Continuation and denial](../tests/paged-collection.test.tsx) |
+| D93 | Reject restore for a locked or journaled author and publish only anonymized identity after scrubbing. | [Moderation transactions](../tests/integration/community.test.ts) |
+| D94 | Suppress arbitrary remote avatar URLs on publication and when reading legacy records. | [Public readers](../tests/public-firestore-schema.test.ts) · [Publication](../tests/integration/service-consent.test.ts) |
+| D95 | Deny direct profile writes and require consent, validated input and user and global budgets for changes. | [Rules](../tests/firebase.rules.test.ts) · [Profile API](../tests/integration/service-consent.test.ts) |
+| D96 | Reject missing, expired and disabled grants and tokens predating the cutoff. Check renewal, failed Auth revocation, retry with a prior token and account deletion. | [Rules](../tests/firebase.rules.test.ts) · [Renewal](../tests/session-access.test.ts) · [Deletion](../tests/integration/account-jobs.test.ts) · [Revocation](../tests/integration/service-consent.test.ts) · [Operator limits](ACCOUNT_OPERATIONS.md#firestore-session-access) |
+| D97 | Inspect actual script elements and nonce attributes across case, quoting and embedded delimiters. | [Parser tests](../tests/rendered-scripts.test.ts) · [Production checks](../scripts/production-smoke.mjs) |
+| D98 | Compare CO with Co and verify NFC equivalence. | [Learning evidence](../tests/learning-evidence.test.ts) |
+| D99 | Distinguish a measured zero from an empty list and from historical counts. | [Learning evidence](../tests/learning-evidence.test.ts) |
+| D100 | Compare sparse and cumulative samples and retakes with shuffled options. | [Learning evidence](../tests/learning-evidence.test.ts) |
+| D101 | Reject repeated, unanswered, expired and out-of-range references and mismatched stored counts. | [Learning evidence](../tests/learning-evidence.test.ts) · [Feedback](../tests/ai-flows.test.ts) |
+| D102 | Check recovery, ignored timeouts and relapse. | [Learning evidence](../tests/learning-evidence.test.ts) · [Practice](../tests/playground.test.tsx) |
+| D103 | Compare recurrence and template diversity with reordered inputs. | [Learning evidence](../tests/learning-evidence.test.ts) · [Practice](../tests/playground.test.tsx) |
+| D104 | Compare equal labels across grades and verify scope in both requests. | [Learning evidence](../tests/learning-evidence.test.ts) · [Practice](../tests/playground.test.tsx) |
+| D105 | Check one long item, the UTF-8 limit and the omission notice. | [Learning evidence](../tests/learning-evidence.test.ts) · [Practice](../tests/playground.test.tsx) |
+| D106 | Check the latest assessment and overlapping claims within a single assessment. | [Learning evidence](../tests/learning-evidence.test.ts) |
+| D107 | Compare small and large samples without AI and open the roadmap. | [Learning evidence](../tests/learning-evidence.test.ts) · [Dashboard interaction](../tests/dashboard-roadmap.test.tsx) |
+| D108 | Check ties, timeouts and unknown labels against totals. | [Learning evidence](../tests/learning-evidence.test.ts) |
+| D109 | Check rational and percentage equivalence, unit sums, wrong keys and unsupported formats. | [Learning evidence](../tests/learning-evidence.test.ts) |
 
 ## CODE QUALITY
 
@@ -200,7 +217,7 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | V04 | Compare registry results with the release policy and fail on active blocking advisories. | [dependency-audit](../tests/dependency-audit.test.ts) · [dependency-audit.mjs](../scripts/dependency-audit.mjs) |
 | V05 | Compare paired cold and warm samples under matching dependency and browser identities. | [performance-comparison.mjs](../scripts/performance-comparison.mjs) |
 | V06 | Build with local fonts and verify that guest bootstrap needs no remote font fetch. | [build-demo.mjs](../scripts/build-demo.mjs) |
-| V07 | **Measurement limits.** Distinguish a measured zero from missing evidence. Check the provisional cap of `39` for unobserved skills and the absence of a band reduction at `8+` observations. *These checks do not measure predictive accuracy.* | [skill evidence](../tests/ai-flows.test.ts) · [VALIDATION.md](../docs/VALIDATION.md) · [stats-utils](../tests/stats-utils.test.ts) |
+| V07 | **Measurement limits.** Distinguish a measured zero from missing evidence. Check N/A without evidence, limited evidence from one to seven items and unchanged scores across sample sizes. *These checks do not measure predictive accuracy.* | [skill evidence](../tests/ai-flows.test.ts) · [VALIDATION.md](../docs/VALIDATION.md) · [stats-utils](../tests/stats-utils.test.ts) |
 | V08 | **Restore integrity.** Verify provider IDs, custom claims, history ownership and deletion exclusions. Check interrupted deletion checkpoints separately. *See V09 for recovery time.* | [recovery fixture](../scripts/restore-recovery.ts) · [account-jobs](../tests/integration/account-jobs.test.ts) |
 | V11 | Load 50 then 100 seeded posts, verify owner likes and math, record separate wall times and DOM counts, then remove the fixtures. | [Populated Forum](../tests/performance/populated.spec.ts) · [measurement scope](VALIDATION.md#local-release-checks) |
 | V12 | Require the full workflow on every trigger. Reject missing browser engines, duplicate E2E modes and a browser-floor override. Check coverage, all three print engines, both restore checks and the dependency audit. | [Workflow](../.github/workflows/ci.yml) · [workflow contract](../scripts/pr-validation.mjs) · [regression tests](../tests/maintenance.test.ts) |

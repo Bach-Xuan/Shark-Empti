@@ -16,13 +16,16 @@ export class ApiError extends Error {
 }
 /** Identity only. Admission must check account barriers before returning control to a route. */
 export async function verifyRequestIdentity(request: Request) {
+  return (await verifyRequestSession(request)).uid;
+}
+
+export async function verifyRequestSession(request: Request) {
   const authorization = request.headers.get('authorization');
   if (!authorization?.startsWith('Bearer ')) throw new ApiError('AUTH-REQUIRED', 401, 'Authentication is required.');
   const token = authorization.slice(7);
   if (!token || token.length > 8192 || /\s/.test(token)) throw new ApiError('AUTH-INVALID', 401, 'Authentication is invalid or expired.');
   const auth = getAdminAuth();
-  let uid: string;
-  try { uid = (await auth.verifyIdToken(token, true)).uid; }
+  try { return await auth.verifyIdToken(token, true); }
   catch (error) {
     const code = error && typeof error === 'object' && 'code' in error ? error.code : '';
     if (['auth/argument-error', 'auth/invalid-argument', 'auth/invalid-id-token', 'auth/id-token-expired', 'auth/id-token-revoked', 'auth/user-disabled', 'auth/user-not-found'].includes(String(code))) {
@@ -31,7 +34,6 @@ export async function verifyRequestIdentity(request: Request) {
     // An Auth service outage is not evidence that the user's session is invalid.
     throw new ApiError('APP-UNAVAILABLE', 503, 'Authentication is temporarily unavailable.');
   }
-  return uid;
 }
 
 export async function authenticatedUser(request: Request, options: AccountAccessOptions = {}) {

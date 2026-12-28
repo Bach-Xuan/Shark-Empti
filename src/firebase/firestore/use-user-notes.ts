@@ -1,5 +1,6 @@
 
 'use client';
+import { useSessionRevision } from '@/firebase/session-revision';
 
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -13,6 +14,7 @@ import { readNoteVersion, saveNoteVersion, type SaveNote } from './note-version'
 
 export function useUserNotes() {
   const { user } = useUser();
+  const sessionRevision = useSessionRevision();
   const db = useFirestore();
   const uid = user?.uid;
   const [subscriptionAttempt, setSubscriptionAttempt] = useState(0);
@@ -41,7 +43,7 @@ export function useUserNotes() {
     );
 
     return () => { active = false; confirmed.current = null; unsubscribe(); };
-  }, [uid, db, subscriptionAttempt]);
+  }, [uid, db, subscriptionAttempt, sessionRevision]);
 
   const updateNotes = useCallback<SaveNote>(async (newContent, base) => {
     if (!uid || !db || confirmed.current?.uid !== uid || confirmed.current.db !== db) return false;

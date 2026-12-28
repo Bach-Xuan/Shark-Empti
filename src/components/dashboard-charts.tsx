@@ -48,6 +48,7 @@ export function DashboardCharts({ dashboardStats, lang, t }: Props) {
   const radarData = isMobile
     ? dashboardStats?.radarData.map((row, index) => ({ ...row, subject: String(index + 1) }))
     : dashboardStats?.radarData;
+  const complete = radarData?.every(metric => metric.A !== null);
   const sideMargin = isMobile ? 42 : 90;
   const largest = Math.max(1, ...(dashboardStats?.barData.map(row => row.count) ?? []));
 
@@ -62,8 +63,8 @@ export function DashboardCharts({ dashboardStats, lang, t }: Props) {
             {t.learningSkillsChart}
           </CardTitle>
         </CardHeader>
-        <div className="h-[260px] sm:h-[320px] relative">
-          {dashboardStats?.radarData.some(metric => metric.A !== null) ? <ResponsiveContainer width="100%" height="100%">
+        {complete ? <div className="h-[260px] sm:h-[320px] relative">
+          <ResponsiveContainer width="100%" height="100%">
             <RadarChart
               cx="50%"
               cy="50%"
@@ -84,9 +85,11 @@ export function DashboardCharts({ dashboardStats, lang, t }: Props) {
                 fillOpacity={0.6}
               />
             </RadarChart>
-          </ResponsiveContainer> : <div className="flex h-full items-center justify-center"><UiText id="noData" /></div>}
-        </div>
-        {dashboardStats && <SkillSummary scores={dashboardStats.radarData} lang={lang} numbered={isMobile} />}
+          </ResponsiveContainer>
+        </div> : dashboardStats ? <p className="mb-4 text-sm text-muted-foreground">
+          {lang === 'vi' ? 'Biểu đồ sẽ hiện khi cả sáu kỹ năng đều có điểm.' : 'The chart appears once all six skills have scores.'}
+        </p> : <UiText id="noData" />}
+        {dashboardStats && <SkillSummary scores={dashboardStats.radarData} lang={lang} numbered={isMobile && complete} />}
       </Card>
 
       <Card className="card-duo p-4 md:p-12 group border-primary/20 shadow-none hover:shadow-[0_20px_0_0_var(--duo-shadow)] overflow-hidden">

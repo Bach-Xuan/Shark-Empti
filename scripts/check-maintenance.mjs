@@ -147,7 +147,7 @@ for (const line of audit.split(/\r?\n/)) {
 }
 const verification = fs.readFileSync(path.join(root, 'docs/VERIFICATION.md'), 'utf8');
 const evidenceIds = new Set();
-for (const [, id, evidence] of verification.matchAll(/^\| ([A-Z]\d{2}) \| [^|\r\n]+ \| ([^|\r\n]+) \|/gm)) {
+for (const [, id, evidence] of verification.matchAll(/^\| ([A-Z]\d{2,}) \| [^|\r\n]+ \| ([^|\r\n]+) \|/gm)) {
   if (evidenceIds.has(id) || !findingIds.has(id) || !evidence.includes('](')) {
     problems.push('Invalid or duplicate verification entry for ' + id);
   }

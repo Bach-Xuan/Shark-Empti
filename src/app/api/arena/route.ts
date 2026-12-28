@@ -1,3 +1,4 @@
+import { avatarUrl } from '@/lib/avatar-url';
 import { matchesQuizConfig } from '@/lib/quiz-config';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import { arenaConfigSchema, arenaExamSchema, arenaQuestionSchema } from '@/lib/public-firestore-schema';
@@ -21,7 +22,7 @@ export async function POST(request: NextRequest) {
     const { requestId, ...input } = createSchema.parse(await readLimitedJson(request, 900_000));
     const user = await getAdminAuth().getUser(uid);
     const exam = arenaExamSchema.parse({ ...input, authorId: uid,
-      authorName: user.displayName || 'Learner', authorPhoto: user.photoURL || '',
+      authorName: user.displayName || 'Learner', authorPhoto: avatarUrl(user.photoURL),
       totalAttempts: 0, createdAt: new Date(),
     });
     // Remove optional undefined properties before sending the validated wire record.

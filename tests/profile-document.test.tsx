@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { SessionRevision } from '@/firebase/session-revision';
+import { render, fireEvent } from '@testing-library/react';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { useDoc } from '@/firebase/firestore/use-doc';
@@ -31,4 +34,22 @@ it('bounds an unsettled document subscription and clears the timeout when valid 
   act(() => mocks.callbacks[0]({ exists: () => true, data: () => ({ bio: 'Recovered' }) }));
   expect(result.current.error).toBeNull();
   expect(result.current.data).toEqual({ bio: 'Recovered' });
+});
+
+it('reopens a listener on renewal after expiry without losing local edits', () => {
+  function Editor() {
+    const { data } = useDoc('users/one');
+    const [draft, setDraft] = useState('');
+    return <input aria-label="Bio" value={draft} placeholder={data?.bio} onChange={event => setDraft(event.target.value)} />;
+  }
+  const page = (revision: number) => <SessionRevision.Provider value={revision}><Editor /></SessionRevision.Provider>;
+  const view = render(page(1));
+  const input = view.getByRole('textbox') as HTMLInputElement;
+  fireEvent.change(input, { target: { value: 'Pending changes' } });
+  view.rerender(page(2));
+  expect(mocks.callbacks).toHaveLength(2);
+  act(() => mocks.callbacks[1]({ exists: () => true, data: () => ({ bio: 'Current' }) }));
+  act(() => mocks.callbacks[0]({ exists: () => true, data: () => ({ bio: 'Old' }) }));
+  expect(input.placeholder).toBe('Current');
+  expect(input.value).toBe('Pending changes');
 });

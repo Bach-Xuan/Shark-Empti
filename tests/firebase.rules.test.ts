@@ -1,7 +1,7 @@
 import { assertFails,assertSucceeds,initializeTestEnvironment,RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { type Firestore,disableNetwork,enableNetwork,collection,deleteDoc,deleteField,doc,getDoc,getDocs,query,serverTimestamp,setDoc,updateDoc,where } from 'firebase/firestore';
 import fs from 'node:fs';
-import { afterAll,afterEach,beforeAll,describe,it,expect } from 'vitest';
+import { afterAll,afterEach,beforeAll,beforeEach,describe,it,expect } from 'vitest';
 import { saveNoteVersion } from '@/firebase/firestore/note-version';
 import { recordActiveDay } from '@/firebase/firestore/record-active-day';
 import { arenaLeaderboardQuery } from '@/lib/arena-leaderboard';
@@ -23,6 +23,13 @@ beforeAll(async () => {
   // Integration files share the Emulator project; start this file in isolation.
   await testEnv.clearFirestore();
 });
+beforeEach(async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await Promise.all(['learner', 'other', 'author', 'legacy', 'private', 'unconfirmed', 'learner-b'].map(uid =>
+      setDoc(doc(db, '_sessionAccess/' + uid), { validAfter: 0, disabled: false, expiresAt: new Date(Date.now() + 300_000) })));
+  });
+});
 afterEach(async () => testEnv?.clearFirestore());
 afterAll(async () => testEnv?.cleanup());
 async function seedConsent(uid: string) {
@@ -30,6 +37,28 @@ async function seedConsent(uid: string) {
 }
 
 describe('Firestore access policy', () => {
+  it('requires a live server grant and a non-revoked auth_time for private reads and writes', async () => {
+    await seedConsent('learner');
+    const db = testEnv.authenticatedContext('learner', { auth_time: 100 }).firestore();
+    const grant = '_sessionAccess/learner', notes = 'users/learner/notes/main';
+    await assertFails(getDoc(doc(db, grant)));
+    await assertFails(updateDoc(doc(db, grant), { validAfter: 0 }));
+    await assertSucceeds(setDoc(doc(db, notes), validNotes('Private')));
+    for (const patch of [{ validAfter: 101 }, { disabled: true }, { expiresAt: new Date(0) }, null]) {
+      await testEnv.withSecurityRulesDisabled(async context => {
+        const ref = doc(context.firestore(), grant);
+        if (!patch) await deleteDoc(ref);
+        else await setDoc(ref, { validAfter: 100, disabled: false, expiresAt: new Date(Date.now() + 60_000), ...patch });
+      });
+      await assertFails(getDoc(doc(db, notes)));
+      await assertFails(updateDoc(doc(db, notes), validNotes('Blocked', 2)));
+      await assertFails(deleteDoc(doc(db, notes)));
+      if (patch && 'validAfter' in patch) {
+        const fresh = testEnv.authenticatedContext('learner', { auth_time: 101 }).firestore();
+        await assertSucceeds(getDoc(doc(fresh, notes)));
+      }
+    }
+  });
   it('publishes marked metadata while denying canonical membership, raw ranking ownership and unmarked projections', async () => {
     const rankingId = '11111111-1111-4111-8111-111111111111';
     await testEnv.withSecurityRulesDisabled(async context => {
@@ -83,13 +112,15 @@ describe('Firestore access policy', () => {
       { bio: {} }, { bio: 'x'.repeat(20001) }, { sharkCoins: 1 }, { unknown: true }, { createdAt: 'yesterday' }]) {
       await assertFails(setDoc(ref, { ...validProfile(), ...patch }));
     }
-    await assertSucceeds(setDoc(ref, { ...validProfile(), displayName: 'x'.repeat(200), photoURL: 'HTTPS://example.invalid/photo', bio: 'x'.repeat(20000) }));
+    await seedConsent('learner');
+    await assertFails(setDoc(ref, validProfile()));
+    await testEnv.withSecurityRulesDisabled(context => setDoc(doc(context.firestore(), ref.path), validProfile()));
     const createdAt = (await getDoc(ref)).get('createdAt');
     for (const patch of [{ displayName: 1 }, { bio: 'x'.repeat(20001) }, { photoURL: 'data:text/plain,bad' },
       { createdAt: new Date(1) }, { updatedAt: new Date(1) }, { sharkCoins: 1 }, { unknown: true }]) {
       await assertFails(updateDoc(ref, { updatedAt: serverTimestamp(), ...patch }));
     }
-    await assertSucceeds(updateDoc(ref, { bio: '', updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(ref, { bio: '', updatedAt: serverTimestamp() }));
     expect((await getDoc(ref)).get('createdAt').isEqual(createdAt)).toBe(true);
   });
   it('F02 limits notes to the documented path and bounds changes without erasing legacy fields', async () => {
@@ -159,9 +190,9 @@ describe('Firestore access policy', () => {
     await assertFails(updateDoc(owner, { private: 'Rejected' }));
     await assertSucceeds(deleteDoc(owner));
   });
-  it('requires server-owned current consent for learning writes while allowing owner reads and profile provisioning', async () => {
+  it('requires server-owned current consent for learning writes while allowing owner reads and denying direct provisioning', async () => {
     const db = testEnv.authenticatedContext('unconfirmed').firestore();
-    await assertSucceeds(setDoc(doc(db, 'users/unconfirmed'), { ...validProfile(), displayName: 'New learner' }));
+    await assertFails(setDoc(doc(db, 'users/unconfirmed'), { ...validProfile(), displayName: 'New learner' }));
     await assertFails(setDoc(doc(db, 'users/unconfirmed/preferences/service'), { ...currentServicePolicy, acceptedAt: serverTimestamp() }));
     await assertFails(setDoc(doc(db, 'users/unconfirmed/notes/main'), validNotes('Private')));
     await assertFails(setDoc(doc(db, '_serviceConsents/unconfirmed'), { ...currentServicePolicy, acceptedAt: serverTimestamp() }));
@@ -185,12 +216,12 @@ describe('Firestore access policy', () => {
     await assertFails(updateDoc(reference, { [field]: 'invalid' }));
     await assertSucceeds(deleteDoc(reference));
   });
-  it('blocks new private writes under deletion or an active backup barrier while preserving owner reads', async () => {
+  it('blocks new private writes and blocks private reads during deletion', async () => {
     await seedConsent('learner');
     const db = testEnv.authenticatedContext('learner').firestore();
     await assertSucceeds(setDoc(doc(db, 'users/learner/notes/main'), validNotes('Owned')));
     await testEnv.withSecurityRulesDisabled(context => setDoc(doc(context.firestore(), '_accountLocks/learner'), { status: 'deleting' }));
-    await assertSucceeds(getDoc(doc(db, 'users/learner/notes/main')));
+    await assertFails(getDoc(doc(db, 'users/learner/notes/main')));
     await assertFails(setDoc(doc(db, 'users/learner/notes/main'), validNotes('Rejected', 2)));
     await testEnv.withSecurityRulesDisabled(async context => {
       await deleteDoc(doc(context.firestore(), '_accountLocks/learner'));
@@ -271,8 +302,8 @@ describe('Firestore access policy', () => {
     await assertSucceeds(getDoc(doc(other, 'users/public')));
     await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'users/public')));
     await assertFails(setDoc(doc(other, 'users/other'), { displayName: 'Other', email: 'no@example.invalid' }));
-    await assertSucceeds(updateDoc(doc(owner, 'users/private'), { email: deleteField(), bio: 'Repaired', updatedAt: serverTimestamp() }));
-    await assertSucceeds(getDoc(doc(other, 'users/private')));
+    await assertFails(updateDoc(doc(owner, 'users/private'), { email: deleteField(), bio: 'Repaired', updatedAt: serverTimestamp() }));
+    await assertFails(getDoc(doc(other, 'users/private')));
   });
 
   it('denies root profile deletion/recreation and preserves server coin state and private descendants', async () => {
@@ -284,7 +315,7 @@ describe('Firestore access policy', () => {
     await assertFails(deleteDoc(doc(owner, 'users/learner')));
     await assertFails(setDoc(doc(owner, 'users/learner'), { displayName: 'Reset' }));
     await assertFails(updateDoc(doc(owner, 'users/learner'), { sharkCoins: deleteField(), updatedAt: serverTimestamp() }));
-    await assertSucceeds(updateDoc(doc(owner, 'users/learner'), { bio: 'Valid edit', updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(owner, 'users/learner'), { bio: 'Valid edit', updatedAt: serverTimestamp() }));
     expect((await getDoc(doc(owner, 'users/learner'))).get('sharkCoins')).toBe(100);
     expect((await getDoc(doc(owner, 'users/learner/history/session'))).exists()).toBe(true);
   });

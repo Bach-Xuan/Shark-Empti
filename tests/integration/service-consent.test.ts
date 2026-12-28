@@ -2,7 +2,9 @@ import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { Timestamp } from 'firebase-admin/firestore';
 vi.mock('server-only', () => ({}));
-import { getAdminDb } from '@/lib/firebase-admin';
+import { revokeSessions } from '@/lib/revoke-sessions';
+import { POST as profile } from '@/app/api/account/profile/route';
+import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import { POST as createPost } from '@/app/api/forum/route';
 import { GET as consentStatus, POST as acceptConsent } from '@/app/api/account/consent/route';
 import { POST as exportLearningData } from '@/app/api/account/export/route';
@@ -90,4 +92,67 @@ it('authenticates both consent endpoints and limits status traffic before exposi
   expect((await acceptConsent(request({ ...currentServicePolicy, accept: true }, 'invalid'))).status).toBe(401);
   await getAdminDb().doc('_requestBudgets/account-traffic_global').set({ tokens: 0, bytes: 0, updatedAtMs: Date.now() + 60_000 });
   expect((await consentStatus(request())).status).toBe(429);
+});
+
+it('budgets consented profile repair and bio edits without exposing arbitrary Auth photos', async () => {
+  const db = getAdminDb(), ref = db.doc('users/' + uid), grant = db.doc('_sessionAccess/' + uid);
+  const bootstrap = () => profile(request({ action: 'bootstrap' }));
+  expect((await bootstrap()).status).toBe(403);
+  expect((await grant.get()).exists).toBe(false);
+  await acceptConsent(request({ ...currentServicePolicy, accept: true }));
+  await getAdminAuth().updateUser(uid, { photoURL: 'https://tracking.invalid/pixel' });
+  await ref.set({ email: 'private@example.invalid', sharkCoins: 72, bio: 'Original' });
+  expect((await bootstrap()).status).toBe(200);
+  expect((await ref.get()).data()).toMatchObject({ photoURL: '', sharkCoins: 72, bio: 'Original' });
+  expect((await ref.get()).get('email')).toBeUndefined();
+  expect((await grant.get()).get('expiresAt').toMillis()).toBeGreaterThan(Date.now());
+  expect((await profile(request({ action: 'bio', bio: 'Updated', sharkCoins: 1 }))).status).toBe(400);
+  expect((await profile(request({ action: 'bio', bio: 'x'.repeat(20001) }))).status).toBe(400);
+  expect((await profile(request({ action: 'bio', bio: 'Updated' }))).status).toBe(200);
+  const post = await (await publish()).json();
+  expect((await db.doc('forumPosts/' + post.id).get()).get('authorPhoto')).toBe('');
+  await db.doc('_requestBudgets/profile-write_global').update({ tokens: 0, updatedAtMs: Date.now() });
+  expect((await profile(request({ action: 'bio', bio: 'Blocked' }))).status).toBe(429);
+  expect((await ref.get()).get('bio')).toBe('Updated');
+  expect((await profile(request({ action: 'renew' }))).status).toBe(200);
+  const userBudget = (await db.collection('_requestBudgets').get()).docs.find(row => row.id.startsWith('profile-write_user_'))!;
+  await userBudget.ref.update({ tokens: 0, updatedAtMs: Date.now() });
+  await db.doc('_requestBudgets/profile-write_global').update({ tokens: 300 });
+  expect((await profile(request({ action: 'bio', bio: 'Still blocked' }))).status).toBe(429);
+  await grant.update({ disabled: true });
+  expect((await bootstrap()).status).toBe(401);
+  await grant.update({ disabled: false, validAfter: Math.floor(Date.now() / 1000) + 600 });
+  expect((await profile(request({ action: 'renew' }))).status).toBe(401);
+});
+
+it('refuses to renew a disabled Auth account and denies SDK access with a server block', async () => {
+  const response = await fetch('http://' + process.env.FIREBASE_AUTH_EMULATOR_HOST + '/identitytoolkit.googleapis.com/v1/accounts:signUp?key=test', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ returnSecureToken: true }),
+  });
+  const { localId, idToken } = await response.json();
+  expect(idToken).toBeTruthy();
+  const db = getAdminDb();
+  await acceptConsent(request({ ...currentServicePolicy, accept: true }, idToken));
+  expect((await profile(request({ action: 'bootstrap' }, idToken))).status).toBe(200);
+  const path = 'users/' + localId + '/notes/main';
+  await db.doc(path).set({ content: 'Private' });
+  const read = async () => {
+    const result = await fetch('http://' + process.env.FIRESTORE_EMULATOR_HOST +
+      '/v1/projects/demo-shark-empti/databases/(default)/documents/' + path, { headers: { Authorization: 'Bearer ' + idToken } });
+    await result.body?.cancel();
+    return result.status;
+  };
+  expect(await read()).toBe(200);
+  const auth = getAdminAuth();
+  await expect(revokeSessions(db, {
+    getUser: auth.getUser.bind(auth), revokeRefreshTokens: async () => { throw Error('Service unavailable'); },
+  }, localId)).rejects.toThrow('Service unavailable');
+  expect(await read()).toBe(403);
+  expect((await profile(request({ action: 'renew' }, idToken))).status).toBe(401);
+  await revokeSessions(db, auth, localId);
+  expect((await db.doc('_sessionAccess/' + localId).get()).get('revoking')).toBeUndefined();
+  expect((await profile(request({ action: 'bootstrap' }, idToken))).status).toBe(401);
+  expect(await read()).toBe(403);
+  await getAdminAuth().updateUser(localId, { disabled: true });
+  expect((await profile(request({ action: 'renew' }, idToken))).status).toBe(401);
 });

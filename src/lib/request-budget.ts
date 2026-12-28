@@ -11,6 +11,7 @@ const HOUR = 60 * MINUTE;
 export const REQUEST_BUDGETS = {
   'ai-traffic': { user: 180, global: 1800, window: MINUTE, userBytes: 0, globalBytes: 0 },
   'ai-create': { user: 30, global: 300, window: 15 * MINUTE, userBytes: 512_000, globalBytes: 5_120_000 },
+  'profile-write': { user: 30, global: 300, window: HOUR, userBytes: 600_000, globalBytes: 6_000_000 },
   'learning-traffic': { user: 180, global: 1800, window: MINUTE, userBytes: 0, globalBytes: 0 },
   'learning-write': { user: 120, global: 1200, window: HOUR, userBytes: 24_000_000, globalBytes: 240_000_000 },
   'community-traffic': { user: 180, global: 1800, window: MINUTE, userBytes: 0, globalBytes: 0 },

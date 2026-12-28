@@ -1,11 +1,17 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
+    function currentSession(uid) {
+      let grant = get(/databases/$(database)/documents/_sessionAccess/$(uid)).data;
+      return grant.get('revoking', false) == false && grant.disabled == false && grant.expiresAt is timestamp && request.time < grant.expiresAt
+        && grant.validAfter is int && request.auth.token.auth_time is int
+        && request.auth.token.auth_time >= grant.validAfter
+        && !exists(/databases/$(database)/documents/_accountLocks/$(uid));
+    }
+    function signedIn() { return request.auth != null && currentSession(request.auth.uid); }
     function owner(userId) { return signedIn() && request.auth.uid == userId; }
     function writableAccount(userId) {
       return owner(userId)
-        && !exists(/databases/$(database)/documents/_accountLocks/$(userId))
         && (!exists(/databases/$(database)/documents/_serviceState/maintenance)
           || get(/databases/$(database)/documents/_serviceState/maintenance).data.active != true
           || get(/databases/$(database)/documents/_serviceState/maintenance).data.expiresAtMs <= request.time.toMillis());
@@ -27,21 +33,6 @@ service cloud.firestore {
         && (!('createdAt' in data) || data.createdAt is timestamp || (data.createdAt is string && data.createdAt.size() <= 64))
         && (!('updatedAt' in data) || data.updatedAt is timestamp)
         && (!('sharkCoins' in data) || (data.sharkCoins is int && data.sharkCoins >= 0 && data.sharkCoins <= 9007199254740991));
-    }
-    function validProfileCreate(data) {
-      return data.keys().hasOnly(['displayName', 'photoURL', 'bio', 'createdAt', 'updatedAt'])
-        && data.keys().hasAll(['displayName', 'photoURL', 'createdAt', 'updatedAt'])
-        && publicProfile(data) && data.createdAt == request.time && data.updatedAt == request.time;
-    }
-    function validProfileUpdate(data) {
-      let changed = data.diff(resource.data).affectedKeys();
-      return changed.hasOnly(['displayName', 'photoURL', 'bio', 'createdAt', 'updatedAt', 'email'])
-        && !('email' in data) && data.updatedAt == request.time
-        && (!changed.hasAny(['displayName']) || validText(data.displayName, 200))
-        && (!changed.hasAny(['photoURL']) || validPhoto(data.photoURL))
-        && (!changed.hasAny(['bio']) || (data.bio is string && data.bio.size() <= 20000))
-        && (!changed.hasAny(['createdAt']) || (data.createdAt is timestamp && data.createdAt <= request.time
-          && (!(resource.data.get('createdAt', null) is timestamp) || data.createdAt == resource.data.createdAt)));
     }
     function validNotes(data, previousRevision) {
       return data.revision is int && data.revision == previousRevision + 1
@@ -100,6 +91,7 @@ service cloud.firestore {
     }
 
     // Server-controlled transport state. Browser access is always denied.
+    match /_sessionAccess/{document=**} { allow read, write: if false; }
     match /_serviceConsents/{document=**} { allow read, write: if false; }
     match /_accountJobs/{document=**} { allow read, write: if false; }
     match /_accountLocks/{document=**} { allow read, write: if false; }
@@ -129,11 +121,8 @@ service cloud.firestore {
       // owner-only until repaired; Rules cannot hide individual document fields.
       allow get: if owner(userId) || (signedIn() && publicProfile(resource.data));
       allow list: if false;
-      // Profile provisioning/legacy email removal precedes consent. Learning
-      // descendants below require a current server-owned acknowledgement.
-      allow create: if writableAccount(userId) && validProfileCreate(request.resource.data);
-      allow update: if writableAccount(userId) && validProfileUpdate(request.resource.data);
-      allow delete: if false;
+      // The consent-checked profile API charges both user and global budgets.
+      allow write: if false;
       match /{collection}/{document=**} {
         allow read: if owner(userId);
         // Preserve access and explicit deletion of legacy descendants. New or

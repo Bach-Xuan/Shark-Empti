@@ -1,7 +1,10 @@
 import { calculateDashboardStats } from '@/lib/stats-utils';
 import { translations } from '@/lib/translations';
 import { expect,it } from 'vitest';
-import { history } from './fixtures/quiz';
+import { history as sample, assessed } from './fixtures/quiz';
+const history = { ...sample, analysis: { ...sample.analysis!, skillEvidence: Object.fromEntries(
+  Object.keys(assessed.skillEvidence).map(key => [key, { observations: 1, bandsLowered: 2 }])
+) as NonNullable<typeof sample.analysis>['skillEvidence'] } };
 it.each(['constructor', 'toString', '__proto__'])('aggregates the topic %s normally', topic => {
   const result = calculateDashboardStats([{ ...history, config: { ...history.config, topic } }], translations.en, 'en');
   expect(result?.processedGroupedInsights[0]).toMatchObject({ topic, strengths: ['Addition'], totalQuestions: 1 });
@@ -29,6 +32,8 @@ it('does not let invalid legacy metrics dilute valid measurements', () => {
 });
 it('translates timeout categories without changing stored codes', () => {
   const expired = { ...history, quizResults: [{ ...history.quizResults[0], isCorrect: false, errorCategory: 'Time Expired' }] };
-  expect(calculateDashboardStats([expired], translations.vi, 'vi')?.mostFrequentError).toBe('Hết thời gian');
+  const stats = calculateDashboardStats([expired], translations.vi, 'vi');
+  expect(stats?.mostFrequentError).toBe(translations.vi.none);
+  expect(stats?.barData).toContainEqual({ name: 'Hết thời gian', count: 1 });
   expect(expired.quizResults[0].errorCategory).toBe('Time Expired');
 });

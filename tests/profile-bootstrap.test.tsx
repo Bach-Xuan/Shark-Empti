@@ -6,7 +6,11 @@ import type { ReactNode } from 'react';
 
 const mocks = vi.hoisted(() => ({ observer: null as null | ((user: unknown) => void), repair: vi.fn(), openData: vi.fn(), popup: vi.fn() }));
 vi.mock('firebase/auth', () => ({ GoogleAuthProvider: class {}, signInWithPopup: mocks.popup, onAuthStateChanged: (_auth: unknown, next: (user: unknown) => void) => { mocks.observer = next; return vi.fn(); } }));
-vi.mock('@/firebase/firestore-client', () => ({ initializeClientFirestore: mocks.openData, ensureLearnerProfile: mocks.repair }));
+vi.mock('@/firebase/firestore-client', () => ({ initializeClientFirestore: mocks.openData, watchLearnerSession: (user: User, ready: (resume: boolean) => void, failed: () => void) => {
+  let active = true;
+  void Promise.resolve(mocks.repair(user)).then(() => { if (active) ready(false); }, () => { if (active) failed(); });
+  return () => { active = false; };
+} }));
 vi.mock('@/components/firebase-error-listener', () => ({ FirebaseErrorListener: () => null }));
 vi.mock('@/components/app-preferences', () => ({ useAppPreferences: () => ({ lang: 'en' }) }));
 vi.mock('@/components/service-consent', () => ({
@@ -38,7 +42,7 @@ it('holds authenticated children until profile bootstrap completes after a delay
   expect(screen.queryByText('Private application')).toBeNull();
   expect(screen.getByRole('status').closest('[aria-busy]')?.getAttribute('aria-busy')).toBe('true');
   await waitFor(() => expect(mocks.repair).toHaveBeenCalledOnce());
-  await screen.findByText('Checking consent while preparing profile');
+  expect(screen.getByRole('status')).toBeTruthy();
   expect(screen.queryByText('Private application')).toBeNull();
   await act(async () => finish());
   expect(screen.getByText('Private application')).toBeTruthy();
@@ -66,7 +70,7 @@ it('ignores an old account bootstrap completion after account switching', async 
   expect(screen.getByText('Private application')).toBeTruthy();
   act(() => mocks.observer!(null));
   await act(async () => first());
-  expect(mocks.repair.mock.calls.map(call => call[1].uid)).toEqual(['one', 'two']);
+  expect(mocks.repair.mock.calls.map(call => call[0].uid)).toEqual(['one', 'two']);
 });
 
 it('keeps the guest entry independent of Firestore and cancels a stale sign-in before opening data', async () => {

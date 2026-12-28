@@ -1,3 +1,5 @@
+import { avatarUrl } from '@/lib/avatar-url';
+import { readLearnerProfile } from '@/lib/profile-schema';
 import { describe, expect, it } from 'vitest';
 import { readArenaAttempt, readArenaExam, readForumComment, readForumPost } from '@/lib/public-firestore-schema';
 
@@ -71,4 +73,17 @@ describe('public persisted record readers', () => {
     expect(readArenaAttempt('id', { ...attempt, duration: -1 })).toBeNull();
     expect(readArenaAttempt('id', { ...attempt, userName: [] })).toBeNull();
   });
+});
+
+it('keeps Google avatar paths and suppresses legacy tracking URLs without dropping content', () => {
+  const good = 'https://lh3.googleusercontent.com/a-/Example_123=s96-c';
+  expect(avatarUrl(good)).toBe(good);
+  expect(avatarUrl(good + 'x'.repeat(2048))).toBe('');
+  for (const photo of ['https://example.invalid/pixel', 'http://lh3.googleusercontent.com/a/id',
+    'https://lh3.googleusercontent.com.example.invalid/a/id', 'https://lh3.googleusercontent.com@example.invalid/a/id',
+    good + '?id=123', good + '/other', good + '#id']) {
+    expect(readForumPost('id', { ...post, authorPhoto: photo })?.authorPhoto).toBe('');
+    expect(readArenaExam('id', { ...exam, authorPhoto: photo })?.authorPhoto).toBe('');
+    expect(readLearnerProfile({ photoURL: photo })?.photoURL).toBe('');
+  }
 });

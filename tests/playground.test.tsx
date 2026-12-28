@@ -33,11 +33,12 @@ it('sends only three distinct mistakes for the selected subject, grade and topic
   mocks.practice.mockResolvedValueOnce({ ok: false, error: { code: 'AI-TRANSPORT-FAILED' } });
   const screenView = render(<PlaygroundView {...props} history={[other, selected]} />);
   fireEvent.click(screen.getByRole('button', { name: translations.en.startPractice }));
+  expect(mocks.validate.mock.calls[0][0]).toEqual({ topic: 'Addition', subject: 'math', language: 'en' });
   screenView.rerender(<PlaygroundView {...props} history={[other]} />);
   await act(async () => resolve({ ok: true, data: { isValid: true } }));
   expect(mocks.practice.mock.calls[0][0]).toEqual({
-    concept: 'Addition', numQuestions: 5, language: 'en',
-    mistakeContext: ['2+2?', 'Q2', 'Q3'].map(question => ({ question, userAnswer: '3', correct: '4' })),
+    concept: 'Addition', subject: 'math', numQuestions: 5, language: 'en',
+    mistakeContext: ['2+2?', 'Q2', 'x'.repeat(501)].map(question => ({ question, userAnswer: '3', correct: '4', type: wrong.type, options: wrong.options })),
   });
 });
 
@@ -60,7 +61,7 @@ it('highlights a normalized key in Practice after a wrong choice', async () => {
   mocks.validate.mockResolvedValueOnce({ ok: true, data: { isValid: true } });
   mocks.practice.mockResolvedValueOnce({ ok: true, data: { questions: [{
     question: 'Capital of France?', type: 'Multiple Choice', options: ['Paris', 'Rome', 'Berlin', 'Lima'],
-    correct: ' PARIS ', explanation: 'Paris.',
+    correct: ' Paris ', explanation: 'Paris.',
   }] } });
   view('practice');
   fireEvent.click(screen.getByRole('button', { name: translations.en.startPractice }));
@@ -86,7 +87,7 @@ it('exposes a mistake even when quiz feedback and Dashboard insights are unavail
   expect(screen.getByRole('button', { name: 'Addition' }).getAttribute('aria-pressed')).toBe('true');
   fireEvent.click(screen.getByRole('button', { name: translations.en.startPractice }));
   await waitFor(() => expect(mocks.practice).toHaveBeenCalledTimes(1));
-  expect(mocks.practice.mock.calls[0][0].mistakeContext).toEqual([{ question: '2+2?', userAnswer: '3', correct: '4' }]);
+  expect(mocks.practice.mock.calls[0][0].mistakeContext).toEqual([{ question: '2+2?', userAnswer: '3', correct: '4', type: 'Multiple Choice', options: history.quizResults[0].options }]);
 });
 it('keeps the selected Flashcards topic across a locale change and freezes its label for archive retries', async () => {
   const rows = [

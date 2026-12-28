@@ -9,11 +9,11 @@ export const analysis: QuizAnalysis = {
 export const assessed = {
   ...analysis, mistakes: [],
   en: { ...analysis.en, strengths: [] }, vi: { ...analysis.vi, strengths: [] },
-  cognitiveMetrics: { conceptMastery: 70, applicationSkill: 60, problemDecomposition: 35, logicalReasoning: 34, errorAwareness: 39, instructionFollowing: 62 },
+  cognitiveMetrics: { conceptMastery: 70, applicationSkill: 60, problemDecomposition: 0, logicalReasoning: 34, errorAwareness: 0, instructionFollowing: 62 },
   skillEvidence: {
-    conceptMastery: { observations: 1, bandsLowered: 2 }, applicationSkill: { observations: 1, bandsLowered: 2 },
-    problemDecomposition: { observations: 0, bandsLowered: 0 }, logicalReasoning: { observations: 1, bandsLowered: 1 },
-    errorAwareness: { observations: 0, bandsLowered: 0 }, instructionFollowing: { observations: 1, bandsLowered: 2 },
+    conceptMastery: { observations: 1, bandsLowered: 0, evidenceQuestionIndices: [0] }, applicationSkill: { observations: 1, bandsLowered: 0, evidenceQuestionIndices: [0] },
+    problemDecomposition: { observations: 0, bandsLowered: 0, evidenceQuestionIndices: [] }, logicalReasoning: { observations: 1, bandsLowered: 0, evidenceQuestionIndices: [0] },
+    errorAwareness: { observations: 0, bandsLowered: 0, evidenceQuestionIndices: [] }, instructionFollowing: { observations: 1, bandsLowered: 0, evidenceQuestionIndices: [0] },
   },
 };
 export const history: QuizHistoryItem = {

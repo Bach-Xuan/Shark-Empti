@@ -25,7 +25,7 @@ The [skill summary](../src/components/skill-summary.tsx) pairs numeric values wi
 
 **Colour and print.** The [two lowest bands](../src/components/score-style.ts) use rose for critical scores below 40 and amber for warnings from 40 to below 65. Both use dark text over light tints in light mode and pale text over dark tints in dark mode. Skill rows include a localized label and printed tables use bold text and the label. Quiz percentages use the same color thresholds without an evidence penalty.
 
-**Evidence notes.** Place one localized note **after the entire group**, never on an axis or inside a score. Group the affected skills by actual reduction and identify estimates without direct observations separately. For averages show the number of affected attempts and the number contributing to each value. *Legacy scores without metadata carry no inferred adjustment.* See [scoring rules](TECHNICAL_DOCUMENTATION.md#ai-request-lifecycle).
+**Evidence notes.** Place one localized note **after the entire group**, never on an axis or inside a score. Identify limited evidence with the count, label historical estimates and show N/A without observations. Keep measured zeros visible. Draw the radar only with all six scores. See [scoring rules](TECHNICAL_DOCUMENTATION.md#ai-request-lifecycle).
 
 ## SCREENS AND NAVIGATION
 

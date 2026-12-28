@@ -1,3 +1,4 @@
+import { inconsistentArithmetic } from '@/lib/arithmetic-check';
 import { z } from 'zod';
 import { LEARNING_LIMITS } from '@/lib/data-limits';
 import { choiceKey, parseNumericAnswer } from '@/lib/arena-scoring';
@@ -25,6 +26,9 @@ export const questionContentSchema = z.object({
   }
   if (options.length !== expected || new Set(options).size !== options.length) {
     context.addIssue({ code: 'custom', path: ['options'], message: 'Invalid option count or duplicate options.' });
+  }
+  if (inconsistentArithmetic(question)) {
+    context.addIssue({ code: 'custom', path: ['correct'], message: 'Ambiguous or inconsistent exact arithmetic answer.' });
   }
   if (expected && !options.includes(choiceKey(question.correct))) {
     context.addIssue({ code: 'custom', path: ['correct'], message: 'Answer must match an option.' });

@@ -35,7 +35,7 @@ export function parseNumericAnswer(value: string): number | null {
 }
 
 /** Keep validation, display and server grading independent of the device locale. */
-export const choiceKey = (answer: string) => answer.trim().toLowerCase();
+export const choiceKey = (answer: string) => answer.trim().normalize('NFC');
 
 export function answersMatch(question: ArenaQuestion, answer: string): boolean {
   if (question.type !== 'Short Answer') {

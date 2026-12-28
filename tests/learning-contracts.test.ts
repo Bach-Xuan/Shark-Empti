@@ -41,7 +41,7 @@ it('keeps a selected minus as evidence and accepts old timeout markers only afte
   const payload = feedbackInput({ originalTopic: 'Math', quizResults });
   expect(payload.quizResults.map(row => row.timedOut)).toEqual([false, true]);
   expect(practiceMistakes([{ ...history, quizResults }], roadmapTopicId(history.config)))
-    .toEqual([{ question: choice.question, userAnswer: '-', correct: '+' }]);
+    .toEqual([{ question: choice.question, userAnswer: '-', correct: '+', type: choice.type, options: choice.options }]);
   expect(validQuestionAnswer(choice, '-')).toBe(true);
   for (const marker of ['', '-']) {
     expect(validQuestionAnswer(missed, marker)).toBe(false);
@@ -92,11 +92,11 @@ it('reuses ordered history and resolves equal timestamps without mutating the ca
 
 it('keeps the newest distinct insights even if an older session used the same wording', () => {
   const rows = ['A','B','C','D','A'].map((label, date) => ({ ...history, date, analysis: { ...assessed,
-    en: { strengths: [label], weaknesses: [label], recommendations: [label] } } }));
+    en: { strengths: [label], weaknesses: ['Gap ' + label], recommendations: [label] } } }));
   for (const input of [rows, [...rows].reverse()]) {
     const group = calculateDashboardStats(input, translations.en, 'en')!.processedGroupedInsights[0];
-    expect(group.strengths).toEqual(['A','D','C']);
-    expect(group.weaknesses).toEqual(group.strengths);
+    expect(group.strengths).toEqual(['A']);
+    expect(group.weaknesses).toEqual(['Gap A']);
   }
 });
 

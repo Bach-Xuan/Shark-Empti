@@ -29,7 +29,7 @@ import { getAiError } from '@/lib/ai-error-message';
 import { showErrorToast,showUnexpectedErrorToast } from '@/lib/error-toast';
 import { TranslationSet } from '@/lib/translations';
 import type { Language, PracticeQuestion, QuizHistoryItem } from '@/lib/types';
-import { practiceMistakes, practiceTopics } from '@/lib/practice-context';
+import { practiceEvidence, practiceTopics } from '@/lib/practice-context';
 import { cn } from '@/lib/utils';
 import {
 ArrowRight,
@@ -78,6 +78,8 @@ export default function PracticeMode({
   const matches = topicsWithMistakes.filter(wp => topicId ? wp.topicId === topicId : wp.topic === concept);
   const selectedTopic = matches.length === 1 ? matches[0] : undefined;
   const targetConcept = selectedTopic?.topic ?? concept;
+  const selectedId = selectedTopic?.topicId;
+  const evidence = useMemo(() => selectedId ? practiceEvidence(history, selectedId) : undefined, [history, selectedId]);
   const [numQuestions, setNumQuestions] = useState(5);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isValidating, setIsValidating] = useState(false);
@@ -121,12 +123,16 @@ export default function PracticeMode({
       return;
     }
 
-    const examples = selectedTopic ? practiceMistakes(history, selectedTopic.topicId) : [];
+    const examples = evidence?.examples ?? [];
+    const scope = {
+      ...(selectedTopic?.subject ? { subject: selectedTopic.subject } : {}),
+      ...(selectedTopic?.grade ? { grade: selectedTopic.grade } : {}),
+    };
     pending.current = true;
     setIsValidating(true);
     try {
       const validation = await validateAcademicTopic({
-        topic: targetConcept,
+        topic: targetConcept, ...scope,
         language: lang as 'en' | 'vi'
       }, { signal: aiRequest.start() });
 
@@ -150,7 +156,7 @@ export default function PracticeMode({
       setIsGenerating(true);
 
       const result = await generatePractice({
-        concept: targetConcept, numQuestions, language: lang,
+        concept: targetConcept, numQuestions, language: lang, ...scope,
         ...(examples.length ? { mistakeContext: examples } : {}),
       }, { signal: aiRequest.start() });
       if (!mounted.current) return;
@@ -440,6 +446,7 @@ export default function PracticeMode({
                   )}
                 >
                   <LatexText text={wp.topic} />
+                  {wp.detail && <span className="ml-2 text-xs">{wp.detail}</span>}
                 </Button>
               ))}
             </div>
@@ -456,6 +463,10 @@ export default function PracticeMode({
         </div>
 
         <div className="space-y-4 group">
+          {evidence?.omitted && !evidence.examples.length && <p role="status" className="text-sm text-muted-foreground">
+            {lang === 'vi' ? 'Không thể gửi trọn vẹn ví dụ lỗi. Bài luyện sẽ dựa trên chủ đề.'
+              : 'No complete mistake example fits. Practice will use the selected topic.'}
+          </p>}
           <Label htmlFor="practice-count" className="text-xs font-black uppercase text-muted-foreground tracking-wide px-1 flex items-center gap-2 group-hover:text-primary transition-colors">
              <Zap className="w-3.5 h-3.5 md:w-4 md:h-4" /> {t.numQuestions} (1-50)
           </Label>

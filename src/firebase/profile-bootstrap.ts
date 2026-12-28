@@ -1,22 +1,51 @@
 import type { User } from 'firebase/auth';
-import { deleteField, doc, runTransaction, serverTimestamp, type Firestore } from 'firebase/firestore';
-import { PROFILE_LIMITS } from '@/lib/data-limits';
+import { communityRequest } from '@/lib/forum-client';
+import { SESSION_ACCESS_MS, SESSION_RENEW_MS } from '@/lib/session-access';
 
-const validName = (value: unknown): value is string => typeof value === 'string' && !!value.trim() && value.length <= PROFILE_LIMITS.displayName;
-const validPhoto = (value: unknown): value is string => typeof value === 'string' && value.length <= PROFILE_LIMITS.photoURL && (value === '' || /^https?:\/\//i.test(value));
-
-/** Restore a usable public profile without resetting drafts or server-owned coins. */
-export async function ensureLearnerProfile(db: Firestore, user: User) {
-  const ref = doc(db, 'users', user.uid);
-  await runTransaction(db, async transaction => {
-    const snapshot = await transaction.get(ref);
-    const current = snapshot.data();
-    const patch: Record<string, unknown> = {};
-    if (!validName(current?.displayName)) patch.displayName = validName(user.displayName) ? user.displayName : 'Learner';
-    if (!validPhoto(current?.photoURL)) patch.photoURL = validPhoto(user.photoURL) ? user.photoURL : '';
-    if (!current?.createdAt) patch.createdAt = serverTimestamp();
-    // Email stays in owner-only Firebase Auth, never in the shared profile.
-    if (current && Object.prototype.hasOwnProperty.call(current, 'email')) patch.email = deleteField();
-    if (Object.keys(patch).length) transaction.set(ref, { ...patch, updatedAt: serverTimestamp() }, { merge: true });
-  });
+/** Start only after consent. A suspended tab may have lost its Firestore
+ * subscriptions, so reconnect its listeners after a fresh grant on resume. */
+export function watchLearnerSession(user: User, ready: (resume: boolean) => void, failed: () => void) {
+  let stopped = false, deadline = 0, next = 0;
+  let pending: AbortController | undefined;
+  let timer: ReturnType<typeof setTimeout>;
+  const refresh = async () => {
+    if (stopped || pending || Date.now() < next) return;
+    clearTimeout(timer);
+    const started = Date.now();
+    const controller = new AbortController();
+    pending = controller;
+    const timeout = setTimeout(() => controller.abort(), 15_000);
+    try {
+      await communityRequest(user, '/api/account/profile', { action: deadline ? 'renew' : 'bootstrap' }, 'POST', controller.signal);
+      if (stopped) return;
+      const resume = deadline > 0 && Date.now() >= deadline;
+      deadline = started + SESSION_ACCESS_MS;
+      next = started + SESSION_RENEW_MS;
+      ready(resume);
+    } catch (error) {
+      if (stopped) return;
+      const status = (error as { status?: number })?.status;
+      if (Date.now() >= deadline || status === 401 || status === 403 || status === 409) {
+        stopped = true;
+        failed();
+        return;
+      }
+      next = Math.min(deadline, Date.now() + 15_000);
+    } finally {
+      clearTimeout(timeout);
+      pending = undefined;
+    }
+    timer = setTimeout(refresh, Math.max(0, next - Date.now()));
+  };
+  const resume = () => { if (!document.hidden) void refresh(); };
+  document.addEventListener('visibilitychange', resume);
+  window.addEventListener('online', resume);
+  void refresh();
+  return () => {
+    stopped = true;
+    pending?.abort();
+    clearTimeout(timer);
+    document.removeEventListener('visibilitychange', resume);
+    window.removeEventListener('online', resume);
+  };
 }

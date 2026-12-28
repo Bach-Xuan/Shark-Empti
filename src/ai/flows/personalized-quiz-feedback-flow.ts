@@ -9,10 +9,10 @@ import 'server-only';
 import { LATEX_RULE, SHARK_GURU_ROLE, SHORT_ANSWER_RULE } from '@/ai/config/prompts';
 import { z } from 'zod';
 import { LEARNING_LIMITS } from '@/lib/data-limits';
-import { KEEP_BAND_AT, ONE_BAND_AT, PROVISIONAL_CAP, SCORE_BANDS } from '@/lib/score-bands';
+import { MIN_SKILL_EVIDENCE, SCORE_BANDS } from '@/lib/score-bands';
 
 import { countMistakes } from '@/lib/mistakes';
-import { cognitiveMetricsSchema, matchesAttempt, mistakesSchema, skillEvidenceSchema, boundedLanguageAnalysisSchema as LanguageAnalysisSchema } from '@/lib/analysis-schema';
+import { cognitiveMetricsSchema, matchesAttempt, mistakesSchema, indexedSkills, measuredSkills, boundedLanguageAnalysisSchema as LanguageAnalysisSchema } from '@/lib/analysis-schema';
 import { questionMetadata } from '@/ai/question-schema';
 
 const QuizResultSchema = z.object({
@@ -40,7 +40,7 @@ export const PersonalizedQuizFeedbackOutputSchema = z.object({
   en: LanguageAnalysisSchema.describe('Feedback in English.'),
   vi: LanguageAnalysisSchema.describe('Feedback in Vietnamese.'),
   mistakes: mistakesSchema,
-  skillEvidence: skillEvidenceSchema,
+  skillEvidence: indexedSkills.transform(measuredSkills),
   cognitiveMetrics: cognitiveMetricsSchema.describe('Scores from 0-100 for each cognitive dimension.'),
 });
 export type PersonalizedQuizFeedbackOutput = z.infer<typeof PersonalizedQuizFeedbackOutputSchema> & { errorCategories: Record<string, number> };
@@ -51,12 +51,10 @@ const rubric = SCORE_BANDS.map(({ min, description }, index) =>
 const SYSTEM_PROMPT = `${SHARK_GURU_ROLE}\n\nReview this attempt in equivalent English and Vietnamese. Translate the topic. Use the recorded verdicts. In mistakes, give the zero-based questionIndex and category for each incorrect answered item exactly once. Exclude blanks and timeouts. For abbreviated items rely on the recorded verdict and avoid guessing missing reasoning. Classify errors as Misinterpretation, Concept Error, Reasoning Error, Careless Mistake or Unclassified. A slip needs evidence of the correct method. Speed alone proves nothing.
 
 For new Short Answer exercises you recommend: ${SHORT_ANSWER_RULE} Preserve recorded verdicts on older exercises.
-Use only distinct answered items relevant to each skill. Ignore blanks and timeout placeholders. Assess concept knowledge, application, decomposition of multi-step tasks, logical consistency, observable error detection or correction, and following explicit instructions. Record observations and actual bandsLowered in skillEvidence for each score.
-Choose a whole score from these bands: ${rubric}. Require positive evidence for the higher band when performance is borderline.
-With ${KEEP_BAND_AT}+ observations keep the band. With ${ONE_BAND_AT}-${KEEP_BAND_AT - 1} move down one band. With 1-${ONE_BAND_AT - 1} move down two bands. Stop at the lowest band. Return the final score within the adjusted band and report only the drop actually made. Never reduce the actual quiz score.
-With zero observations, use answered accuracy as a provisional proxy lowered two bands, capped at ${PROVISIONAL_CAP}. If entirely unanswered use ${PROVISIONAL_CAP}. Report observations=0 and bandsLowered=0 for these unmeasured skills. Explain limitations in both languages. A discount alone never establishes a weakness.
+Use only distinct answered items relevant to each skill. Ignore blanks and timeout placeholders. Assess concept knowledge, application, decomposition of multi-step tasks, logical consistency, observable error detection or correction, and following explicit instructions. For each skill return evidenceQuestionIndices, a list of distinct zero-based indices of directly relevant answered questions. Use [] when unobserved.
+Choose a whole score from these bands: ${rubric}. Estimate performance on that evidence alone. Never lower a score for a small sample. For an empty list use 0 only as a missing-value placeholder. Explain limited evidence in both languages. Never reduce the actual quiz score.
 
-Only label strengths or weaknesses for groups with at least ${KEEP_BAND_AT} relevant answers. Highlight ≥${SCORE_BANDS[3].min}% accuracy with mostly correct theory and no recurring main error. Flag improvement for accuracy below ${SCORE_BANDS[2].min}%, ≥3 similar errors, ≤60% theory accuracy or repeated basic success with all 3+ reasoning items missed. Otherwise use empty lists. Recommend a specific next task. ${LATEX_RULE}`;
+Only label strengths or weaknesses for groups with at least ${MIN_SKILL_EVIDENCE} relevant answers. Highlight ≥${SCORE_BANDS[3].min}% accuracy with mostly correct theory and no recurring main error. Flag improvement for accuracy below ${SCORE_BANDS[2].min}%, ≥3 similar errors, ≤60% theory accuracy or repeated basic success with all 3+ reasoning items missed. Otherwise use empty lists. Recommend a specific next task. ${LATEX_RULE}`;
 
 export const buildPersonalizedQuizFeedbackRequest = defineRequest('personalized-quiz-feedback', PersonalizedQuizFeedbackInputSchema, PersonalizedQuizFeedbackOutputSchema, data => {
   return {

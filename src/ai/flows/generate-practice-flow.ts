@@ -13,6 +13,8 @@ import { z } from 'zod';
 
 export const GeneratePracticeInputSchema = z.object({
   concept: z.string().trim().min(1).max(200),
+  subject: z.string().trim().min(1).max(100).optional(),
+  grade: z.string().trim().min(1).max(100).optional(),
   numQuestions: generationCount,
   language: z.enum(['en', 'vi']),
   mistakeContext: mistakeContextSchema.optional(),
@@ -28,7 +30,7 @@ export const GeneratePracticeOutputSchema = z.object({
 });
 export type GeneratePracticeOutput = z.infer<typeof GeneratePracticeOutputSchema>;
 
-const SYSTEM_PROMPT = `${SHARK_GURU_ROLE}\n\nCreate exactly numQuestions new tasks on the selected concept. Use relevant mistakeContext to target the missed distinction or step. Vary the situation and show how to check the result. Never quote past answers or infer a lasting weakness from one miss.
+const SYSTEM_PROMPT = `${SHARK_GURU_ROLE}\n\nCreate exactly numQuestions new tasks on the selected concept. Respect the supplied subject and grade. Use relevant mistakeContext to target the missed distinction or step. Vary the situation and show how to check the result. Never quote past answers or infer a lasting weakness from one miss.
 For missing, ambiguous or unrelated evidence use a concept-based progression from prerequisites through a common misconception to application. Adapt to the available count.
 Aim for equal Multiple Choice and numeric Short Answer counts with an extra choice item for odd sets. Prefer choice items when a meaningful numeric task is unavailable.
 ${SOLVABILITY_RULE}

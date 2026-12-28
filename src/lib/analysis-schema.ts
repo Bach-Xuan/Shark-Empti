@@ -1,31 +1,37 @@
 import { z } from 'zod';
 import { LEARNING_LIMITS } from './data-limits';
 import { answeredItem, countMistakes, mistakeCategories } from './mistakes';
-import { KEEP_BAND_AT, evidenceDiscount, PROVISIONAL_CAP, scoreBand, SCORE_BANDS } from './score-bands';
+import { MIN_SKILL_EVIDENCE } from './score-bands';
 export const cognitiveMetricsSchema = z.object({
  conceptMastery: z.number().min(0).max(100), applicationSkill: z.number().min(0).max(100),
  problemDecomposition: z.number().min(0).max(100), logicalReasoning: z.number().min(0).max(100),
  errorAwareness: z.number().min(0).max(100), instructionFollowing: z.number().min(0).max(100),
 });
 export const skillKeys = cognitiveMetricsSchema.keyof().options;
+const indices = z.array(z.number().int().min(0).max(LEARNING_LIMITS.items - 1)).max(LEARNING_LIMITS.items);
+export const indexedSkills = z.record(cognitiveMetricsSchema.keyof(), z.object({
+  evidenceQuestionIndices: indices,
+}).strict());
 export const skillEvidenceSchema = z.record(cognitiveMetricsSchema.keyof(), z.object({
   observations: z.number().int().min(0).max(LEARNING_LIMITS.items),
+  evidenceQuestionIndices: indices.optional(),
   bandsLowered: z.number().int().min(0).max(2),
 }).strict());
 export type SkillEvidence = z.infer<typeof skillEvidenceSchema>;
 
-/** Validate the model's reported adjustment without computing a second grade. */
-export function consistentEvidence(metrics: z.infer<typeof cognitiveMetricsSchema>, evidence: SkillEvidence, answered: number) {
+// The provider identifies evidence. Only the server counts it.
+export function measuredSkills(input: z.infer<typeof indexedSkills>): SkillEvidence {
+  return Object.fromEntries(skillKeys.map(key => {
+    const evidenceQuestionIndices = input[key].evidenceQuestionIndices;
+    return [key, { evidenceQuestionIndices, observations: evidenceQuestionIndices.length, bandsLowered: 0 }];
+  })) as SkillEvidence;
+}
+
+export function validEvidence(items: EvidenceItem[], evidence: SkillEvidence) {
   return skillKeys.every(key => {
-    const { observations, bandsLowered } = evidence[key];
-    const score = metrics[key];
-    if (observations > answered || !Number.isInteger(score)) return false;
-    if (!observations) return !bandsLowered && (answered ? score <= PROVISIONAL_CAP : score === PROVISIONAL_CAP);
-    const reduction = evidenceDiscount(observations);
-    const band = scoreBand(score);
-    // A smaller drop is possible only at the floor. The implied starting band must exist.
-    return bandsLowered <= reduction && (band === 0 || bandsLowered === reduction)
-      && band + bandsLowered < SCORE_BANDS.length;
+    const { observations, bandsLowered, evidenceQuestionIndices: refs } = evidence[key];
+    return refs !== undefined && bandsLowered === 0 && observations === refs.length &&
+      new Set(refs).size === refs.length && refs.every(index => items[index] && answeredItem(items[index]));
   });
 }
 export const mistakesSchema = z.array(z.object({
@@ -44,10 +50,13 @@ type Analysis = {
 };
 
 export function matchesAttempt(items: EvidenceItem[], result: Analysis) {
-  if (!result.mistakes || !result.skillEvidence) return false;
+  const evidence = result.skillEvidence;
+  if (!result.mistakes || !evidence) return false;
   const answered = items.filter(answeredItem).length;
-  if (!consistentEvidence(result.cognitiveMetrics, result.skillEvidence, answered)) return false;
-  if (answered < KEEP_BAND_AT &&
+  if (!validEvidence(items, evidence)) return false;
+  if (skillKeys.some(key => !Number.isInteger(result.cognitiveMetrics[key]) ||
+    (!evidence[key].observations && result.cognitiveMetrics[key] !== 0))) return false;
+  if (answered < MIN_SKILL_EVIDENCE &&
     [result.en, result.vi].some(language => language.strengths.length || language.weaknesses.length)) return false;
   const pending = new Set(items.flatMap((item, i) => answeredItem(item) && !item.isCorrect ? [i] : []));
   for (const mistake of result.mistakes) {

@@ -86,7 +86,7 @@ export function AttemptHistory({ history, lang, t }: Props) {
                       </div>
                     </div>
 
-                    {item.analysis && <SkillSummary scores={skillScores([item.analysis], t)} lang={lang} />}
+                    {item.analysis && <SkillSummary scores={skillScores([item.analysis], t, [item])} lang={lang} />}
                     <div className="space-y-4">
                       <h5 className="text-xs font-black uppercase text-primary tracking-wide flex items-center gap-2 text-left">
                          <Target className="w-3 h-3 md:w-4 md:h-4" /> {uiMessage(lang, "dashboardview.question_details")}

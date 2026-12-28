@@ -69,7 +69,7 @@ test('numeric answers stay local and limited evidence is readable in both themes
   await submit.click();
   await page.getByRole('button', { name: /finish|results/i }).click();
   const section = page.getByRole('region', { name: 'Estimated skill scores' });
-  await expect(section.getByRole('note')).toContainText('Lowered by 2 bands');
+  await expect(section.getByRole('note')).toContainText('Limited evidence');
   expect(calls).not.toContain('short-answer-analysis');
   const low = section.getByText('39/100');
   await expect(low).toBeVisible();
@@ -133,16 +133,16 @@ test('recovered feedback survives a denied save, reaches the same History/Dashbo
     expect(generations).toBe(1);
     expect((await db.collection('users/' + uid + '/history').get()).size).toBe(1);
     expect((await historyRef.get()).get('analysis.en.recommendations')).toEqual(['Practice daily']);
-    expect((await historyRef.get()).get('analysis.skillEvidence.applicationSkill.bandsLowered')).toBe(2);
-    await expect(page.getByText('Lowered by 2 bands')).toBeVisible();
+    expect((await historyRef.get()).get('analysis.skillEvidence.applicationSkill.evidenceQuestionIndices')).toEqual([0]);
+    await expect(page.getByText('Limited evidence')).toBeVisible();
     expect((await historyRef.get()).get('analysis.vi.recommendations')).toEqual(['Luyện tập hằng ngày']);
     expect((await historyRef.get()).get('date').toMillis()).toBe(completedAt);
     await page.evaluate(() => localStorage.setItem('shark_help_dashboard_seen', 'true'));
     await page.getByRole('navigation', { name: uiMessage('en', 'navigation.main') }).getByRole('button', { name: translations.en.dashboard, exact: true }).click();
     await expect(page.getByText('Practice daily', { exact: true }).first()).toBeVisible();
     const skills = page.getByRole('region', { name: 'Estimated skill scores' });
-    await expect(skills.getByRole('note')).toContainText('Lowered by 2 bands');
-    await expect(skills.getByRole('note')).toContainText('Provisional');
+    await expect(skills.getByRole('note')).toContainText('Limited evidence');
+    await expect(skills.getByRole('note')).toContainText('No direct evidence');
     await page.getByRole('button', { name: 'Language', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Tiếng Việt', exact: true }).click();
     const readerTimeouts = await observeReaderTimeouts(page);
@@ -151,7 +151,7 @@ test('recovered feedback survives a denied save, reaches the same History/Dashbo
     await page.getByRole('checkbox', { name: /Phép cộng/ }).check();
     await page.getByRole('button', { name: translations.vi.generateReport, exact: true }).click();
     const report = page.getByRole('dialog');
-    await expect(report.getByRole('note')).toContainText('Giảm 2 bậc');
+    await expect(report.getByRole('note')).toContainText('Ít bằng chứng');
     await expect(report.getByText('Luyện tập hằng ngày', { exact: true }).first()).toBeVisible();
     await expect(report.getByText('Practice daily', { exact: true })).toHaveCount(0);
     await expect(report.getByRole('button', { name: translations.vi.printReport, exact: true })).toBeEnabled();

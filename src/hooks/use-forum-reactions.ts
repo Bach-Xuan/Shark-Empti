@@ -1,4 +1,5 @@
 'use client';
+import { useSessionRevision } from '@/firebase/session-revision';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, documentId, onSnapshot, query, where, type Firestore } from 'firebase/firestore';
 import { FORUM_REACTIONS_COLLECTION, forumReactionId, ownForumReactionSchema, type ForumReactionTarget } from '@/lib/community-privacy';
@@ -110,8 +111,9 @@ function reactionSession(db: Firestore, uid: string, publish: (value: ReactionSt
 
 export function useForumReactions(db: Firestore | null, uid: string | undefined, targets: readonly ForumReactionTarget[]) {
   const signature = useMemo(() => targetSignature(targets), [targets]);
+  const sessionRevision = useSessionRevision();
   const [revision, setRevision] = useState(0);
-  const scope = JSON.stringify([uid ?? null, signature, revision]);
+  const scope = JSON.stringify([uid ?? null, signature, revision, sessionRevision]);
   const [state, setState] = useState<ReactionState | null>(null);
   const session = useRef<ReturnType<typeof reactionSession> | null>(null);
   useEffect(() => {
@@ -120,7 +122,7 @@ export function useForumReactions(db: Firestore | null, uid: string | undefined,
     const active = reactionSession(db, uid, setState);
     session.current = active;
     return () => { active.close(); session.current = null; };
-  }, [db, uid, revision]);
+  }, [db, uid, revision, sessionRevision]);
   useEffect(() => {
     session.current?.update(scope, JSON.parse(signature));
   }, [db, scope, signature]);

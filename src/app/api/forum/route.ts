@@ -1,3 +1,4 @@
+import { avatarUrl } from '@/lib/avatar-url';
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
@@ -16,7 +17,7 @@ export async function POST(request: NextRequest) {
     const uid = await admitTraffic(request, 'community-traffic');
     const { requestId, ...input } = Input.parse(await readLimitedJson(request, 96_000));
     const user = await getAdminAuth().getUser(uid);
-    const data = forumPostSchema.parse({ ...input, authorId: uid, authorName: user.displayName || 'Learner', authorPhoto: user.photoURL || '', createdAt: null, likesCount: 0, likedBy: [], commentsCount: 0 });
+    const data = forumPostSchema.parse({ ...input, authorId: uid, authorName: user.displayName || 'Learner', authorPhoto: avatarUrl(user.photoURL), createdAt: null, likesCount: 0, likedBy: [], commentsCount: 0 });
     const db = getAdminDb();
     const ref = db.collection('posts').doc();
     const result = await idempotentTransaction('post-create', uid, requestId, input, async transaction => {

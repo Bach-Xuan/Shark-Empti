@@ -58,7 +58,8 @@ describe('Arena numeric scoring', () => {
       { question: 'q1', type: 'Multiple Choice', correct: 'A' },
       { question: 'q2', type: 'Short Answer', correct: '42' },
     ];
-    expect(calculateArenaScore(questions, ['a', '0042'])).toBe(100);
+    expect(calculateArenaScore(questions, ['a', '0042'])).toBe(50);
+    expect(calculateArenaScore(questions, [' A ', '0042'])).toBe(100);
     expect(isTrustedArenaExam(questions)).toBe(true);
     expect(isTrustedArenaExam([{ question: 'q', type: 'Short Answer', correct: 'forty two' }])).toBe(false);
   });

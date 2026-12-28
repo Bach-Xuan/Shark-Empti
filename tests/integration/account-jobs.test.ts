@@ -178,7 +178,9 @@ it('locks writes, removes private/Auth records and reactions, and anonymizes ret
   await db.doc('_communityReports/decision').set({ reporterId: 'other', decidedBy: uid });
   await db.doc('_communityReports/hidden').set({ reporterId: uid, reason: 'private text', target: { kind: 'post', id: 'other' }, status: 'hidden', createdAt: Timestamp.now() });
   await db.doc('_accountRequests/old').set({ uid, kind: 'deletion', status: 'pending_operator' });
+  await db.doc('_sessionAccess/' + uid).set({ validAfter: 0, disabled: false, expiresAt: new Date(Date.now() + 300_000) });
   const created = await createAccountJob(uid, 'deletion', randomUUID());
+  expect((await db.doc('_sessionAccess/' + uid).get()).exists).toBe(false);
   expect((await db.doc('_accountLocks/' + uid).get()).get('status')).toBe('deleting');
   await expect(createAccountJob(uid, 'export', randomUUID())).rejects.toMatchObject({ code: 'ACCOUNT-DELETING' });
   expect((await complete(created.id)).status).toBe('completed');

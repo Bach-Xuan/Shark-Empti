@@ -181,7 +181,7 @@
           "type": "number"
         },
         "analysis": {
-          "description": "Bilingual feedback with cognitiveMetrics and per-skill skillEvidence (observations and bandsLowered). New feedback includes mistakes indexed by questionIndex and derived errorCategories. A wrong answered item receives one category. Timeouts and blanks are counted separately. Older records may omit mistakes or skillEvidence. Feedback that would exceed the combined record budget is held only for the current review.",
+          "description": "Bilingual feedback with cognitiveMetrics and per-skill skillEvidence (evidenceQuestionIndices, derived observations and zero bandsLowered for new records). New feedback includes mistakes indexed by questionIndex and derived errorCategories. A wrong answered item receives one category. Timeouts and blanks are counted separately. Older records may omit mistakes or skillEvidence. Feedback that would exceed the combined record budget is held only for the current review.",
           "type": "object"
         },
         "date": {
@@ -703,6 +703,13 @@
       "authentication": "Owner Firebase bearer token",
       "description": "Legacy bounded/idempotent export/deletion-review requests and owner-only statuses. These records never trigger automated deletion; current self-service uses separately configured account jobs. Public operator contact is configured; no fulfilment SLA is claimed."
     },
+    "accountProfile": {
+      "method": "POST",
+      "path": "/api/account/profile",
+      "authentication": "Verified owner ID token, current service consent and transactional account and maintenance checks",
+      "request": "Strict action bootstrap, renew or bio. Only bio accepts an additional field, a biography string up to 20000 characters. Maximum 128000 streamed bytes.",
+      "description": "Learning traffic admission applies to every request. Changed profile fields consume profile-write user and global budgets in the same transaction. Bootstrap and renewal issue a short-lived private Firestore grant after checking Auth and the revocation boundary."
+    },
     "serviceConsent": {
       "methods": ["GET", "POST"],
       "path": "/api/account/consent",
@@ -805,9 +812,9 @@
       "operationLimits": {
         "generate-questions": { "maxSerializedInputBytes": 32768, "maxSectionCharacters": 200, "maxDifficultyCharacters": 100, "mixedTargetPercent": { "Recognition": 16, "Comprehension": 26, "Application": 36, "Advanced Application": 16, "Master": 6 }, "numericShortAnswersRequired": true, "maxKeyCharacters": 4, "decimalSeparators": [".", ","], "maxDecimalSeparators": 1, "signAndSeparatorCountTowardLimit": true, "integerPartRequired": true, "zeroRepresentation": "0", "minus": "optional once at the start", "minimum": -999, "maximum": 9999 },
         "generate-flashcards": { "maximumConsecutiveSameForm": 3, "providerOnlyField": "form", "storedCardFields": ["front", "back"] },
-        "generate-practice": { "maxSerializedInputBytes": 16384, "numericShortAnswersRequired": true, "maxKeyCharacters": 4, "decimalSeparators": [".", ","], "maxDecimalSeparators": 1, "signAndSeparatorCountTowardLimit": true, "integerPartRequired": true, "zeroRepresentation": "0", "minus": "optional once at the start", "minimum": -999, "maximum": 9999, "optionalMistakeContext": { "maxExamples": 3, "questionCharacters": 500, "userAnswerCharacters": 120, "correctCharacters": 120 } },
+        "generate-practice": { "maxSerializedInputBytes": 16384, "numericShortAnswersRequired": true, "maxKeyCharacters": 4, "decimalSeparators": [".", ","], "maxDecimalSeparators": 1, "signAndSeparatorCountTowardLimit": true, "integerPartRequired": true, "zeroRepresentation": "0", "minus": "optional once at the start", "minimum": -999, "maximum": 9999, "optionalScope": ["subject", "grade"], "optionalMistakeContext": { "maxExamples": 3, "maxSerializedBytes": 12000, "questionCharacters": 20000, "userAnswerCharacters": 2000, "correctCharacters": 2000, "optionalFields": ["type", "options"] } },
         "short-answer-analysis": { "answerCharacters": 4, "decimalSeparators": [".", ","], "maxDecimalSeparators": 1, "signAndSeparatorCountTowardLimit": true, "integerPartRequired": true, "zeroRepresentation": "0", "minus": "optional once at the start", "feedbackCharacters": 20000, "confidenceMin": 0, "confidenceMax": 1, "numericExplanationOnly": true },
-        "personalized-quiz-feedback": { "maxSerializedInputBytes": 131072, "encoding": "UTF-8 JSON", "abbreviationFlag": "abbreviated", "timeoutFlag": "timedOut", "mistakes": { "index": "zero-based questionIndex", "categories": ["Concept Error", "Reasoning Error", "Careless Mistake", "Misinterpretation", "Unclassified"], "derivedTotals": "errorCategories" }, "skillEvidenceRequired": true, "observations": [0, 50], "bandsLowered": [0, 1, 2], "scoreBandMinimums": [0, 40, 65, 80, 92], "observationDiscounts": { "1-3": 2, "4-7": 1, "8+": 0 }, "unobservedScoreCap": 39, "unansweredPlaceholder": 39 },
+        "personalized-quiz-feedback": { "maxSerializedInputBytes": 131072, "encoding": "UTF-8 JSON", "abbreviationFlag": "abbreviated", "timeoutFlag": "timedOut", "mistakes": { "index": "zero-based questionIndex", "categories": ["Concept Error", "Reasoning Error", "Careless Mistake", "Misinterpretation", "Unclassified"], "derivedTotals": "errorCategories" }, "skillEvidenceRequired": true, "observations": [0, 50], "evidenceQuestionIndices": "Distinct zero-based answered indices per skill, counted by server", "bandsLowered": 0, "scoreBandMinimums": [0, 40, 65, 80, 92], "limitedEvidence": [1, 7], "unobservedPlaceholder": 0 },
         "ai-coaching-chatbot": { "maxSerializedInputBytes": 131072, "encoding": "UTF-8 JSON" }
       },
       "validation": "Zod input/output validation plus operation-specific cross-field checks",
@@ -843,7 +850,7 @@
   "firestore": {
     "/users/{uid}": {
       "schema": "UserProfile",
-      "description": "Known-UID profile lookup; collection listing denied. Legacy private/unknown fields make a profile owner-only until repaired. Email remains in Firebase Auth. Public fields are owner-writable, root deletion and coin changes are server-controlled."
+      "description": "Known-UID profile lookup; collection listing denied. Legacy private/unknown fields make a profile owner-only until repaired. Email remains in Firebase Auth. Only the profile API provisions public fields and accepts biography edits. Browser writes are denied. Coin changes and root deletion are server-controlled."
     },
     "/users/{uid}/history/{id}": {
       "schema": "QuizHistory",
@@ -948,8 +955,11 @@
     "/users/{uid}/preferences/service": {
       "description": "Legacy owner-written acknowledgement, retained as private data but ignored for authorization. It is not automatically imported into server consent."
     },
+    "/_sessionAccess/{uid}": {
+      "description": "Server-only authorization metadata for protected browser reads and writes. Checks the revocation barrier, disabled, validAfter in Unix seconds against auth_time, and expiresAt against request.time. Issued for five minutes, removed on deletion and excluded from backup and restore."
+    },
     "/_serviceConsents/{uid}": {
-      "description": "Server-only current policyVersion, minimumAge and acceptedAt Timestamp. Authenticated policy acknowledgement does not independently verify age. Server business APIs and private learning writes require the current record; profile provisioning, owner reads and account data controls have explicit exceptions. Included in exports, deletion and backup; restore excludes UIDs in the deletion journal."
+      "description": "Server-only current policyVersion, minimumAge and acceptedAt Timestamp. Authenticated policy acknowledgement does not independently verify age. Server business APIs and private learning writes require the current record; profile provisioning also requires consent. Account data controls remain independently accessible. Included in exports, deletion and backup; restore excludes UIDs in the deletion journal."
     },
     "/_accountJobs/{uuid}": {
       "description": "Admin-only durable export/deletion/backup state: kind, environment, status, ownerUid until deletion completion, cursor, artifact metadata, progress, lease, nextRunAtMs and logical expiry. A confirmed failed deletion resumes its existing cursor and receipt under the matching owner lock and journal."
@@ -1003,6 +1013,7 @@
     "documentation": "ACCOUNT_OPERATIONS.md",
     "privateCollections": [
       "_serviceConsents",
+      "_sessionAccess",
       "_accountJobs",
       "_accountLocks",
       "_deletionJournal",

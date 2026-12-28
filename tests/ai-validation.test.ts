@@ -72,7 +72,7 @@ it('preserves exact-count, question-shape and Arena numeric constraints', () => 
   const text = { questions: [{ ...question, type: 'Short Answer', options: undefined, correct: 'four' }] };
   expect(buildAiRequest('generate-questions', { ...input, type: 'Short Answer' }).schema.safeParse(text).success).toBe(false);
   expect(buildAiRequest('generate-practice', { concept: 'Addition', language: 'en', numQuestions: 1 }).schema.safeParse(text).success).toBe(false);
-  const numeric = { questions: [{ ...text.questions[0], correct: '-999' }] };
+  const numeric = { questions: [{ ...text.questions[0], question: 'Find the marked coordinate.', correct: '-999' }] };
   for (const request of [
     buildAiRequest('generate-questions', { ...input, type: 'Mixed' }),
     buildAiRequest('generate-practice', { concept: 'Addition', language: 'en', numQuestions: 1 }),
@@ -90,7 +90,7 @@ it('preserves exact-count, question-shape and Arena numeric constraints', () => 
   }
   const arena = buildAiRequest('generate-questions', { ...input, type: 'Short Answer', arenaMode: true }).schema;
   expect(arena.safeParse({ questions: [{ ...question, type: 'Short Answer', options: undefined, correct: 'four' }] }).success).toBe(false);
-  expect(arena.safeParse({ questions: [{ ...question, type: 'Short Answer', options: undefined, correct: '9999' }] }).success).toBe(true);
+  expect(arena.safeParse({ questions: [{ ...question, question: '9998 + 1?', type: 'Short Answer', options: undefined, correct: '9999' }] }).success).toBe(true);
 });
 it('enforces Vietnamese true/false labels and English-subject exception', () => {
   const invalid = buildAiRequest('generate-questions', { ...input, type: 'True/False', language: 'vi' }).schema;

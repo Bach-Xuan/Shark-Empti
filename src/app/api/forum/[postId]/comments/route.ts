@@ -1,3 +1,4 @@
+import { avatarUrl } from '@/lib/avatar-url';
 import { getAdminAuth,getAdminDb } from '@/lib/firebase-admin';
 import { requireDocumentId } from '@/lib/forum-deletion';
 import { readForumPost, forumCommentSchema } from '@/lib/public-firestore-schema';
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const db = getAdminDb();
     const user = await getAdminAuth().getUser(uid);
     const commentData = forumCommentSchema.parse({ content, authorId: uid,
-      authorName: user.displayName || 'Learner', authorPhoto: user.photoURL || '',
+      authorName: user.displayName || 'Learner', authorPhoto: avatarUrl(user.photoURL),
       createdAt: null, likesCount: 0, likedBy: [],
     });
     await idempotentTransaction(`comments/${postId}`, uid, requestId, { content }, async transaction => {

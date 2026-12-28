@@ -1,3 +1,4 @@
+import { renderedScripts } from './lib/rendered-scripts.mjs';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -69,10 +70,11 @@ try {
   if (!/<link[^>]+rel="icon"[^>]*href="\/favicon\.ico(?:\?[^"]*)?"/.test(html)) throw new Error('Missing favicon metadata on ' + route);
   if(!html.includes('Shark Empti') && !html.includes('SHARK EMPTI'))throw new Error('Missing shell on '+route);
   if(/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(html))throw new Error('Remote font request');
-  const scripts=[...new Set([...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(match=>match[1]))];
+  const scripts = new Set(renderedScripts(html).map(script => script.src).filter(src => src !== null));
   const chunks=[];
   for (const url of scripts) {
-    const response = await fetch(origin + url);
+    if (!url || new URL(url, origin).origin !== origin || !url.startsWith('/')) throw new Error('Unexpected script URL');
+    const response = await fetch(new URL(url, origin));
     if (!response.ok) throw new Error('Missing chunk');
     if (!response.headers.get('cache-control')?.includes('immutable')) throw new Error('Versioned script lost immutable caching');
     const bytes = Buffer.from(await response.arrayBuffer());
@@ -92,12 +94,12 @@ try {
    const policy = response.headers.get('content-security-policy') ?? '';
    const nonce = policy.match(/'nonce-([A-Za-z0-9+/]{22}==)'/)?.[1];
    const html = await response.text();
-   const scripts = [...html.matchAll(/<script\b[^>]*>/g)].map(match => match[0]);
+   const scripts = renderedScripts(html);
    if (!nonce || nonces.has(nonce) || !scripts.length ||
        !response.headers.get('cache-control')?.split(/,\s*/).includes('no-store') ||
        response.headers.get('cdn-cache-control') !== 'no-store' ||
        response.headers.get('vercel-cdn-cache-control') !== 'no-store' ||
-       scripts.some(tag => !tag.includes(`nonce="${nonce}"`)) ||
+       scripts.some(script => script.nonce !== nonce) ||
        !policy.includes("default-src 'self'") || !policy.includes("connect-src 'self'") ||
        /script-src[^;]*'unsafe-(?:inline|eval)'/.test(policy) ||
        response.headers.get('x-content-type-options') !== 'nosniff' ||
@@ -120,7 +122,7 @@ try {
   const bytes = Buffer.from(await response.arrayBuffer());
   if (!response.ok || !response.headers.get('content-type')?.includes('image/png') || bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') throw new Error('Social PNG response failed.');
   {
-   const source = html.match(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/)?.[1];
+   const source = renderedScripts(html).find(script => script.type === 'application/ld+json')?.source;
    if (!source || JSON.parse(source)['@type'] !== 'SoftwareApplication') throw new Error('Missing truthful application JSON-LD.');
   }
   metadataEvidence[route] = { meaningfulMain: true, description: true, canonicalPath: route, socialPng: true, structuredData: true };

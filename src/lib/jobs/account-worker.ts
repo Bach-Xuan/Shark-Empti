@@ -284,6 +284,7 @@ export async function deletionStep(id: string, job: JobRecord): Promise<StepResu
     await assertJobLease(transaction, id, job);
     for (const path of userBudgetPaths(uid)) transaction.delete(db.doc(path));
     transaction.delete(db.doc('_aiQuota/user_' + uid));
+    transaction.delete(db.collection('_sessionAccess').doc(uid));
     transaction.delete(db.collection(SERVICE_CONSENT_COLLECTION).doc(uid));
     transaction.delete(db.doc('users/' + uid));
   });

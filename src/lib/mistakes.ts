@@ -1,4 +1,10 @@
-import type { QuizAnalysis } from './types';
+import type { QuizAnalysis, QuizResultItem } from './types';
+import { choiceKey } from './arena-scoring';
+
+// Ignore option order on retakes, but preserve case, the key and the set of distractors.
+export function evidenceItemId(q: QuizResultItem) {
+  return JSON.stringify([q.type, choiceKey(q.question), choiceKey(q.correct), q.options?.map(choiceKey).sort()]);
+}
 
 export const mistakeCategories = ['Concept Error', 'Reasoning Error', 'Careless Mistake', 'Misinterpretation', 'Unclassified'] as const;
 export type Mistake = { questionIndex: number; category: typeof mistakeCategories[number] };

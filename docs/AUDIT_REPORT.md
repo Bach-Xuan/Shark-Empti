@@ -2,7 +2,7 @@
 
 <strong>SHARK EMPTI · V2.2.0</strong>
 
-This register covers **179 findings**. **177 are resolved and 2 remain open.**
+This register covers **196 findings**. **194 are resolved and 2 remain open.**
 
 See the [product release criteria](PRD.md#release-gates), [system architecture](ARCHITECTURE.md), the [application flow guide](FLOW.md), [technical documentation](TECHNICAL_DOCUMENTATION.md), [validation guide](VALIDATION.md), [verification matrix](VERIFICATION.md), [account operations](ACCOUNT_OPERATIONS.md) and [interface design guide](DESIGN.md) for implementation and verification guidance.
 
@@ -14,7 +14,7 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 |---|---|---:|---:|
 | **M** | Major cross-system finding | 1 | 0 |
 | **F** | Initial audit finding | 14 | 0 |
-| **D** | Subsequent defect | 92 | 0 |
+| **D** | Subsequent defect | 109 | 0 |
 | **N** | Naming and readability | 4 | 0 |
 | **S** | Structure and consistency | 15 | 0 |
 | **P** | Performance opportunity | 36 | 0 |
@@ -138,6 +138,23 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | D90 | **Forum controls** could move between pointer press and release when a reaction notice appeared or cleared, preventing the post composer from opening | Resolved | 22 December 2026 |
 | D91 | **Locked dependencies** included `es-toolkit` 1.52.0 and `hono` 4.13.19. The [high-severity advisory](https://github.com/advisories/GHSA-mc5p-3gj7-h877) blocked CI and the [low-severity advisory](https://github.com/advisories/GHSA-fchq-xxfc-3c5m) affected development tooling | Resolved | 23 December 2026 |
 | D92 | **Load more** cleared all loaded rows and discarded the continuation cursor on a timeout or temporary Firestore outage, forcing the learner to repeat earlier reads. | Resolved | 27 December 2026 |
+| D93 | **Moderation restore** could republish an archived identity after the active deletion lock had been replaced by a tombstone or only the deletion journal remained. | Resolved | 28 December 2026 |
+| D94 | **Community and profile avatars** accepted arbitrary remote image URLs from account data, allowing a third party to observe visits to pages displaying those images. | Resolved | 28 December 2026 |
+| D95 | **Public profile writes** bypassed server consent checks and request budgets, allowing repeated direct Firestore updates to consume shared quota. | Resolved | 28 December 2026 |
+| D96 | **Protected Firestore access** trusted the token UID alone, allowing a previously issued token to bypass server session blocks until token expiry. | Resolved | 28 December 2026 |
+| D97 | **Production HTML checks** could miss mixed-case script tags or accept a different attribute containing the expected nonce, masking a broken script policy. | Resolved | 28 December 2026 |
+| D98 | **Choice grading** folded case and could accept a different scientific symbol or identifier as correct. | Resolved | 28 December 2026 |
+| D99 | **Unobserved skills** could contribute a numeric placeholder to a learner’s average despite the absence of an answered item. | Resolved | 28 December 2026 |
+| D100 | **Skill estimates** were lowered for small samples and repeated questions could overstate the available evidence across attempts. | Resolved | 28 December 2026 |
+| D101 | **Feedback validation** trusted skill counts without confirming which answered items supported them. | Resolved | 28 December 2026 |
+| D102 | **Practice history** could reuse a missed question after consecutive successful corrections. | Resolved | 28 December 2026 |
+| D103 | **Practice selection** could fill all slots with the first similar misses and omit recurring errors later in a quiz. | Resolved | 28 December 2026 |
+| D104 | **Practice requests** lost subject and grade when topics shared a display name, leaving validation and generation ambiguous. | Resolved | 28 December 2026 |
+| D105 | **Practice context** excluded long items under per-field limits even when a complete example fit the request budget. | Resolved | 28 December 2026 |
+| D106 | **Dashboard insights** merged conflicting strength and weakness statements across assessments of the same topic. | Resolved | 28 December 2026 |
+| D107 | **Study priorities** favored tiny samples and hid topics without AI recommendations despite recorded errors. | Resolved | 28 December 2026 |
+| D108 | **Error summaries** could select one tied category by declaration order and treat an unknown cause like a classified error. | Resolved | 28 December 2026 |
+| D109 | **Exact arithmetic questions** could pass validation with an incorrect key or two numerically correct options in a direct calculation. | Resolved | 28 December 2026 |
 | N01 | Inconsistent domain and file names made related modules harder to identify across features | Resolved | 18 November 2026 |
 | N02 | Shared types blurred the distinction between draft sessions, validated configurations and persisted operations | Resolved | 18 November 2026 |
 | N03 | Duplicated domain logic and insufficient unused-code checks obscured active implementation paths | Resolved | 18 November 2026 |

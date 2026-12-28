@@ -55,7 +55,7 @@ The root layout renders the initial theme and language from a preference cookie.
 
 ## IDENTITY, OWNERSHIP AND DATA BOUNDARIES
 
-Firebase Auth provides the learner identity. The application bootstraps the profile and checks the server-owned service acknowledgement before opening signed-in learning surfaces. Account-data controls have a separate entry point so owners can reach them when learning setup is incomplete. Protected API operations verify Firebase ID tokens and apply the authorization and admission checks for that operation. Server-side Firebase Admin access depends on these route and transaction checks. Browser SDK access depends on Firestore Rules.
+Firebase Auth provides the learner identity. After the server confirms the service acknowledgement, the profile API prepares the learner profile and issues a renewable Firestore access grant. Learning views wait for both steps. Account-data controls have a separate entry point so owners can reach them when learning setup is incomplete. Protected API operations verify Firebase ID tokens and apply the authorization and admission checks for that operation. Server-side Firebase Admin access depends on these route and transaction checks. Firestore Rules require a current server grant for authenticated SDK access and deny all direct profile writes. Public community projections remain readable without a grant.
 
 | Data | Read path | Write boundary |
 |---|---|---|

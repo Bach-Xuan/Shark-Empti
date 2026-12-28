@@ -19,7 +19,7 @@ function contentSecurityPolicy(nonce: string) {
     `connect-src 'self' ${connections}${development ? ' ws://localhost:9002 ws://127.0.0.1:9002' : ''}`,
     `frame-src 'self' ${demo ? 'http://127.0.0.1:9099' : authFrame}`.trim(),
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: https:",
+    "img-src 'self' data: https://lh3.googleusercontent.com",
     "font-src 'self'",
     "media-src 'self' blob:",
     "object-src 'none'",

@@ -113,13 +113,10 @@ it('uses the short-answer rubric and discounts limited evidence only in feedback
   expect(grading).toContain('confidence below 0.8');
   const feedback = buildAiRequest('personalized-quiz-feedback', inputs['personalized-quiz-feedback']).system;
   expect(feedback).toContain('one integer or decimal in at most 4 characters');
-  expect(feedback).toContain('8+ observations keep the band');
-  expect(feedback).toContain('4-7 move down one band');
-  expect(feedback).toContain('1-3 move down two bands');
-  expect(feedback).toContain('capped at 39');
+  expect(feedback).toContain('evidenceQuestionIndices');
+  expect(feedback).toContain('Never lower a score for a small sample');
   for (const range of ['0–39', '40–64', '65–79', '80–91', '92–100']) expect(feedback).toContain(range);
   expect(feedback).toContain('Never reduce the actual quiz score');
-  expect(feedback).toContain('discount alone never establishes a weakness');
 });
 
 it.each(['generate-questions', 'generate-practice'] as const)('requires a canonical zero key from %s', operation => {
@@ -131,53 +128,27 @@ it.each(['generate-questions', 'generate-practice'] as const)('requires a canoni
   for (const key of ['-0', '00', '0,0', '-0.0']) expect(accepted(key)).toBe(false);
 });
 
-it('requires consistent per-skill evidence and keeps unsupported scores provisional', () => {
+it('derives counts from distinct answered indices and preserves scores across sample sizes', () => {
   const data = inputs['personalized-quiz-feedback'];
-  const { schema } = buildAiRequest('personalized-quiz-feedback', data);
-  const result = { ...assessed, mistakes: [{ questionIndex: 0, category: 'Concept Error' }], topicEn: 'Addition', topicVi: 'Phép cộng' };
-  expect(schema.safeParse(result).success).toBe(true);
-  expect(schema.safeParse({ ...result, skillEvidence: undefined }).success).toBe(false);
-  expect(schema.safeParse({ ...result, cognitiveMetrics: { ...result.cognitiveMetrics, conceptMastery: 98 } }).success).toBe(false);
-  expect(schema.safeParse({ ...result, skillEvidence: { ...result.skillEvidence, applicationSkill: { observations: 3, bandsLowered: 1 } } }).success).toBe(false);
-  const empty = buildAiRequest('personalized-quiz-feedback', { ...data, quizResults: [{ ...data.quizResults[0], userAnswer: '-' }] });
-  expect(empty.schema.safeParse(result).success).toBe(false);
-  const keys = Object.keys(metrics);
-  expect(empty.schema.safeParse({ ...result, mistakes: [],
-    cognitiveMetrics: Object.fromEntries(keys.map(key => [key, 39])),
-    skillEvidence: Object.fromEntries(keys.map(key => [key, { observations: 0, bandsLowered: 0 }])),
-  }).success).toBe(true);
-});
-
-it('validates the observation thresholds, provisional cap and actual drop at both ends of the scale', () => {
-  const data = inputs['personalized-quiz-feedback'];
+  const rows = Array.from({ length: 8 }, (_, i) => ({ ...data.quizResults[0], question: String(i) }));
   const { schema } = buildAiRequest('personalized-quiz-feedback', {
-    ...data, quizResults: Array.from({ length: 8 }, (_, i) => ({ ...data.quizResults[0], question: String(i) })),
+    ...data, quizResults: [...rows, { ...rows[0], timedOut: true, userAnswer: '-' }, { ...rows[0], userAnswer: '' }],
   });
-  const accepts = (observations: number, bandsLowered: number, score: number) => schema.safeParse({
-    ...assessed, mistakes: Array.from({ length: 8 }, (_, questionIndex) => ({ questionIndex, category: 'Concept Error' })), topicEn: 'Addition', topicVi: 'Phép cộng',
-    cognitiveMetrics: { ...assessed.cognitiveMetrics, conceptMastery: score },
-    skillEvidence: { ...assessed.skillEvidence, conceptMastery: { observations, bandsLowered } },
-  }).success;
-  expect(accepts(0, 0, 39)).toBe(true);
-  expect(accepts(0, 0, 40)).toBe(false);
-  expect(accepts(0, 1, 20)).toBe(false);
-  for (const count of [1, 2, 3]) {
-    expect(accepts(count, 2, 79)).toBe(true);
-    expect(accepts(count, 2, 80)).toBe(false);
-    expect(accepts(count, 1, 40)).toBe(false);
-    expect(accepts(count, 1, 39)).toBe(true);
-    expect(accepts(count, 0, 0)).toBe(true);
+  const evaluate = (refs: number[], score = 95) => schema.safeParse({
+    ...assessed, mistakes: rows.map((_, questionIndex) => ({ questionIndex, category: 'Concept Error' })),
+    topicEn: 'Addition', topicVi: 'Phép cộng',
+    cognitiveMetrics: { ...metrics, conceptMastery: score },
+    skillEvidence: Object.fromEntries(Object.keys(metrics).map(key =>
+      [key, { evidenceQuestionIndices: key === 'conceptMastery' ? refs : [0] }])),
+  });
+  for (const count of [1, 3, 4, 7, 8]) {
+    const result = evaluate(Array.from({ length: count }, (_, i) => i));
+    expect(result.success && result.data.skillEvidence.conceptMastery.observations).toBe(count);
+    expect(result.success && result.data.cognitiveMetrics.conceptMastery).toBe(95);
   }
-  for (const count of [4, 5, 6, 7]) {
-    expect(accepts(count, 1, 91)).toBe(true);
-    expect(accepts(count, 1, 92)).toBe(false);
-    expect(accepts(count, 0, 40)).toBe(false);
-    expect(accepts(count, 2, 30)).toBe(false);
-  }
-  expect(accepts(8, 0, 100)).toBe(true);
-  expect(accepts(8, 0, 91.5)).toBe(false);
-  expect(accepts(8, 1, 39)).toBe(false);
-  expect(accepts(9, 0, 100)).toBe(false);
+  expect(evaluate([], 0).success).toBe(true);
+  for (const refs of [[], [0, 0], [-1], [8], [9], [10], [0.5]]) expect(evaluate(refs).success).toBe(false);
+  expect(evaluate([0], 91.5).success).toBe(false);
 });
 
 it('shuffles independent recall forms, allowing three in a row and later repeats without storing labels', () => {
@@ -209,7 +180,7 @@ it('keeps bounded practice evidence separate from the instructions and supports 
   expect(build().prompt).not.toContain('mistakeContext');
   expect(build().system).toContain('concept-based progression');
   expect(() => build(Array(4).fill(example))).toThrow();
-  expect(() => build([{ ...example, userAnswer: 'x'.repeat(121) }])).toThrow();
+  expect(() => build([{ ...example, userAnswer: 'x'.repeat(2001) }])).toThrow();
 });
 
 it('validates probability and feedback bounds before accepting a short-answer grade', () => {

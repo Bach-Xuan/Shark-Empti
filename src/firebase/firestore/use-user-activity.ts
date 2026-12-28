@@ -1,5 +1,6 @@
 
 'use client';
+import { useSessionRevision } from '@/firebase/session-revision';
 
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -12,6 +13,7 @@ import { useFirestore } from '../provider';
 
 export function useUserActivity() {
   const { user } = useUser();
+  const sessionRevision = useSessionRevision();
   const db = useFirestore();
   const [snapshot, setSnapshot] = useState<{ uid: string; days: Record<string, boolean>; loading: boolean } | null>(null);
   const activity = useMemo(() => snapshot?.uid === user?.uid ? snapshot?.days ?? {} : {}, [snapshot, user?.uid]);
@@ -41,7 +43,7 @@ export function useUserActivity() {
     );
 
     return () => { active = false; unsubscribe(); };
-  }, [user, db]);
+  }, [user, db, sessionRevision]);
 
   const trackToday = useCallback(() => {
     if (!user || !db) return;

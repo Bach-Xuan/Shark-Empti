@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { mistakesSchema, cognitiveMetricsSchema, skillEvidenceSchema, languageAnalysisSchema as labels } from './analysis-schema';
+import { validEvidence, skillKeys, mistakesSchema, cognitiveMetricsSchema, skillEvidenceSchema, languageAnalysisSchema as labels } from './analysis-schema';
 import type { QuizHistoryItem } from './types';
 import { readTimeMillis } from './time';
 
@@ -33,5 +33,10 @@ const historySchema = z.object({
 /** Read legacy omissions without mutating stored content; reject corrupt core records. */
 export function readHistoryItem(id: string, data: unknown): QuizHistoryItem | null {
   const result = historySchema.safeParse(data);
-  return result.success ? { ...result.data, id } : null;
+  if (!result.success) return null;
+  const { analysis, quizResults } = result.data;
+  const evidence = analysis?.skillEvidence;
+  if (analysis && evidence && skillKeys.some(key => evidence[key].evidenceQuestionIndices !== undefined) &&
+      !validEvidence(quizResults, evidence)) delete analysis.skillEvidence;
+  return { ...result.data, id };
 }

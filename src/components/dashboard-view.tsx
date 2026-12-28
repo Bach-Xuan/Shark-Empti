@@ -123,13 +123,7 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
     return <TrendingUp className="text-primary-foreground w-5 h-5 md:w-10 md:h-10" />;
   };
 
-  const focusTopics = useMemo(() => {
-    if (!dashboardStats) return [];
-    return [...dashboardStats.processedGroupedInsights]
-      .filter(g => g.errorCount > 0)
-      .sort((a, b) => b.errorRate - a.errorRate)
-      .slice(0, 3);
-  }, [dashboardStats]);
+  const focusTopics = dashboardStats?.focusTopics ?? [];
 
   if (!history || history.length === 0) {
     return (
@@ -208,7 +202,7 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
             onCopy={() => handleCopySection('feedback')}
             isCopied={activeCopiedId === 'feedback'}
             onAction={onFixWeakness}
-            onExpandRoadmap={() => setIsRoadmapOpen(true)}
+            onExpandRoadmap={focusTopics.length || dashboardStats?.processedGroupedInsights.length ? () => setIsRoadmapOpen(true) : undefined}
             roadmapStatus={roadmapStatus}
             toggleCheck={toggleCheck}
           />

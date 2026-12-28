@@ -64,6 +64,7 @@ export async function createAccountJob(uid: string, kind: 'export' | 'deletion',
     commitBudget();
     transaction.create(ref, { ...record, expiresAt: new Date(record.expiresAtMs) });
     if (kind === 'deletion') {
+      transaction.delete(db.collection('_sessionAccess').doc(uid));
       transaction.create(db.collection('_accountLocks').doc(uid), { status: 'deleting', jobId: id, createdAtMs: now });
       // Journal survives job completion so a later restore cannot resurrect this UID.
       transaction.set(db.collection('_deletionJournal').doc(uid), { uid, jobId: id, createdAtMs: now });

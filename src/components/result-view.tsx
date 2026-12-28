@@ -4,7 +4,8 @@ import { SkillSummary } from './skill-summary';
 import { skillScores } from '@/lib/skill-scores';
 import { scoreBand } from '@/lib/score-bands';
 import { scoreAlert } from './score-style';
-import { isTrustedArenaExam, roundedPercent } from '@/lib/arena-scoring';
+import { questionContentSchema } from '@/ai/question-schema';
+import { roundedPercent } from '@/lib/arena-scoring';
 import { learningNotices } from '@/lib/i18n/learning-notices';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { uiMessage } from '@/lib/i18n';
@@ -165,7 +166,7 @@ export default function ResultView({ t, lang, results, onViewDashboard, onRetake
         </p>
       </div>
 
-      {analysisData && <SkillSummary lang={lang} scores={skillScores([analysisData], t)} />}
+      {analysisData && <SkillSummary lang={lang} scores={skillScores([analysisData], t, [results])} />}
 
       {/* Analysis Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
@@ -216,7 +217,7 @@ export default function ResultView({ t, lang, results, onViewDashboard, onRetake
       {/* Action Buttons */}
       <div className="flex flex-col md:flex-row gap-4 md:gap-8 justify-center items-center pt-8">
         <div className="flex flex-col sm:flex-row w-full md:w-auto gap-4 md:gap-6 min-w-0">
-          {(isArena || isTrustedArenaExam(retakeQuestions)) && <Button variant="outline" size="lg" onClick={() => onRetakeSame(retakeQuestions)} className="btn-duo h-auto min-h-14 md:min-h-18 rounded-2xl sm:flex-1 whitespace-normal md:px-10 border-[3px] font-black text-xs md:text-sm uppercase tracking-wider bg-card">
+          {(isArena || retakeQuestions.every(item => questionContentSchema.safeParse(item).success)) && <Button variant="outline" size="lg" onClick={() => onRetakeSame(retakeQuestions)} className="btn-duo h-auto min-h-14 md:min-h-18 rounded-2xl sm:flex-1 whitespace-normal md:px-10 border-[3px] font-black text-xs md:text-sm uppercase tracking-wider bg-card">
             <RotateCcw className="mr-2 w-5 h-5" /> {t.retakeSame}
           </Button>}
           {!isArena && (

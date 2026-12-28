@@ -311,7 +311,7 @@ it('preserves an expired ranked session but gives a new request a full practice 
 it('reads an old zero key without changing its stored spelling or accepting it as a submission', async () => {
   const ref = getAdminDb().doc('_arenaAnswerKeys/exam');
   const requestId = crypto.randomUUID();
-  await ref.update({ questions: [{ ...question, correct: '0.0' }] });
+  await ref.update({ questions: [{ ...question, question: '1-1?', correct: '0.0' }] });
   const started = await startAttempt(request({ requestId }), params);
   expect(started.status).toBe(200);
   expect((await started.json()).questions[0]).not.toHaveProperty('correct');

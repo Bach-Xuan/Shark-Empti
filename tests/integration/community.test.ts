@@ -304,9 +304,20 @@ it.each(['author', 'legacy-like'])('keeps a hidden %s behind the deletion barrie
   expect((await post.get()).exists).toBe(false);
   expect((await archive.ref.get()).exists).toBe(true);
   expect((await db.collection('_moderationActions').get()).size).toBe(1);
+  if (kind === 'author') {
+    await db.doc('_accountLocks/' + erased).set({ status: 'deleted' });
+    expect((await moderate(request(restore))).status).toBe(409);
+    await db.doc('_deletionJournal/' + erased).set({ uid: erased });
+    await db.doc('_accountLocks/' + erased).delete();
+    expect((await moderate(request(restore))).status).toBe(409);
+    expect((await db.doc('forumPosts/post').get()).exists).toBe(false);
+  }
   await archive.ref.update(kind === 'author'
-    ? { 'snapshot.authorId': '__deleted__', 'snapshot.authorName': 'Former member' }
+    ? { 'snapshot.authorId': '__deleted__', 'snapshot.authorName': 'Stale name', 'snapshot.authorPhoto': 'https://lh3.googleusercontent.com/a/old' }
     : { 'snapshot.likedBy': [], 'snapshot.likesCount': 0 });
   expect((await moderate(request(restore))).status).toBe(200);
   expect(JSON.stringify((await post.get()).data())).not.toContain(erased);
+  if (kind === 'author') {
+    expect((await db.doc('forumPosts/post').get()).data()).toMatchObject({ authorName: 'Former member', authorPhoto: '' });
+  }
 });
