@@ -4,8 +4,8 @@
 import * as React from "react"
 
 import type {
-ToastActionElement,
-ToastProps,
+  ToastActionElement,
+  ToastProps,
 } from "@/components/ui/toast"
 
 const TOAST_LIMIT = 1
@@ -83,6 +83,7 @@ export const reducer = (state: State, action: Action): State => {
       }
 
     case "UPDATE_TOAST":
+      if (!state.toasts.some((t) => t.id === action.toast.id)) return state
       return {
         ...state,
         toasts: state.toasts.map((t) =>
@@ -93,15 +94,7 @@ export const reducer = (state: State, action: Action): State => {
     case "DISMISS_TOAST": {
       const { toastId } = action
 
-      // ! Side effects ! - This could be extracted into a dismissToast() action,
-      // but I'll keep it here for simplicity
-      if (toastId) {
-        addToRemoveQueue(toastId)
-      } else {
-        state.toasts.forEach((toast) => {
-          addToRemoveQueue(toast.id)
-        })
-      }
+      if (!state.toasts.some((t) => toastId === undefined || t.id === toastId)) return state
 
       return {
         ...state,
@@ -129,15 +122,35 @@ export const reducer = (state: State, action: Action): State => {
   }
 }
 
-const listeners: Array<(state: State) => void> = []
+const listeners = new Set<() => void>()
+const initialState: State = { toasts: [] }
+let memoryState = initialState
 
-let memoryState: State = { toasts: [] }
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
+
+const getSnapshot = () => memoryState
+const getServerSnapshot = () => initialState
 
 function dispatch(action: Action) {
-  memoryState = reducer(memoryState, action)
-  listeners.forEach((listener) => {
-    listener(memoryState)
-  })
+  const previous = memoryState
+  memoryState = reducer(previous, action)
+  if (memoryState === previous) return
+
+  if (action.type === "DISMISS_TOAST") {
+    for (const item of memoryState.toasts) {
+      if (action.toastId === undefined || item.id === action.toastId) addToRemoveQueue(item.id)
+    }
+  } else if (action.type === "ADD_TOAST" || action.type === "REMOVE_TOAST") {
+    for (const [id, timeout] of toastTimeouts) {
+      if (memoryState.toasts.some((t) => t.id === id)) continue
+      clearTimeout(timeout)
+      toastTimeouts.delete(id)
+    }
+  }
+  listeners.forEach((listener) => listener())
 }
 
 type Toast = Omit<ToasterToast, "id">
@@ -171,17 +184,7 @@ function toast({ ...props }: Toast) {
 }
 
 function useToast() {
-  const [state, setState] = React.useState<State>(memoryState)
-
-  React.useEffect(() => {
-    listeners.push(setState)
-    return () => {
-      const index = listeners.indexOf(setState)
-      if (index > -1) {
-        listeners.splice(index, 1)
-      }
-    }
-  }, [state])
+  const state = React.useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
 
   return {
     ...state,
@@ -190,4 +193,4 @@ function useToast() {
   }
 }
 
-export { toast,useToast }
+export { toast, useToast }

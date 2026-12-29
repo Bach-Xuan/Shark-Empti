@@ -15,7 +15,7 @@ import { LatexText } from '@/components/latex-text';
 import { UiText } from "@/components/ui-text";
 import { Button } from '@/components/ui/button';
 import { Card,CardContent,CardHeader,CardTitle } from '@/components/ui/card';
-import { useToast } from '@/hooks/use-toast';
+import { toast } from '@/hooks/use-toast';
 import { getAiError } from '@/lib/ai-error-message';
 import { showErrorToast,showUnexpectedErrorToast } from '@/lib/error-toast';
 import type { QuizQuestion } from '@/lib/learning-session';
@@ -42,7 +42,6 @@ interface ResultViewProps {
 export default function ResultView({ t, lang, results, onViewDashboard, onRetakeSame, onRetakeNew, arenaScore, onArenaAnalysis, onRecoverAnalysis, sessionOnlyFeedback }: ResultViewProps) {
   const isArena = arenaScore !== undefined;
   const aiRequest = useAiRequestScope();
-  const { toast } = useToast();
   const [analysisData, setAnalysisData] = useState<QuizAnalysis | null>(results.analysis || null);
   const [requestLanguage] = useState(lang);
   // Changing the save callback must not start another paid analysis.
@@ -125,7 +124,7 @@ export default function ResultView({ t, lang, results, onViewDashboard, onRetake
       toast({ title: t.copied });
       setTimeout(() => setActiveCopiedId(null), 2000);
     } else showUnexpectedErrorToast('APP-CLIPBOARD-FAILED', '', {}, lang);
-  }, [t.copied, toast, lang]);
+  }, [t.copied, lang]);
 
   const correctCount = results.quizResults.filter(r => r.isCorrect).length;
   // A replay must display the server's original score, even after a rounding change.

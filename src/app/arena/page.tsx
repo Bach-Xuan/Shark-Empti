@@ -28,7 +28,7 @@ DialogTitle,
 } from "@/components/ui/dialog";
 import { Tabs,TabsContent,TabsList,TabsTrigger } from "@/components/ui/tabs";
 import { useDoc,useFirestore,useUser } from '@/firebase';
-import { useToast } from '@/hooks/use-toast';
+import { toast } from '@/hooks/use-toast';
 import { showErrorToast } from '@/lib/error-toast';
 import { arenaRequest } from '@/lib/arena-request';
 import { arenaResponseError } from '@/lib/arena-detail';
@@ -62,7 +62,6 @@ export default function ArenaPage() {
   const db = useFirestore();
   const { data: profile } = useDoc(user ? `users/${user.uid}` : null);
   const router = useRouter();
-  const { toast } = useToast();
 
   const [lang, setLang] = useLanguageState();
   const [theme, setTheme] = useThemeState();

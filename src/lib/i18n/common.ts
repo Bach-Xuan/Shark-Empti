@@ -13,6 +13,9 @@ export const common = {
     "focusIndex": "FOCUS INDEX",
     "noData": "No data available",
     "close": "Close",
+    "notification": "Notification",
+    "notificationRegion": "Notifications ({hotkey})",
+    "closeNotification": "Close notification",
     "toggleSidebar": "Toggle Sidebar"
   },
   "vi": {
@@ -29,6 +32,9 @@ export const common = {
     "focusIndex": "CHỈ SỐ TẬP TRUNG",
     "noData": "Chưa có dữ liệu",
     "close": "Đóng",
+    "notification": "Thông báo",
+    "notificationRegion": "Thông báo ({hotkey})",
+    "closeNotification": "Đóng thông báo",
     "toggleSidebar": "Bật/tắt thanh bên"
   }
 } as const;

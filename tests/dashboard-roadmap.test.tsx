@@ -10,7 +10,7 @@ import { history } from './fixtures/quiz';
 
 vi.mock('@/firebase', () => ({ useUser: () => ({ user: { uid: 'learner' } }) }));
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
-vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
+vi.mock('@/hooks/use-toast', () => ({ toast: vi.fn() }));
 vi.mock('@/components/feature-help', () => ({ default: () => null }));
 vi.mock('@/components/latex-toolbar', () => ({ LatexQuickToolbar: () => null }));
 vi.mock('@/components/ui-text', () => ({ UiText: () => null }));

@@ -5,7 +5,7 @@ import { ForumReactionButton } from '@/components/forum-reaction-button';
 
 const mocks = vi.hoisted(() => ({ mutate: vi.fn(), toast: vi.fn() }));
 vi.mock('@/lib/forum-client', () => ({ mutateForum: mocks.mutate }));
-vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: mocks.toast }) }));
+vi.mock('@/hooks/use-toast', () => ({ toast: mocks.toast }));
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 const base = { lang: 'vi', postId: 'post', count: 3, user: { uid: 'reader' } as User, unavailable: false };

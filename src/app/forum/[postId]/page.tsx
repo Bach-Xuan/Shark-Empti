@@ -64,7 +64,7 @@ import { useFirestore,useUser } from '@/firebase';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { useUserNotes } from '@/firebase/firestore/use-user-notes';
-import { useToast } from '@/hooks/use-toast';
+import { toast } from '@/hooks/use-toast';
 import { translations,TranslationSet } from '@/lib/translations';
 import { ForumComment,ForumPost } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -100,7 +100,6 @@ export default function PostDetailPage() {
   const router = useRouter();
   const params = useParams();
   const postId = params.postId as string;
-  const { toast } = useToast();
 
   const [lang, setLang] = useLanguageState();
   const [theme, setTheme] = useThemeState();

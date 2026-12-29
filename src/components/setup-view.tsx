@@ -20,7 +20,7 @@ SelectTrigger,
 SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from '@/components/ui/textarea';
-import { useToast } from '@/hooks/use-toast';
+import { toast } from '@/hooks/use-toast';
 import { getAiError } from '@/lib/ai-error-message';
 import { showErrorToast } from '@/lib/error-toast';
 import { BaseViewProps,QuizConfig } from '@/lib/types';
@@ -55,7 +55,6 @@ interface SetupViewProps extends BaseViewProps {
 
 export default function SetupView({ t, lang, onStart, arenaMode }: SetupViewProps) {
   const aiRequest = useAiRequestScope();
-  const { toast } = useToast();
   const [isValidating, setIsValidating] = useState(false);
   const validationVersion = useRef(0);
   const pending = useRef(false);
@@ -195,7 +194,7 @@ export default function SetupView({ t, lang, onStart, arenaMode }: SetupViewProp
     }
 
     if (version === validationVersion.current) onStart(snapshot);
-  }, [config, lang, onStart, t, subjects, toast, aiRequest, arenaMode]);
+  }, [config, lang, onStart, t, subjects, aiRequest, arenaMode]);
 
 
   return (

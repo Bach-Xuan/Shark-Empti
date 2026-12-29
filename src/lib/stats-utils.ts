@@ -40,6 +40,8 @@ const ERROR_TYPES = [
 
 type ErrorType = (typeof ERROR_TYPES)[number];
 
+const recommendationLimit = 5;
+
 interface TopicInsight {
   evaluated?: boolean;
   missedSessions: number;
@@ -47,7 +49,7 @@ interface TopicInsight {
   topic: string;
   strengths: string[];
   weaknesses: string[];
-  recommendations: RoadmapRecommendation[];
+  recommendations: Map<string, RoadmapRecommendation>;
   errorCount: number;
   totalQuestions: number;
 }
@@ -65,7 +67,7 @@ const createEmptyTopicInsight = (): TopicInsight => ({
   topic: '',
   strengths: [],
   weaknesses: [],
-  recommendations: [],
+  recommendations: new Map(),
   errorCount: 0,
   totalQuestions: 0,
 });
@@ -112,11 +114,7 @@ export function calculateDashboardStats(
     topicInsights.set(topicId, currentTopic);
 
     currentTopic.totalQuestions += session.quizResults.length;
-    if (session.quizResults.some(item => !item.isCorrect)) {
-      currentTopic.missedSessions++;
-      currentTopic.lastMiss ??= session.date;
-    }
-
+    const previousErrors = currentTopic.errorCount;
     session.quizResults.forEach((result, index) => {
       if (result.isCorrect) return;
 
@@ -129,11 +127,24 @@ export function calculateDashboardStats(
       errorFrequency[errorType] = (errorFrequency[errorType] || 0) + 1;
     });
 
+    if (currentTopic.errorCount > previousErrors) {
+      currentTopic.missedSessions++;
+      currentTopic.lastMiss ??= session.date;
+    }
+
     if (!session.analysis) return;
 
     const analysis = (session.analysis as SessionAnalysis)[currentLang];
 
-    currentTopic.recommendations.push(...roadmapRecommendations(session, currentLang));
+    // The bilingual ID determines the text in either locale. Older duplicates
+    // cannot change the first five tasks, but still contribute to other metrics.
+    const { recommendations } = currentTopic;
+    if (recommendations.size < recommendationLimit) {
+      for (const rec of roadmapRecommendations(session, currentLang)) {
+        recommendations.set(rec.id, rec);
+        if (recommendations.size === recommendationLimit) break;
+      }
+    }
     if (!analysis) return;
 
     // Free-text feedback has no stable knowledge ID. Keep both sides from
@@ -163,9 +174,9 @@ export function calculateDashboardStats(
     .map(([topicId, data]) => ({
       topicId,
       topic: data.topic,
-      strengths: [...new Set(data.strengths)].slice(0, 3),
-      weaknesses: [...new Set(data.weaknesses)].slice(0, 3),
-      recommendations: [...new Map(data.recommendations.map(rec => [rec.id, rec])).values()].slice(0, 5),
+      strengths: data.strengths.slice(0, 3),
+      weaknesses: data.weaknesses.slice(0, 3),
+      recommendations: [...data.recommendations.values()],
       errorCount: data.errorCount,
       totalQuestions: data.totalQuestions,
       errorRate:

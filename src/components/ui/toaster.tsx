@@ -1,20 +1,23 @@
 "use client"
 
+import { useOptionalAppPreferences } from "@/components/app-preferences"
+import { common } from "@/lib/i18n/common"
 import {
-Toast,
-ToastClose,
-ToastDescription,
-ToastProvider,
-ToastTitle,
-ToastViewport,
+  Toast,
+  ToastClose,
+  ToastDescription,
+  ToastProvider,
+  ToastTitle,
+  ToastViewport,
 } from "@/components/ui/toast"
 import { useToast } from "@/hooks/use-toast"
 
 export function Toaster() {
   const { toasts } = useToast()
+  const labels = common[useOptionalAppPreferences()?.lang ?? "en"]
 
   return (
-    <ToastProvider>
+    <ToastProvider label={labels.notification}>
       {toasts.map(function ({ id, title, description, action, ...props }) {
         return (
           <Toast key={id} {...props}>
@@ -25,11 +28,11 @@ export function Toaster() {
               )}
             </div>
             {action}
-            <ToastClose />
+            <ToastClose aria-label={labels.closeNotification} />
           </Toast>
         )
       })}
-      <ToastViewport />
+      <ToastViewport label={labels.notificationRegion} />
     </ToastProvider>
   )
 }

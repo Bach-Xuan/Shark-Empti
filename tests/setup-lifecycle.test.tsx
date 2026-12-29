@@ -5,7 +5,7 @@ import { afterEach,beforeEach,expect,it,vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ validate: vi.fn(), error: vi.fn(), toast: vi.fn() }));
 vi.mock('@/ai/client-flows', () => ({ validateAcademicTopic: mocks.validate }));
-vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: mocks.toast }) }));
+vi.mock('@/hooks/use-toast', () => ({ toast: mocks.toast }));
 vi.mock('@/lib/error-toast', () => ({ showErrorToast: mocks.error }));
 vi.mock('@/components/feature-help', () => ({ default: () => null }));
 beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));

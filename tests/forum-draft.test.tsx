@@ -15,7 +15,7 @@ vi.mock('@/components/app-preferences', () => ({ useLanguageState: () => ['en', 
 vi.mock('@/firebase', () => ({ useUser: () => ({ user: mocks.user, loading: mocks.loading }), useFirestore: () => 'database' }));
 vi.mock('@/firebase/firestore/use-user-notes', () => ({ useUserNotes: () => ({ notes: '', updateNotes: vi.fn() }) }));
 vi.mock('@/firebase/error-emitter', () => ({ errorEmitter: { emit: mocks.emit } }));
-vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: mocks.toast }) }));
+vi.mock('@/hooks/use-toast', () => ({ toast: mocks.toast }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('firebase/firestore', () => ({
   limit: vi.fn(), where: vi.fn(), collection: () => 'posts', query: () => 'posts', orderBy: vi.fn(), serverTimestamp: () => 1, addDoc: mocks.write,

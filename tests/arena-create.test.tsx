@@ -11,7 +11,7 @@ vi.mock('@/components/setup-view', () => ({ default: ({ onStart }: { onStart: (c
 vi.mock('@/components/app-preferences', () => ({ useLanguageState: () => ['en', vi.fn()], useThemeState: () => ['light', vi.fn()] }));
 vi.mock('@/firebase', () => ({ useUser: () => ({ user: { uid: mocks.uid, getIdToken: async () => 'token' } }), useFirestore: () => 'db', useDoc: () => ({ data: null }) }));
 vi.mock('@/hooks/use-paged-collection', () => ({ usePagedCollection: () => ({ items: [], loading: false, hasMore: false, loadMore: vi.fn() }) }));
-vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: mocks.toast }) }));
+vi.mock('@/hooks/use-toast', () => ({ toast: mocks.toast }));
 vi.mock('@/lib/error-toast', () => ({ showErrorToast: mocks.error }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock('@/ai/client-flows', () => ({ generateQuestions: mocks.generate }));

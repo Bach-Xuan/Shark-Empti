@@ -3,7 +3,7 @@
 import { useOptimistic, useTransition } from 'react';
 import type { User } from 'firebase/auth';
 import { Heart } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
+import { toast } from '@/hooks/use-toast';
 import { mutateForum } from '@/lib/forum-client';
 import { translations } from '@/lib/translations';
 import { cn } from '@/lib/utils';
@@ -21,7 +21,6 @@ type Props = {
 
 /** Only the owner's pressed state is optimistic. The aggregate belongs to the public listener. */
 export function ForumReactionButton({ user, lang, postId, commentId, liked, count, unavailable, large }: Props) {
-  const { toast } = useToast();
   const t = translations[lang === 'vi' ? 'vi' : 'en'];
   const [pending, start] = useTransition();
   const [pressed, setPressed] = useOptimistic(liked);

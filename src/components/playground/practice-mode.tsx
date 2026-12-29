@@ -24,7 +24,7 @@ import { useRequestScope } from '@/hooks/use-request-scope';
 import { writeLearningRecord } from '@/lib/learning-client';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import { useToast } from '@/hooks/use-toast';
+import { toast } from '@/hooks/use-toast';
 import { getAiError } from '@/lib/ai-error-message';
 import { showErrorToast,showUnexpectedErrorToast } from '@/lib/error-toast';
 import { TranslationSet } from '@/lib/translations';
@@ -69,7 +69,6 @@ export default function PracticeMode({
   const { user } = useUser();
   const archiveRequest = useRequestScope();
   const aiRequest = useAiRequestScope();
-  const { toast } = useToast();
 
   const topicsWithMistakes = useMemo(() => practiceTopics(weakPoints, history, lang, t), [weakPoints, history, lang, t]);
 

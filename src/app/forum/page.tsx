@@ -63,7 +63,7 @@ import { useFirestore,useUser } from '@/firebase';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { useUserNotes } from '@/firebase/firestore/use-user-notes';
-import { useToast } from '@/hooks/use-toast';
+import { toast } from '@/hooks/use-toast';
 import { translations,TranslationSet } from '@/lib/translations';
 import { ForumPost } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -98,7 +98,6 @@ export default function ForumPage() {
   const db = useFirestore();
   const mutation = useForumMutation();
 
-  const { toast } = useToast();
 
   const [lang, setLang] = useLanguageState();
   const [theme, setTheme] = useThemeState();

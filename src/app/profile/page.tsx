@@ -38,7 +38,7 @@ import { PROFILE_LIMITS } from '@/lib/data-limits';
 import { useAuth,useDoc,useFirestore,useUser } from '@/firebase';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
-import { useToast } from '@/hooks/use-toast';
+import { toast } from '@/hooks/use-toast';
 import { translations,TranslationSet } from '@/lib/translations';
 import { cn } from '@/lib/utils';
 import { signOut } from 'firebase/auth';
@@ -82,7 +82,6 @@ export default function ProfilePage() {
   const auth = useAuth();
   const firestore = useFirestore();
   const router = useRouter();
-  const { toast } = useToast();
 
   const [lang, setLang] = useLanguageState();
   const [theme, setTheme] = useThemeState();

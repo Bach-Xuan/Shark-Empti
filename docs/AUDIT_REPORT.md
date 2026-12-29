@@ -2,7 +2,7 @@
 
 <strong>SHARK EMPTI · V2.2.0</strong>
 
-This register covers **206 findings**. **204 are resolved and 2 remain open.**
+This register covers **211 findings**. **209 are resolved and 2 remain open.**
 
 See the [product release criteria](PRD.md#release-gates), [system architecture](ARCHITECTURE.md), the [application flow guide](FLOW.md), [technical documentation](TECHNICAL_DOCUMENTATION.md), [validation guide](VALIDATION.md), [verification matrix](VERIFICATION.md), [account operations](ACCOUNT_OPERATIONS.md) and [interface design guide](DESIGN.md) for implementation and verification guidance.
 
@@ -14,10 +14,10 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 |---|---|---:|---:|
 | **M** | Major cross-system finding | 1 | 0 |
 | **F** | Initial audit finding | 14 | 0 |
-| **D** | Subsequent defect | 119 | 0 |
+| **D** | Subsequent defect | 121 | 0 |
 | **N** | Naming and readability | 4 | 0 |
 | **S** | Structure and consistency | 15 | 0 |
-| **P** | Performance opportunity | 36 | 0 |
+| **P** | Performance opportunity | 39 | 0 |
 | **V** | Validation gap | 17 | **2** |
 
 ## UNRESOLVED FINDINGS
@@ -165,6 +165,8 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | D117 | **Shark Guru** copied and mounted the entire visible conversation on new messages, increasing rendering work in long sessions. | Resolved | 28 December 2026 |
 | D118 | **Activity Calendar** relied on pointer hover and color for day status, preventing keyboard and screen reader access to individual dates. | Resolved | 28 December 2026 |
 | D119 | **Reload verification** accepted unexpected browser dialogs, hiding application regressions during navigation. | Resolved | 28 December 2026 |
+| D120 | **Toast delivery** could miss a notification published between the initial render and subscription, leaving the user without feedback. | Resolved | 28 December 2026 |
+| D121 | **Toast accessibility** left the close button unnamed and announced the notification region in English even when the user selected Vietnamese. | Resolved | 28 December 2026 |
 | N01 | Inconsistent domain and file names made related modules harder to identify across features | Resolved | 18 November 2026 |
 | N02 | Shared types blurred the distinction between draft sessions, validated configurations and persisted operations | Resolved | 18 November 2026 |
 | N03 | Duplicated domain logic and insufficient unused-code checks obscured active implementation paths | Resolved | 18 November 2026 |
@@ -220,6 +222,9 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | P34 | **Arena Details** kept public and owner ranking listeners active during a challenge and its result, reading updates for hidden controls. | Resolved | 27 December 2026 |
 | P35 | **Academic validation** dispatched equivalent concurrent requests and repeated positive checks for the same learner, even when a verified decision contained no free text. | Resolved | 27 December 2026 |
 | P36 | **Shark Guru** reconstructed the same quiz projection on every turn and placed stable evidence after changing chat history, limiting prefix reuse. | Resolved | 27 December 2026 |
+| P37 | **Toast updates** rerendered components that only sent notifications and retained removal timers after replacement, triggering redundant updates for up to 1,000 seconds. | Resolved | 28 December 2026 |
+| P38 | **Practice evidence selection** repeatedly sorted the full candidate list and encoded examples again to fit up to three items, increasing work on long histories. | Resolved | 28 December 2026 |
+| P39 | **Dashboard and report aggregation** collected recommendations beyond the five displayed per topic and repeatedly encoded the same topic for multiple questions within a skill. | Resolved | 28 December 2026 |
 | V01 | **WebKit coverage** omitted Firestore transport behavior during authentication and persisted learning flows | Resolved | 18 November 2026 |
 | V02 | **Browser regression coverage** lacked a repeatable way to exercise desktop and touch layouts and check camera startup, permission denial and release. *Native device acceptance is tracked under V10* | Resolved | 18 November 2026 |
 | V03 | Local checks did not distinguish verified build settings from hosted CI, deployed headers and Firestore index readiness | Resolved | 18 November 2026 |

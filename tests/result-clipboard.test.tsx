@@ -6,7 +6,7 @@ import { history } from './fixtures/quiz';
 const mocks = vi.hoisted(() => ({ error: vi.fn(), toast: vi.fn() }));
 vi.mock('@/ai/client-flows', () => ({ personalizedQuizPerformanceFeedback: vi.fn() }));
 vi.mock('@/components/ui-text', () => ({ UiText: () => null }));
-vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: mocks.toast }) }));
+vi.mock('@/hooks/use-toast', () => ({ toast: mocks.toast }));
 vi.mock('@/lib/error-toast', () => ({ showErrorToast: vi.fn(), showUnexpectedErrorToast: mocks.error }));
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 it('shows a recoverable error when clipboard is unavailable', async () => {

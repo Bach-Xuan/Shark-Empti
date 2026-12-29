@@ -24,11 +24,13 @@ export function skillScores(analyses: (QuizAnalysis | undefined)[], t: Translati
       }
       if (refs.length !== evidence.observations || new Set(refs).size !== refs.length) return;
       const attempt = attempts?.[i];
+      let topicId: string | undefined;
       for (const index of refs) {
         if (attempt) {
           const q = attempt.quizResults[index];
           if (!q || !answeredItem(q) || inconsistentArithmetic(q)) continue;
-          const identity = JSON.stringify([roadmapTopicId(attempt.config), evidenceItemId(q)]);
+          topicId ??= roadmapTopicId(attempt.config);
+          const identity = JSON.stringify([topicId, evidenceItemId(q)]);
           if (seen.has(identity)) continue;
           seen.add(identity);
         }

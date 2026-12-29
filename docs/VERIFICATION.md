@@ -151,6 +151,8 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | D117 | Page through a long chat, minimize and reopen, then change attempts and check recall isolation. | [coaching-chat](../tests/coaching-chat.test.tsx) |
 | D118 | Check one tab stop, date and activity labels, arrow movement, touch selection and leap days. | [activity-calendar](../tests/activity-calendar.test.tsx) |
 | D119 | Exercise no dialog, one unload prompt, multiple dialogs and failed navigation. | [reload](../tests/reload.test.ts) |
+| D120 | Publish a notification in a layout effect before subscription. Verify that it appears without another dispatch. | [Toast lifecycle](../tests/toast-lifecycle.test.tsx) |
+| D121 | Find the region by its localized name including F8. Activate the named close button in English and Vietnamese and verify dismissal. | [Error toast](../tests/error-toast.test.tsx) |
 
 ## CODE QUALITY
 
@@ -216,6 +218,9 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | P34 | Start a challenge. Check that both ranking subscriptions stop while the exam remains live. Resume Details with a new subscription. | [Arena lifecycle](../tests/arena-lifecycle.test.tsx) · [details](../tests/arena-detail.test.tsx) |
 | P35 | Check bounded expiry, eviction, owner and prompt changes, cancellation, error exclusion and one provider dispatch for equivalent concurrent validations. Verify that hits still require admission and a distinct lease. | [Reuse tests](../tests/validation-cache.test.ts) · [ledger](../tests/integration/ai-security.test.ts) |
 | P36 | Check message roles, exact byte fitting, quote recall, refreshed feedback and isolation across quiz sessions. | [Prompt tests](../tests/ai-flows.test.ts) · [session tests](../tests/coaching-chat.test.tsx) |
+| P37 | Check that only the renderer subscribes. Replace a dismissed toast and verify that stale handles neither schedule removal nor update the new notification. | [Store](../src/hooks/use-toast.ts) · [renderer](../src/components/ui/toaster.tsx) · [lifecycle](../tests/toast-lifecycle.test.tsx) |
+| P38 | Verify stable ties, recurrence, corrections, diversity, a 12,000-byte array and one-byte overflow. Inspect the single measurement per candidate and scan per selection. | [Practice selection](../src/lib/practice-context.ts) · [learning evidence](../tests/learning-evidence.test.ts) |
+| P39 | Keep the first five distinct bilingual pairs per topic and count older errors and skill evidence. Check that topic identity stays local to each attempt and skill. | [Aggregation](../src/lib/stats-utils.ts) · [scores](../src/lib/skill-scores.ts) · [learning evidence](../tests/learning-evidence.test.ts) |
 
 ## VALIDATION GAPS
 

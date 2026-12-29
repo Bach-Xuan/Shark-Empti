@@ -49,7 +49,14 @@ export function practiceTopics(groups: (Topic & { errorCount: number })[], histo
 }
 
 type Example = z.infer<typeof example>;
-type Candidate = { data: Example; category: string; pattern: string; date: number; misses: number; corrected: number };
+type Candidate = { data: Example; bytes: number; category: string; pattern: string; date: number; misses: number; corrected: number };
+
+function compareCandidates(a: Candidate, b: Candidate, patterns: Set<string>, categories: Set<string>) {
+  return a.corrected - b.corrected
+    || Number(patterns.has(a.pattern)) - Number(patterns.has(b.pattern))
+    || Number(categories.has(a.category)) - Number(categories.has(b.category))
+    || b.misses - a.misses || b.date - a.date || a.data.question.localeCompare(b.data.question);
+}
 
 /** Count only later answered attempts. Numeric templates affect diversity, never mastery. */
 export function practiceEvidence(history: QuizHistoryItem[], topicId: string) {
@@ -74,11 +81,16 @@ export function practiceEvidence(history: QuizHistoryItem[], topicId: string) {
       }
       if (corrected >= 2 || choiceKey(result.userAnswer) === choiceKey(result.correct)) continue;
       const parsed = example.safeParse(result);
-      if (!parsed.success || jsonBytes([parsed.data]) > contextBytes) {
+      if (!parsed.success) {
         omitted = true;
         continue;
       }
-      candidates.set(id, { data: parsed.data, category: mistakeLabel(result, index, session.analysis) ?? 'Unclassified',
+      const bytes = jsonBytes(parsed.data);
+      if (bytes + 2 > contextBytes) {
+        omitted = true;
+        continue;
+      }
+      candidates.set(id, { data: parsed.data, bytes, category: mistakeLabel(result, index, session.analysis) ?? 'Unclassified',
         pattern: choiceKey(result.question).replace(/\d+(?:[.,]\d+)?/g, '#').replace(/\s+/g, ' '),
         date: session.date, misses: 1, corrected });
     }
@@ -87,14 +99,17 @@ export function practiceEvidence(history: QuizHistoryItem[], topicId: string) {
   const categories = new Set<string>(), patterns = new Set<string>();
   let remaining = contextBytes - 2;
   for (let round = 0; round < maxExamples && candidates.size; round++) {
-    const ranked = [...candidates].sort(([, a], [, b]) => a.corrected - b.corrected
-      || Number(patterns.has(a.pattern)) - Number(patterns.has(b.pattern))
-      || Number(categories.has(a.category)) - Number(categories.has(b.category))
-      || b.misses - a.misses || b.date - a.date || a.data.question.localeCompare(b.data.question));
-    const next = ranked.find(([, item]) => jsonBytes(item.data) + Number(round > 0) <= remaining);
+    // A strict comparison keeps the first insertion on ties, as in a stable sort.
+    const separator = Number(round > 0);
+    let next: [string, Candidate] | undefined;
+    for (const entry of candidates) {
+      const candidate = entry[1];
+      if (candidate.bytes + separator > remaining) continue;
+      if (!next || compareCandidates(candidate, next[1], patterns, categories) < 0) next = entry;
+    }
     if (!next) { omitted = true; break; }
     const [id, item] = next;
-    remaining -= jsonBytes(item.data) + Number(round > 0);
+    remaining -= item.bytes + separator;
     examples.push(item.data);
     categories.add(item.category);
     patterns.add(item.pattern);

@@ -17,7 +17,7 @@ import { Textarea } from '@/components/ui/textarea';
 import type { SaveNote } from '@/firebase/firestore/note-version';
 import { useNoteDraft } from '@/hooks/use-note-draft';
 import { NOTES_MAX_LENGTH } from '@/lib/data-limits';
-import { useToast } from '@/hooks/use-toast';
+import { toast } from '@/hooks/use-toast';
 import { TranslationSet } from '@/lib/translations';
 import { cn } from '@/lib/utils';
 import { Check,Copy,Save,Sigma,StickyNote } from 'lucide-react';
@@ -36,7 +36,6 @@ interface QuickNotesProps {
 }
 
 export default function QuickNotes({ t, lang, isSticky, notesRevision, notesReady, notes: externalNotes, onNotesChange }: QuickNotesProps) {
-  const { toast } = useToast();
   const draft = useNoteDraft(externalNotes, notesRevision, onNotesChange);
   const localNotes = draft.content;
   const [isOpen, setIsOpen] = useState(false);

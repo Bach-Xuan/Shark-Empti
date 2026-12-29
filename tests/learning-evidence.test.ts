@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { questionContentSchema } from '@/ai/question-schema';
 import { answersMatch } from '@/lib/arena-scoring';
+import { jsonBytes } from '@/lib/learning-payload';
 import { skillScores } from '@/lib/skill-scores';
 import { practiceEvidence, practiceTopics, mistakeContextSchema } from '@/lib/practice-context';
 import { roadmapTopicId } from '@/lib/roadmap-identity';
@@ -71,6 +72,46 @@ it('selects recurring and diverse complete examples across the entire attempt', 
   expect(practiceEvidence([long(5000)], id)).toEqual({ examples: [], omitted: true });
   expect(mistakeContextSchema.safeParse(long(5000).quizResults).success).toBe(false);
   expect(practiceEvidence([attempt(3, true)], id)).toEqual({ examples: [], omitted: false });
+});
+
+it('fits complete UTF-8 examples at the exact array boundary and skips oversized runners-up', () => {
+  const row = (date: number, text: string) => ({ ...history, date, quizResults: [{ ...wrong, question: text }] });
+  const first = row(3, 'ả'.repeat(2500));
+  const extra = row(2, '🙂'.repeat(1500));
+  const prefix = 'A"\\\nB';
+  const padding = 12_000 - jsonBytes(practiceEvidence([first, row(1, prefix)], id).examples);
+  const last = row(1, prefix + 'x'.repeat(padding));
+  const exact = practiceEvidence([last, extra, first], id);
+  expect(jsonBytes(exact.examples)).toBe(12_000);
+  expect(exact.examples.map(item => item.question)).toEqual([first.quizResults[0].question, last.quizResults[0].question]);
+  expect(exact.omitted).toBe(true);
+  const overflow = practiceEvidence([first, row(1, last.quizResults[0].question + 'x')], id);
+  expect(overflow.examples).toHaveLength(1);
+  expect(overflow.omitted).toBe(true);
+});
+
+it('keeps the original encounter order for equally ranked questions with distinct choices', () => {
+  const other = { ...wrong, options: ['4', '3', '0', '1'] };
+  const result = practiceEvidence([{ ...history, quizResults: [wrong, other] }], id);
+  expect(result.examples.map(item => item.options)).toEqual([other.options, wrong.options]);
+});
+
+it('caps distinct bilingual recommendations per topic without losing older evidence', () => {
+  const row = (date: number, en: string[], vi: string[]) => ({
+    ...attempt(date), analysis: { ...assessed,
+      en: { strengths: date === 1 ? ['Early'] : [], weaknesses: [], recommendations: en },
+      vi: { strengths: [], weaknesses: [], recommendations: vi } },
+  });
+  const early = row(1, ['Old'], ['Cũ']);
+  const rows = [early, row(2, ['B', 'C', 'D', 'E'], ['b', 'c', 'd', 'e']),
+    row(3, ['A', 'A', 'A', 'B'], ['a', 'a', 'á', 'b']),
+    { ...early, config: { ...history.config, grade: '9' } }];
+  const stats = calculateDashboardStats(rows, t, 'en')!;
+  expect(stats.processedGroupedInsights[0]).toMatchObject({ strengths: ['Early'], totalQuestions: 3, errorCount: 3 });
+  expect(stats.processedGroupedInsights[0].recommendations.map(item => item.text)).toEqual(['A', 'A', 'B', 'C', 'D']);
+  expect(stats.processedGroupedInsights[1].recommendations.map(item => item.text)).toEqual(['Old']);
+  const vi = calculateDashboardStats(rows, translations.vi, 'vi')!;
+  expect(vi.processedGroupedInsights[0].recommendations.map(item => item.text)).toEqual(['a', 'á', 'b', 'c', 'd']);
 });
 
 it('disambiguates matching topic names and uses observed totals without AI feedback', () => {

@@ -17,7 +17,7 @@ vi.mock('@/firebase/provider', () => ({ useFirestore: () => 'database' }));
 vi.mock('@/components/route-skeleton', () => ({ RouteSkeleton: () => <div role="status">Loading</div> }));
 vi.mock('@/firebase/firestore/use-user-notes', () => ({ useUserNotes: () => ({ notes: '', updateNotes: vi.fn() }) }));
 vi.mock('@/firebase/error-emitter', () => ({ errorEmitter: { emit: mocks.emit } }));
-vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: mocks.toast }) }));
+vi.mock('@/hooks/use-toast', () => ({ toast: mocks.toast }));
 vi.mock('@/hooks/use-forum-reactions', () => ({ useForumReactions: () => ({ loading: mocks.loadingReactions, error: false, isLiked: () => false, retry: vi.fn() }) }));
 vi.mock('next/navigation', () => ({ useRouter: () => mocks.router, useParams: () => ({ postId: 'post' }) }));
 vi.mock('@/hooks/use-paged-collection', () => ({ usePagedCollection: (source: string) => ({ items: source?.includes('comments') ? [mocks.comment] : source?.includes('_forumDeletions') ? [] : [mocks.post], loading: false, hasMore: false, loadMore: vi.fn() }) }));

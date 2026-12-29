@@ -16,7 +16,7 @@ import { Textarea } from '@/components/ui/textarea';
 import type { SaveNote } from '@/firebase/firestore/note-version';
 import { useNoteDraft } from '@/hooks/use-note-draft';
 import { NOTES_MAX_LENGTH } from '@/lib/data-limits';
-import { useToast } from '@/hooks/use-toast';
+import { toast } from '@/hooks/use-toast';
 import { roundedPercent } from '@/lib/arena-scoring';
 import { newestFirst, calculateDashboardStats } from '@/lib/stats-utils';
 import { BaseViewProps, QuizHistoryItem } from '@/lib/types';
@@ -41,7 +41,6 @@ interface DashboardViewProps extends BaseViewProps {
 
 export default function DashboardView({ t, history, lang, personalNotes, notesRevision, notesReady, onNotesChange, onFixWeakness, stats }: DashboardViewProps) {
   const { user } = useUser();
-  const { toast } = useToast();
   const [isEditingNotes, setIsEditingNotes] = useState(false);
   const [isSavingNotes, setIsSavingNotes] = useState(false);
   const savingNotes = useRef(false);
@@ -87,7 +86,7 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
       toast({ title: t.copied });
       setTimeout(() => setActiveCopiedId(null), 2000);
     } else toast({ variant: 'destructive', title: uiMessage(lang, 'quicknotes.could_not_copy_please_try_again') });
-  }, [dashboardStats, t, personalNotes, toast, lang]);
+  }, [dashboardStats, t, personalNotes, lang]);
 
   const handleSaveNotes = async () => {
     if (!notesReady || savingNotes.current) return;

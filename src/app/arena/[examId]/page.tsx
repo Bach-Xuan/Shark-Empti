@@ -27,7 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useFirestore,useUser } from '@/firebase';
-import { useToast } from '@/hooks/use-toast';
+import { toast } from '@/hooks/use-toast';
 import { arenaLeaderboardQuery } from '@/lib/arena-leaderboard';
 import { translations,TranslationSet } from '@/lib/translations';
 import { ArenaRanking,ArenaExam,QuizHistoryItem } from '@/lib/types';
@@ -71,7 +71,6 @@ function ArenaDetailSession({ examId }: { examId: string }) {
   const { user, loading: authLoading } = useUser();
   const db = useFirestore();
   const router = useRouter();
-  const { toast } = useToast();
 
   const [lang, setLang] = useLanguageState();
   const currentLanguage = useRef(lang);
