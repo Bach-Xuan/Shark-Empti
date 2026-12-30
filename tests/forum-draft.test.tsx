@@ -26,8 +26,9 @@ afterEach(cleanup);
 function createDraft() {
   render(<ForumPage />);
   fireEvent.click(screen.getByRole('button', { name: translations.en.createPost }));
-  fireEvent.change(screen.getByPlaceholderText(uiMessage('en', 'forum.enter_post_title')), { target: { value: 'My title' } });
-  fireEvent.change(screen.getByPlaceholderText(translations.en.postContent), { target: { value: 'My draft' } });
+  expect(screen.getByRole('combobox', { name: translations.en.subjectTag })).toBeTruthy();
+  fireEvent.change(screen.getByRole('textbox', { name: translations.en.postTitle }), { target: { value: 'My title' } });
+  fireEvent.change(screen.getByRole('textbox', { name: translations.en.postContent }), { target: { value: 'My draft' } });
 }
 it('blocks early draft entry until authentication restoration resolves', () => {
   mocks.user = null; mocks.loading = true;

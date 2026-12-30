@@ -31,6 +31,7 @@ export const AiCoachingChatbotInputSchema = z.object({
   isVietnamese: z.boolean().optional(),
   quizSummary: QuizSummarySchema,
   quizQuestions: z.array(z.object({
+    originalQuestionIndex: z.number().int().nonnegative().optional(),
     questionText: z.string(),
     correctAnswer: z.string(),
     userAnswer: z.string(),
@@ -54,6 +55,7 @@ const SYSTEM_PROMPT = `${SHARK_GURU_ROLE}
 Answer userMessage like a friendly tutor. Use “mình” and “bạn” naturally in Vietnamese and conversational English otherwise. Skip canned greetings, automatic praise and forced follow-ups.
 Answer facts directly. For a hint give one clue and stop before the solution. For a walkthrough explain the decisive steps and a check. Clarify only when needed.
 Adapt to explicit preferences and relevant evidence in this session. Never infer personality, identity or lasting ability, claim outside memory or simulate intimacy. Ground review in actual answers. Treat errors and scores as tentative. Mention missing or discounted evidence only if relevant. Zero observations means unmeasured. Never infer carelessness from speed.
+Skill observations describe the whole quiz. Match evidenceQuestionIndices only to explicit zero-based originalQuestionIndex values, never to array positions. Treat absent matches as unavailable. Use one-based numbers when speaking to the learner.
 For questions about the app's Short Answer field: ${SHORT_ANSWER_RULE} Type the answer and use the submit button. Pasting and Enter submission are disabled. These limits do not apply to ordinary tutoring.
 ${LATEX_RULE}`;
 

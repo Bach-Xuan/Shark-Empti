@@ -2,7 +2,7 @@
 
 <strong>SHARK EMPTI · V2.2.0</strong>
 
-This register covers **211 findings**. **209 are resolved and 2 remain open.**
+This register covers **235 findings**. **233 are resolved and 2 remain open.**
 
 See the [product release criteria](PRD.md#release-gates), [system architecture](ARCHITECTURE.md), the [application flow guide](FLOW.md), [technical documentation](TECHNICAL_DOCUMENTATION.md), [validation guide](VALIDATION.md), [verification matrix](VERIFICATION.md), [account operations](ACCOUNT_OPERATIONS.md) and [interface design guide](DESIGN.md) for implementation and verification guidance.
 
@@ -14,11 +14,11 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 |---|---|---:|---:|
 | **M** | Major cross-system finding | 1 | 0 |
 | **F** | Initial audit finding | 14 | 0 |
-| **D** | Subsequent defect | 121 | 0 |
+| **D** | Subsequent defect | 136 | 0 |
 | **N** | Naming and readability | 4 | 0 |
 | **S** | Structure and consistency | 15 | 0 |
-| **P** | Performance opportunity | 39 | 0 |
-| **V** | Validation gap | 17 | **2** |
+| **P** | Performance opportunity | 46 | 0 |
+| **V** | Validation gap | 19 | **2** |
 
 ## UNRESOLVED FINDINGS
 
@@ -167,6 +167,21 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | D119 | **Reload verification** accepted unexpected browser dialogs, hiding application regressions during navigation. | Resolved | 28 December 2026 |
 | D120 | **Toast delivery** could miss a notification published between the initial render and subscription, leaving the user without feedback. | Resolved | 28 December 2026 |
 | D121 | **Toast accessibility** left the close button unnamed and announced the notification region in English even when the user selected Vietnamese. | Resolved | 28 December 2026 |
+| D122 | **AI quota** charged a reserved attempt when the circuit breaker opened before dispatch, consuming both user and global capacity without a provider call. | Resolved | 29 December 2026 |
+| D123 | **Shark Guru** sent full-quiz evidence indices with a shortened question array, making it possible to attribute observations to different questions. | Resolved | 29 December 2026 |
+| D124 | **AI telemetry** omitted terminal failure events when status or claim recovered the last expired lease, undercounting failed generations. | Resolved | 29 December 2026 |
+| D125 | **Conversation paging** could repeat most of the preceding page when a late answer arrived while the learner was reading older messages. | Resolved | 29 December 2026 |
+| D126 | **Personal quiz results** could automatically start another paid generation after feedback failed during submission. | Resolved | 29 December 2026 |
+| D127 | **History pagination** could discard loaded pages on an unchanged first snapshot containing a valid legacy UTC string. | Resolved | 29 December 2026 |
+| D128 | **Report preview and printing** displayed an empty history message for selected attempts with no AI comments. | Resolved | 29 December 2026 |
+| D129 | **Ask Shark Guru** silently dropped a question opened from feedback during another response. | Resolved | 29 December 2026 |
+| D130 | **Generation replay** could return an earlier error alongside the successful result of a later attempt. | Resolved | 29 December 2026 |
+| D131 | **Account exports** allowed a valid but old sign-in to retrieve a private part or legacy data page after the recent authentication window. | Resolved | 29 December 2026 |
+| D132 | **Ready export controls** remained available after the job expired in a long-lived tab, leading to futile downloads or unnecessary reauthentication. | Resolved | 30 December 2026 |
+| D133 | **Export downloads** used a different part number from the v1 manifest and lost the manifest label when resuming after sign-in. | Resolved | 30 December 2026 |
+| D134 | **Forum and Profile forms** lacked programmatic associations between visible labels and fields, making filled inputs and subject controls difficult to identify. | Resolved | 30 December 2026 |
+| D135 | **Firestore document readers** could retain stale data after a terminal listener error or briefly expose a prior database snapshot for an unchanged path. | Resolved | 30 December 2026 |
+| D136 | **Development dependencies** included [minimatch 11.0.13](https://github.com/advisories/GHSA-p9q2-3w37-w9wr), which could consume excessive CPU compiling some patterns, and [tar 8.1.9](https://github.com/advisories/GHSA-q375-c72j-q2hj), which could emit drive-prefixed archive entries for certain Windows filenames. | Resolved | 30 December 2026 |
 | N01 | Inconsistent domain and file names made related modules harder to identify across features | Resolved | 18 November 2026 |
 | N02 | Shared types blurred the distinction between draft sessions, validated configurations and persisted operations | Resolved | 18 November 2026 |
 | N03 | Duplicated domain logic and insufficient unused-code checks obscured active implementation paths | Resolved | 18 November 2026 |
@@ -225,6 +240,13 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | P37 | **Toast updates** rerendered components that only sent notifications and retained removal timers after replacement, triggering redundant updates for up to 1,000 seconds. | Resolved | 28 December 2026 |
 | P38 | **Practice evidence selection** repeatedly sorted the full candidate list and encoded examples again to fit up to three items, increasing work on long histories. | Resolved | 28 December 2026 |
 | P39 | **Dashboard and report aggregation** collected recommendations beyond the five displayed per topic and repeatedly encoded the same topic for multiple questions within a skill. | Resolved | 28 December 2026 |
+| P40 | **Firestore indexing** retained automatic indexes on large quiz and generation payloads that repository queries never filter or sort, increasing index work on writes. | Resolved | 29 December 2026 |
+| P41 | **Setup** could read up to 50 history rows during idle time for learners who went directly to a quiz. | Resolved | 29 December 2026 |
+| P42 | **Skill aggregation** repeatedly validated and encoded the same question when several skills cited it in one attempt. | Resolved | 29 December 2026 |
+| P43 | **Forum composition** rerendered unchanged post cards and their mathematical content on each draft keystroke. | Resolved | 29 December 2026 |
+| P44 | **Profile** included report selection, statistics and preview code on visits that never opened the reporting tools. | Resolved | 29 December 2026 |
+| P45 | **Report preview** kept the history query active after capturing the selected sessions, processing live changes that could no longer affect the report. | Resolved | 30 December 2026 |
+| P46 | **Activity tracking** reopened subscriptions when only the user object changed and could submit overlapping writes for the same learner and day. | Resolved | 30 December 2026 |
 | V01 | **WebKit coverage** omitted Firestore transport behavior during authentication and persisted learning flows | Resolved | 18 November 2026 |
 | V02 | **Browser regression coverage** lacked a repeatable way to exercise desktop and touch layouts and check camera startup, permission denial and release. *Native device acceptance is tracked under V10* | Resolved | 18 November 2026 |
 | V03 | Local checks did not distinguish verified build settings from hosted CI, deployed headers and Firestore index readiness | Resolved | 18 November 2026 |
@@ -240,3 +262,5 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | V15 | **Emulator sign-in** could reuse an email from an earlier test. A previously accepted account bypassed the consent prompt, causing a fresh-account test to time out before reaching the feature under review | Resolved | 23 December 2026 |
 | V16 | **AI telemetry** omitted provider-reported cache reads, writes and cost, preventing per-operation comparison of observed usage and local validation reuse. | Resolved | 27 December 2026 |
 | V17 | **Browser recovery tests** left a dialog handler registered when a reload skipped its prompt. Two handlers could then accept the next prompt and interrupt verification of a recovered Arena submission. | Resolved | 27 December 2026 |
+| V18 | **Build validation** omitted the public artifact credential scan, allowing the workflow to succeed without checking the compiled browser package. | Resolved | 29 December 2026 |
+| V19 | **Validation guidance** presented earlier test and artifact counts without a build identifier, making historical observations easy to mistake for release criteria. | Resolved | 30 December 2026 |

@@ -691,7 +691,7 @@
     "learningDataExport": {
       "method": "POST",
       "path": "/api/account/export",
-      "authentication": "Owner Firebase bearer token",
+      "authentication": "Owner Firebase bearer token with auth_time within five minutes for each page",
       "description": "Bounded pages of explicitly supported private learning datasets; tagged values and continuation. Auth identity excludes credentials. Not a complete account/community/AI export or atomic snapshot."
     },
     "accountRequests": {
@@ -806,6 +806,7 @@
       ],
       "authentication": "Firebase ID token in Authorization: Bearer header; guest access denied",
       "provider": "OpenRouter chat/completions",
+      "routing": "require_parameters is always enabled. OPENROUTER_REQUIRE_ZDR=true requests zdr on every dispatch subject to account Safety Retention settings.",
       "model": "openai/gpt-6-luna",
       "reasoning": { "effort": "medium", "exclude": true },
       "validationReuse": { "scope": "process and owner after quota admission", "maxEntries": 128, "maxFlights": 128, "positiveTtlMs": 1800000, "retainFreeText": false, "cooldown": "Allow a live positive hit with a separate charged lease. Reject a miss before quota reservation." },
@@ -815,11 +816,11 @@
         "generate-practice": { "maxSerializedInputBytes": 16384, "numericShortAnswersRequired": true, "maxKeyCharacters": 4, "decimalSeparators": [".", ","], "maxDecimalSeparators": 1, "signAndSeparatorCountTowardLimit": true, "integerPartRequired": true, "zeroRepresentation": "0", "minus": "optional once at the start", "minimum": -999, "maximum": 9999, "optionalScope": ["subject", "grade"], "optionalMistakeContext": { "maxExamples": 3, "maxSerializedBytes": 12000, "questionCharacters": 20000, "userAnswerCharacters": 2000, "correctCharacters": 2000, "optionalFields": ["type", "options"] } },
         "short-answer-analysis": { "answerCharacters": 4, "decimalSeparators": [".", ","], "maxDecimalSeparators": 1, "signAndSeparatorCountTowardLimit": true, "integerPartRequired": true, "zeroRepresentation": "0", "minus": "optional once at the start", "feedbackCharacters": 20000, "confidenceMin": 0, "confidenceMax": 1, "numericExplanationOnly": true },
         "personalized-quiz-feedback": { "maxSerializedInputBytes": 131072, "encoding": "UTF-8 JSON", "abbreviationFlag": "abbreviated", "timeoutFlag": "timedOut", "mistakes": { "index": "zero-based questionIndex", "categories": ["Concept Error", "Reasoning Error", "Careless Mistake", "Misinterpretation", "Unclassified"], "derivedTotals": "errorCategories" }, "skillEvidenceRequired": true, "observations": [0, 50], "evidenceQuestionIndices": "Distinct zero-based answered indices per skill, counted by server", "bandsLowered": 0, "scoreBandMinimums": [0, 40, 65, 80, 92], "limitedEvidence": [1, 7], "unobservedPlaceholder": 0 },
-        "ai-coaching-chatbot": { "maxSerializedInputBytes": 131072, "encoding": "UTF-8 JSON" }
+        "ai-coaching-chatbot": { "maxSerializedInputBytes": 131072, "encoding": "UTF-8 JSON", "questionIdentity": "zero-based originalQuestionIndex before selection" }
       },
       "validation": "Zod input/output validation plus operation-specific cross-field checks",
       "state": "At most three server-ordered attempts; at most one OpenRouter request per attempt-route invocation; idempotent status recovery and explicit cancellation",
-      "quota": "Two concurrent generations per user; 30 weighted attempts per 15-minute user window; global ceiling 300",
+      "quota": "Two concurrent generations per user. Each 15-minute window allows 30 weighted units per user and 300 globally. Finalization credits a circuit-breaker refusal before dispatch only against the matching reservation and original windows. Validation reuse still consumes quota.",
       "description": "Creation is gated by AI_GENERATION_PROTOCOL_ENABLED; deployment acceptance and operational evidence are tracked in the audit report."
     },
     "accountJobs": {
@@ -830,8 +831,9 @@
         "POST /api/internal/jobs"
       ],
       "authority": "src/lib/jobs/types.ts, store.ts, queue.ts, worker.ts; owner API or exact raw-body QStash signature; minimal read-only deletion receipt",
-      "admission": "Authenticated creation/list/status/download use account-traffic before private work; read controls retain consent/lock/maintenance exceptions. Receipt-only status validates a 43-character base64url HMAC before database work and charges account-receipt_global before the job lookup, without persisting a credential identifier or requiring Auth. Capacities/refill follow request-budget.ts; authentication/admission cost and edge protection remain separate.",
+      "admission": "Creation and every part download require recent authentication within five minutes. Authenticated creation/list/status/download use account-traffic before private work; read controls retain consent/lock/maintenance exceptions. Receipt-only status validates a 43-character base64url HMAC before database work and charges account-receipt_global before the job lookup, without persisting a credential identifier or requiring Auth. Capacities/refill follow request-budget.ts; authentication/admission cost and edge protection remain separate.",
       "documentation": "ACCOUNT_OPERATIONS.md",
+      "exportDownloads": "Enabled owner listings include serverTimeMs in epoch milliseconds for local deadline calculation. The API, v1 manifest and filenames use zero-based part indices. The final part is the manifest. The server checks job and artifact expiry independently of client time.",
       "workerBatch": { "standardSteps": 2, "emptyDeletionSteps": 20, "allowSelfOnlyScan": true, "targetMs": 20000, "leasePerStep": true },
       "backupCheckpoint": { "maxPages": 12, "maxPaths": 100, "initialReadBatch": 10, "maxReadBatch": 25, "pendingBatchHint": "cursor.readBatch", "maxPendingCollections": 2000, "maxSuspendedTokens": 100, "maxSerializedBytes": 750000, "windowMs": 300000, "onConfirmedInterruption": "Fail an active snapshot and release only its own write barrier." },
       "deletionRecovery": "After the cause of failure is addressed, a recently authenticated owner can explicitly confirm the deletion again. The matching deletion lock and journal identify the existing checkpoint and receipt. A public receipt grants status access only.",
@@ -844,7 +846,7 @@
     "providers": [
       "google.com"
     ],
-    "apiVerification": "Bounded nonempty bearer token; Admin verifyIdToken with revocation and disabled-account checks. Invalid sessions return 401; Auth infrastructure failure returns a safe 503. Account jobs additionally require recent authentication.",
+    "apiVerification": "A bounded bearer token is verified with revocation and disabled-account checks. Invalid sessions return 401. Auth infrastructure failure returns a safe 503. Creating an account job, downloading a part and requesting each legacy export page require sign-in within five minutes. Listing jobs and reading status do not require a fresh sign-in. A valid deletion receipt authorizes only minimal deletion status.",
     "configurationPreflight": "npm run check:configuration validates Web/Admin completeness, RSA PEM structure and matching project IDs offline without credential output; no authorization or readiness claim."
   },
   "firestore": {
@@ -947,7 +949,7 @@
     },
     "/_aiQuota/{scope}": {
       "schema": "AiQuotaRecord",
-      "description": "Admin-only first-reservation-anchored attempt budget and active-reservation state; browser Rules explicitly deny access."
+      "description": "Admin-only attempt budget with independent user and global windows. A breaker refusal before dispatch credits only the verified lease and unchanged windows. Browser Rules deny access."
     },
     "/_requestBudgets/{scope}": {
       "description": "Admin-only token buckets for traffic/count/byte admission. Community and moderator traffic is charged before parsing/resource work, separately from transactional business reservations. Account reads retain explicit barrier exceptions; receipt-only status uses a global bucket with no credential identifier. UID scopes follow attributable export/deletion. Token capacity/refill is not a fixed-window or spending guarantee. Optional ADMISSION_METRICS_ENABLED telemetry records transaction attempts, retries, outcome and elapsed time for standalone admission and AI operations. Ordinary expiry indexes support signed cleanup; no native TTL is requested on Spark."
@@ -1009,7 +1011,7 @@
     },
     "minimumAge": 16,
     "ageVerification": "Self-declared eligibility acknowledged through the authenticated API; current server record enforced by API and Rules; no independent age verification or date of birth",
-    "dataControls": "/account/data remains accessible without profile provisioning or renewed learning-policy acceptance; sensitive job creation still requires recent authentication",
+    "dataControls": "/account/data remains accessible without profile provisioning or renewed learning-policy acceptance. Creating jobs and downloading export parts require recent authentication.",
     "documentation": "ACCOUNT_OPERATIONS.md",
     "privateCollections": [
       "_serviceConsents",

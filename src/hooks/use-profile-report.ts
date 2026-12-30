@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useHistory } from './use-history';
 import { useRoadmapChecks } from './use-roadmap-checks';
 import { calculateDashboardStats } from '@/lib/stats-utils';
@@ -16,7 +16,8 @@ export function useProfileReport(user: { uid: string } | null, t: TranslationSet
   const preview = dialog?.kind === 'preview' && dialog.uid === user?.uid ? dialog : null;
   const isReportViewOpen = preview !== null;
   const reportOpen = isReportSelectOpen || isReportViewOpen;
-  const historyPage = useHistory(reportOpen ? 'immediate' : 'off');
+  // Preview, copy and print share the frozen selection. Only the selector needs live rows.
+  const historyPage = useHistory(isReportSelectOpen ? 'immediate' : 'off');
   const history = historyPage.items;
   const [selectedSessionIds, setSelectedSessionIds] = useState<string[]>([]);
   const { roadmapStatus } = useRoadmapChecks(reportOpen ? user?.uid : undefined);
@@ -31,17 +32,18 @@ export function useProfileReport(user: { uid: string } | null, t: TranslationSet
   }, [user?.uid]);
 
   const selectedIds = useMemo(() => new Set(selectedSessionIds), [selectedSessionIds]);
-  const selectedRows = useMemo(() => history.filter(row => row.id && selectedIds.has(row.id)), [history, selectedIds]);
+  const selectedRows = useMemo(() => preview?.rows ?? history.filter(row => row.id && selectedIds.has(row.id)), [preview, history, selectedIds]);
   const missingCount = selectedIds.size - selectedRows.length;
   const keepAvailable = () => setSelectedSessionIds(selectedRows.flatMap(row => row.id ? [row.id] : []));
   const reportStats = useMemo(() => preview ? calculateDashboardStats(preview.rows, t, lang) : null, [preview, t, lang]);
 
-  const openSelection = () => {
-    if (!user) return;
+  const uid = user?.uid;
+  const openSelection = useCallback(() => {
+    if (!uid) return;
     setSelectedSessionIds([]);
     setReportSearchQuery('');
-    setDialog({ kind: 'select', uid: user.uid });
-  };
+    setDialog({ kind: 'select', uid });
+  }, [uid]);
   const closeReport = () => {
     setDialog(null);
     setSelectedSessionIds([]);
@@ -57,8 +59,8 @@ export function useProfileReport(user: { uid: string } | null, t: TranslationSet
     if (!isReportSelectOpen) return [];
     let result = history.filter(session => !!session.id);
 
-    if (reportSearchQuery.trim()) {
-      const lowerQuery = reportSearchQuery.toLowerCase();
+    const lowerQuery = reportSearchQuery.trim().toLowerCase();
+    if (lowerQuery) {
       result = result.filter(h => {
         const topic = lang === 'vi' ? (h.config.topicVi || h.config.topic) : (h.config.topicEn || h.config.topic);
         return topic.toLowerCase().includes(lowerQuery);
@@ -66,10 +68,11 @@ export function useProfileReport(user: { uid: string } | null, t: TranslationSet
     }
 
     if (reportSortOrder === 'alphabetical') {
+      const collator = new Intl.Collator(lang === 'vi' ? 'vi-VN' : 'en-US');
       result.sort((a, b) => {
         const topicA = lang === 'vi' ? (a.config.topicVi || a.config.topic) : (a.config.topicEn || a.config.topic);
         const topicB = lang === 'vi' ? (b.config.topicVi || b.config.topic) : (b.config.topicEn || b.config.topic);
-        return topicA.localeCompare(topicB);
+        return collator.compare(topicA, topicB);
       });
     }
 

@@ -3,8 +3,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import ForumPage from '@/app/forum/page';
 import PostDetailPage from '@/app/forum/[postId]/page';
+import * as publicLabels from '@/lib/i18n/public';
 import { translations } from '@/lib/translations';
-const mocks = vi.hoisted(() => ({ loadingReactions: false, write: vi.fn(), emit: vi.fn(), toast: vi.fn(), router: { push: vi.fn() }, post: { id: 'post', authorId: 'author', authorName: 'Author', authorPhoto: '', title: 'Original title', content: 'Original post', subject: 'math', likesCount: 0, likedBy: [], commentsCount: 1 }, comment: { id: 'comment', authorId: 'author', authorName: 'Author', authorPhoto: '', content: 'Original comment', likesCount: 0, likedBy: [] } }));
+const mocks = vi.hoisted(() => ({ user: { uid: 'author' }, loadingReactions: false, write: vi.fn(), emit: vi.fn(), toast: vi.fn(), router: { push: vi.fn() }, post: { id: 'post', authorId: 'author', authorName: 'Author', authorPhoto: '', title: 'Original title', content: 'Original post', subject: 'math', likesCount: 0, likedBy: [], commentsCount: 1 }, comment: { id: 'comment', authorId: 'author', authorName: 'Author', authorPhoto: '', content: 'Original comment', likesCount: 0, likedBy: [] } }));
 vi.mock('@/components/navigation', () => ({ default: () => null }));
 vi.mock('@/components/feature-help', () => ({ default: () => null }));
 vi.mock('@/components/activity-calendar', () => ({ default: () => null }));
@@ -12,7 +13,7 @@ vi.mock('@/components/quick-notes', () => ({ default: () => null }));
 vi.mock('@/components/latex-toolbar', () => ({ LatexQuickToolbar: () => null }));
 vi.mock('@/components/ui-text', () => ({ UiText: () => null }));
 vi.mock('@/components/app-preferences', () => ({ useLanguageState: () => ['en', vi.fn()], useThemeState: () => ['light', vi.fn()] }));
-vi.mock('@/firebase', () => ({ useUser: () => ({ user: { uid: 'author' }, loading: false }), useFirestore: () => 'database' }));
+vi.mock('@/firebase', () => ({ useUser: () => ({ user: mocks.user, loading: false }), useFirestore: () => 'database' }));
 vi.mock('@/firebase/provider', () => ({ useFirestore: () => 'database' }));
 vi.mock('@/components/route-skeleton', () => ({ RouteSkeleton: () => <div role="status">Loading</div> }));
 vi.mock('@/firebase/firestore/use-user-notes', () => ({ useUserNotes: () => ({ notes: '', updateNotes: vi.fn() }) }));
@@ -40,7 +41,12 @@ it.each(['list post', 'detail post', 'detail comment'])('%s retains a rejected e
   render(kind === 'list post' ? <ForumPage /> : <PostDetailPage />);
   fireEvent.click(screen.getAllByRole('button', { name: translations.en.edit })[kind === 'detail comment' ? 1 : 0]);
   const dialog = await screen.findByRole('dialog');
-  const body = dialog.querySelector('textarea')!;
+  const t = translations.en;
+  const body = within(dialog).getByRole('textbox', { name: kind === 'detail comment' ? t.comments : t.postContent }) as HTMLTextAreaElement;
+  if (kind !== 'detail comment') {
+    expect(within(dialog).getByRole('combobox', { name: t.subjectTag })).toBeTruthy();
+    expect(within(dialog).getByRole('textbox', { name: t.postTitle })).toBeTruthy();
+  }
   fireEvent.change(body, { target: { value: 'Retained draft' } });
   const title = dialog.querySelector('input');
   if (title) fireEvent.change(title, { target: { value: 'Retained title' } });
@@ -76,4 +82,20 @@ it.each(['list', 'detail'])('keeps %s controls above the transient reaction noti
   fireEvent.click(action);
   if (kind === 'list') expect(screen.getByRole('dialog')).toBeTruthy();
   else expect(mocks.router.push).toHaveBeenCalledWith('/forum');
+});
+
+it('does not render an unchanged card on each edit and still reflects reaction updates', async () => {
+  const name = vi.spyOn(publicLabels, 'publicAuthorName');
+  try {
+    const view = render(<ForumPage />);
+    expect(name).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: translations.en.edit }));
+    const body = (await screen.findByRole('dialog')).querySelector('textarea')!;
+    name.mockClear();
+    for (let i = 1; i <= 20; i++) fireEvent.change(body, { target: { value: 'x'.repeat(i) } });
+    expect(name).not.toHaveBeenCalled();
+    mocks.loadingReactions = true;
+    view.rerender(<ForumPage />);
+    expect(name).toHaveBeenCalled();
+  } finally { name.mockRestore(); }
 });

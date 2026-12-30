@@ -34,12 +34,13 @@ interface ResultViewProps {
   onRetakeSame: (questions: QuizQuestion[]) => void;
   onRetakeNew: () => void;
   arenaScore?: number;
+  analysisAttempted?: boolean;
   sessionOnlyFeedback?: boolean;
   onArenaAnalysis?: (feedback: QuizAnalysis) => void;
   onRecoverAnalysis?: (feedback: PersonalizedQuizFeedbackOutput) => Promise<boolean>;
 }
 
-export default function ResultView({ t, lang, results, onViewDashboard, onRetakeSame, onRetakeNew, arenaScore, onArenaAnalysis, onRecoverAnalysis, sessionOnlyFeedback }: ResultViewProps) {
+export default function ResultView({ t, lang, results, onViewDashboard, onRetakeSame, onRetakeNew, arenaScore, onArenaAnalysis, onRecoverAnalysis, sessionOnlyFeedback, analysisAttempted = false }: ResultViewProps) {
   const isArena = arenaScore !== undefined;
   const aiRequest = useAiRequestScope();
   const [analysisData, setAnalysisData] = useState<QuizAnalysis | null>(results.analysis || null);
@@ -51,8 +52,8 @@ export default function ResultView({ t, lang, results, onViewDashboard, onRetake
   useEffect(() => { recover.current = onRecoverAnalysis; }, [onRecoverAnalysis]);
   const pending = useRef<{ source: ResultViewProps['results']; signal: AbortSignal } | null>(null);
   const generatedFeedback = useRef<{ source: ResultViewProps['results']; value: PersonalizedQuizFeedbackOutput } | null>(null);
-  const [isAnalyzing, setIsAnalyzing] = useState(!results.analysis);
-  const [error, setError] = useState<boolean>(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(!results.analysis && !analysisAttempted);
+  const [error, setError] = useState(analysisAttempted && !results.analysis);
   const [activeCopiedId, setActiveCopiedId] = useState<string | null>(null);
 
   const fetchAnalysis = useCallback(async () => {
@@ -110,8 +111,14 @@ export default function ResultView({ t, lang, results, onViewDashboard, onRetake
       return;
     }
     setAnalysisData(null);
+    if (analysisAttempted) {
+      aiRequest.cancel();
+      setIsAnalyzing(false);
+      setError(true);
+      return;
+    }
     void fetchAnalysis();
-  }, [results.analysis, fetchAnalysis, aiRequest]);
+  }, [results.analysis, analysisAttempted, fetchAnalysis, aiRequest]);
 
   // Determine current language analysis
   const currentAnalysis = analysisData?.[lang];

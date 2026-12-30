@@ -1,4 +1,5 @@
 'use client';
+import { isHistoryIso } from '@/lib/time';
 import { useSessionRevision } from '@/firebase/session-revision';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -16,6 +17,10 @@ function pageIdentity(docs: QueryDocumentSnapshot<DocumentData>[], order: PageOr
   const likes = order === 'mostLiked' ? doc.get('likesCount') : 0;
   // A malformed sort value must never preserve an unverified cursor.
   if (!Number.isFinite(likes)) return;
+  if (order === 'date' && isHistoryIso(created)) {
+   keys.push([doc.id, likes, 'iso', created]);
+   continue;
+  }
   if (order === 'date' && (!Number.isInteger(created?.seconds) || !Number.isInteger(created?.nanoseconds) || created.nanoseconds < 0 || created.nanoseconds >= 1e9)) return;
   if (created === null || typeof created === 'string' || Number.isFinite(created)) {
    keys.push([doc.id, likes, created]);

@@ -64,7 +64,11 @@ function HomeContent() {
   }, [reset, session.status, lang]);
   const { config: quizConfig, results: lastResults, questions: activeQuestions } = session;
   const historyNeeded = view === 'dashboard' || view === 'playground';
-  const historyMode = historyNeeded ? 'immediate' : view === 'setup' ? 'idle' : 'off';
+  const [historyIntent, setHistoryIntent] = useState<string>();
+  useEffect(() => {
+    if (view !== 'setup') setHistoryIntent(undefined);
+  }, [view, user?.uid]);
+  const historyMode = historyNeeded ? 'immediate' : view === 'setup' && historyIntent && historyIntent === user?.uid ? 'idle' : 'off';
   const historyPage = useHistory(mounted && !authLoading ? historyMode : 'off');
   const history = useMemo(() => historyNeeded ? newestFirst(historyPage.items) : historyPage.items, [historyNeeded, historyPage.items]);
   const [chatbotTrigger, setChatbotTrigger] = useState<{ message: string, timestamp: number } | null>(null);
@@ -104,7 +108,7 @@ function HomeContent() {
   }, [start, session.status, lang]);
 
   const handleAskGuru = useCallback((message: string) => {
-    setChatbotTrigger({ message, timestamp: Date.now() });
+    setChatbotTrigger(previous => ({ message, timestamp: (previous?.timestamp ?? 0) + 1 }));
   }, []);
 
   const scrollToSection = (id: string) => {
@@ -135,6 +139,9 @@ function HomeContent() {
       <Navigation
         view={view}
         setView={setView}
+        onHistoryIntent={() => {
+          if (view === 'setup' && !document.hidden) setHistoryIntent(user.uid);
+        }}
         lang={lang}
         changeLang={changeLang}
         theme={theme}
@@ -187,7 +194,7 @@ function HomeContent() {
         {view === 'result' && lastResults && (
           <ResultView
             t={t} lang={lang} results={lastResults}
-            onRecoverAnalysis={recoverAnalysis} sessionOnlyFeedback={sessionOnlyFeedback}
+            analysisAttempted onRecoverAnalysis={recoverAnalysis} sessionOnlyFeedback={sessionOnlyFeedback}
             onViewDashboard={() => setView('dashboard')}
             onRetakeSame={(questions) => startQuiz(quizConfig!, questions)}
             onRetakeNew={() => startQuiz(quizConfig!, null)}

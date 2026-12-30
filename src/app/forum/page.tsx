@@ -1,95 +1,41 @@
 'use client';
 import { browserUuid } from '@/lib/browser-uuid';
-import Link from 'next/link';
-import { useLanguageState,useThemeState } from '@/components/app-preferences';
+import { useLanguageState, useThemeState } from '@/components/app-preferences';
 import { filterForumPosts, prepareForumSearch } from '@/lib/forum-search';
 import { PageControls } from '@/components/page-controls';
-import { ReportContent } from '@/components/report-content';
 import { UiText } from "@/components/ui-text";
 import { usePagedCollection } from '@/hooks/use-paged-collection';
-import { formatForumDate } from '@/lib/date-format';
 import { readPublicForumPost } from '@/lib/public-firestore-schema';
 import { COMMUNITY_PRIVACY_VERSION, PUBLIC_FORUM_COLLECTION } from '@/lib/community-privacy';
 import { useForumReactions } from '@/hooks/use-forum-reactions';
-import { ForumReactionButton } from '@/components/forum-reaction-button';
 import { ReactionStatus } from '@/components/reaction-status';
 import { deleteForumPost, communityRequest } from '@/lib/forum-client';
 import { isDocumentId } from '@/lib/document-id';
 import { uiMessage } from '@/lib/i18n';
-import { publicAuthorName } from '@/lib/i18n/public';
-import { subjectBadgeClassName, subjectOptions } from '@/lib/subjects';
-
+import { subjectOptions } from '@/lib/subjects';
 import ActivityCalendar from '@/components/activity-calendar';
 import FeatureHelp from '@/components/feature-help';
-import { LatexText } from '@/components/latex-text';
 import Navigation from '@/components/navigation';
 import QuickNotes from '@/components/quick-notes';
-import {
-AlertDialog,
-AlertDialogAction,
-AlertDialogCancel,
-AlertDialogContent,
-AlertDialogDescription,
-AlertDialogFooter,
-AlertDialogHeader,
-AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Avatar,AvatarFallback,AvatarImage } from '@/components/ui/avatar';
-import { Badge } from "@/components/ui/badge";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import {
-Dialog,
-DialogContent,
-DialogHeader,
-DialogTitle,
-} from "@/components/ui/dialog";
-import {
-DropdownMenu,
-DropdownMenuContent,
-DropdownMenuItem,
-DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from '@/components/ui/input';
-import {
-Select,
-SelectContent,
-SelectItem,
-SelectTrigger,
-SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from '@/components/ui/textarea';
-import { useFirestore,useUser } from '@/firebase';
+import { useFirestore, useUser } from '@/firebase';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { useUserNotes } from '@/firebase/firestore/use-user-notes';
 import { toast } from '@/hooks/use-toast';
-import { translations,TranslationSet } from '@/lib/translations';
+import { translations, TranslationSet } from '@/lib/translations';
 import { ForumPost } from '@/lib/types';
-import { cn } from '@/lib/utils';
-import {
-collection,
-orderBy,
-query,
-where
-} from 'firebase/firestore';
-import {
-BookOpen,
-ChevronDown,
-ChevronUp,
-Clock,
-Filter,
-MessageSquare,
-MoreVertical,
-Pencil,
-Plus,
-Search,
-Star,
-Trash2
-} from 'lucide-react';
-
-import { useEffect, useMemo, useRef, useState } from 'react';
-
+import { collection, orderBy, query, where } from 'firebase/firestore';
+import { BookOpen, ChevronDown, ChevronUp, Filter, MessageSquare, Plus, Search, Star } from 'lucide-react';
+import { ForumPostCard } from '@/components/forum-post-card';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LatexQuickToolbar } from '@/components/latex-toolbar';
 import { useForumMutation } from '@/hooks/use-forum-mutation';
 
@@ -159,6 +105,13 @@ export default function ForumPage() {
     () => filterForumPosts(posts, searchQuery, filterSubject),
     [posts, searchQuery, filterSubject],
   );
+
+  const editPost = useCallback((post: ForumPost) => {
+    setEditingPost(post);
+    setNewTitle(post.title);
+    setNewContent(post.content);
+    setNewSubject(post.subject || 'other');
+  }, []);
 
   const handleCreatePost = async () => {
     if (publishing.current) return;
@@ -361,13 +314,13 @@ export default function ForumPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <label className="text-xs font-black uppercase text-muted-foreground tracking-wide">{t.postTitle}</label>
+                        <label htmlFor="forum-new-title" className="text-xs font-black uppercase text-muted-foreground tracking-wide">{t.postTitle}</label>
                         <div className="flex flex-wrap gap-1.5">
                           <Button variant="ghost" size="sm" onClick={() => insertLatex('title', 'inline')} className="h-7 px-2 text-xs font-black bg-muted/50 rounded-lg hover:bg-primary/10 transition-all"><UiText id="inlineMath" /></Button>
                           <Button variant="ghost" size="sm" onClick={() => insertLatex('title', 'block')} className="h-7 px-2 text-xs font-black bg-muted/50 rounded-lg hover:bg-primary/10 transition-all"><UiText id="blockMath" /></Button>
                         </div>
                       </div>
-                      <Input
+                      <Input id="forum-new-title"
                         placeholder={uiMessage(lang, "forum.enter_post_title")}
                         maxLength={200}
                         className="h-12 md:h-14 rounded-xl md:rounded-2xl border-[3px] border-border font-black text-sm md:text-lg focus:ring-4 focus:ring-primary/10 transition-all bg-muted/10"
@@ -376,11 +329,11 @@ export default function ForumPage() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-xs font-black uppercase text-muted-foreground tracking-wide flex items-center gap-2">
+                      <label htmlFor="forum-new-subject" className="text-xs font-black uppercase text-muted-foreground tracking-wide flex items-center gap-2">
                         <BookOpen className="w-3 h-3" /> {t.subjectTag}
                       </label>
                       <Select value={newSubject} onValueChange={setNewSubject}>
-                        <SelectTrigger className="h-12 md:h-14 rounded-xl md:rounded-2xl border-[3px] border-border font-black text-sm md:text-lg bg-muted/10">
+                        <SelectTrigger id="forum-new-subject" className="h-12 md:h-14 rounded-xl md:rounded-2xl border-[3px] border-border font-black text-sm md:text-lg bg-muted/10">
                           <SelectValue placeholder={t.selectSubject} />
                         </SelectTrigger>
                         <SelectContent className="rounded-xl border-[3px]">
@@ -396,7 +349,7 @@ export default function ForumPage() {
 
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
-                      <label className="text-xs font-black uppercase text-muted-foreground tracking-wide">{t.postContent}</label>
+                      <label htmlFor="forum-new-content" className="text-xs font-black uppercase text-muted-foreground tracking-wide">{t.postContent}</label>
                       <div className="flex flex-wrap gap-1.5">
                         <Button variant="ghost" size="sm" onClick={() => insertLatex('content', 'inline')} className="h-7 px-2 text-xs font-black bg-muted/50 rounded-lg hover:bg-primary/10 transition-all"><UiText id="inlineMath" /></Button>
                         <Button variant="ghost" size="sm" onClick={() => insertLatex('content', 'block')} className="h-7 px-2 text-xs font-black bg-muted/50 rounded-lg hover:bg-primary/10 transition-all"><UiText id="blockMath" /></Button>
@@ -405,7 +358,7 @@ export default function ForumPage() {
 
                     <LatexQuickToolbar onSelect={(s) => insertSnippet('content', s)} />
 
-                    <Textarea
+                    <Textarea id="forum-new-content"
                       placeholder={t.postContent}
                       maxLength={20000}
                       className="min-h-[120px] md:min-h-[200px] rounded-xl md:rounded-2xl border-[3px] border-border font-bold text-xs md:text-base p-4 md:p-6 focus:ring-4 focus:ring-primary/10 transition-all bg-muted/10"
@@ -470,92 +423,10 @@ export default function ForumPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:gap-8">
-            {filteredPosts.map((post) => (
-              <Card
-                key={post.id}
-                className="card-duo p-4 md:p-8 hover:translate-y-[-4px] transition-all bg-card border-border/50 group"
-
-              >
-                <div className="flex gap-3 md:gap-6">
-                  <Avatar className="w-9 h-9 md:w-16 md:h-16 rounded-xl md:rounded-2xl border-2 md:border-4 border-border shadow-duo group-hover:border-primary/30 transition-colors shrink-0">
-                    <AvatarImage src={post.authorPhoto} alt="" />
-                    <AvatarFallback className="bg-primary/10 text-primary font-black text-xs md:text-lg">{publicAuthorName(lang, post.authorId, post.authorName)[0]}</AvatarFallback>
-                  </Avatar>
-
-                  <div className="flex-1 space-y-2 md:space-y-4 min-w-0">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex flex-col gap-2 min-w-0 flex-1">
-                        <Badge variant="outline" className={cn("w-fit font-black uppercase text-xs tracking-wide border-2 py-0.5 md:py-1", subjectBadgeClassName(post.subject))}>
-                          {getSubjectLabel(post.subject)}
-                        </Badge>
-                        <h2 className="text-[13px] sm:text-lg md:text-2xl font-headline font-black text-foreground uppercase tracking-tight truncate group-hover:text-primary transition-colors leading-tight">
-                          <Link href={`/forum/${post.id}`} className="focus-visible:outline-2 focus-visible:outline-primary"><LatexText text={post.title} /></Link>
-                        </h2>
-                      </div>
-
-                      <div
-                        className="flex items-center gap-1.5 md:gap-2 shrink-0"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <span className="text-xs font-black text-muted-foreground uppercase tracking-wide flex items-center gap-0.5 md:gap-1">
-                          <Clock className="w-2 md:w-3 h-2 md:h-3" /> {formatForumDate(post, lang, t.edited)}
-                        </span>
-                        {user?.uid === post.authorId && (
-                          <DropdownMenu modal={false}>
-                            <DropdownMenuTrigger asChild>
-                              <Button aria-label={lang === 'vi' ? 'Tùy chọn' : 'More options'} variant="ghost" size="icon" className="h-7 w-7 md:h-9 md:w-9 rounded-lg hover:bg-muted transition-colors">
-                                <MoreVertical className="w-3.5 h-3.5 md:w-4 md:h-4 text-muted-foreground" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="rounded-xl border-[3px] p-1.5 shadow-2xl">
-                              <DropdownMenuItem
-                                onSelect={(e) => {
-                                  e.preventDefault();
-                                  setTimeout(() => {
-                                    setEditingPost(post);
-                                    setNewTitle(post.title);
-                                    setNewContent(post.content);
-                                    setNewSubject(post.subject || 'other');
-                                  }, 10);
-                                }}
-                                className="font-black uppercase text-xs gap-2 p-2.5 rounded-lg cursor-pointer"
-                              >
-                                <Pencil className="w-3.5 h-3.5" /> {t.edit}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onSelect={(e) => {
-                                  e.preventDefault();
-                                  setTimeout(() => setPostToDelete(post), 10);
-                                }}
-                                className="font-black uppercase text-xs gap-2 p-2.5 rounded-lg cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" /> {t.delete}
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        )}
-                      </div>
-                    </div>
-
-                    <p className="text-xs md:text-base font-bold text-muted-foreground line-clamp-2 leading-relaxed max-w-full">
-                      <LatexText text={post.content} />
-                    </p>
-
-                    <div className="flex items-center justify-between pt-2 md:pt-4 border-t-2 border-border/30">
-                      <span className="text-xs font-black text-primary uppercase tracking-wide truncate max-w-[80px] md:max-w-[150px]">{publicAuthorName(lang, post.authorId, post.authorName)}</span>
-                      <div className="flex items-center gap-2 md:gap-6">
-                        <ReportContent target={{ kind: 'post', id: post.id }} lang={lang} />
-                        <ForumReactionButton user={user} lang={lang} postId={post.id} count={post.likesCount}
-                          liked={reactions.isLiked({ postId: post.id })} unavailable={reactions.loading || reactions.error} />
-                        <div className="flex items-center gap-1 md:gap-2 text-muted-foreground">
-                          <MessageSquare className="w-3.5 h-3.5 md:w-5 md:h-5" />
-                          <span className="text-xs font-black">{post.commentsCount}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </Card>
+            {filteredPosts.map(post => (
+              <ForumPostCard key={post.id} post={post} user={user} lang={lang}
+                subjectLabel={getSubjectLabel(post.subject)} liked={reactions.isLiked({ postId: post.id })}
+                unavailable={reactions.loading || reactions.error} onEdit={editPost} onDelete={setPostToDelete} />
             ))}
           </div>
         )}
@@ -573,24 +444,24 @@ export default function ForumPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-black uppercase text-muted-foreground tracking-wide">{t.postTitle}</label>
+                  <label htmlFor="forum-edit-title" className="text-xs font-black uppercase text-muted-foreground tracking-wide">{t.postTitle}</label>
                   <div className="flex flex-wrap gap-1.5">
                     <Button variant="ghost" size="sm" onClick={() => insertLatex('title', 'inline')} className="h-6 px-1.5 text-xs font-black bg-muted/50 rounded-md hover:bg-primary/10 transition-all"><UiText id="inlineMath" /></Button>
                     <Button variant="ghost" size="sm" onClick={() => insertLatex('title', 'block')} className="h-6 px-1.5 text-xs font-black bg-muted/50 rounded-md hover:bg-primary/10 transition-all"><UiText id="blockMath" /></Button>
                   </div>
                 </div>
-                <Input
+                <Input id="forum-edit-title"
                   className="h-12 md:h-14 rounded-xl md:rounded-2xl border-[2px] md:border-[3px] border-border font-black text-sm bg-muted/10"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-xs font-black uppercase text-muted-foreground tracking-wide flex items-center gap-2">
+                <label htmlFor="forum-edit-subject" className="text-xs font-black uppercase text-muted-foreground tracking-wide flex items-center gap-2">
                   <BookOpen className="w-3 h-3" /> {t.subjectTag}
                 </label>
                 <Select value={newSubject} onValueChange={setNewSubject}>
-                  <SelectTrigger className="h-12 md:h-14 rounded-xl md:rounded-2xl border-[3px] border-border font-black text-sm bg-muted/10">
+                  <SelectTrigger id="forum-edit-subject" className="h-12 md:h-14 rounded-xl md:rounded-2xl border-[3px] border-border font-black text-sm bg-muted/10">
                     <SelectValue placeholder={t.selectSubject} />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-[3px]">
@@ -606,7 +477,7 @@ export default function ForumPage() {
 
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-black uppercase text-muted-foreground tracking-wide">{t.postContent}</label>
+                <label htmlFor="forum-edit-content" className="text-xs font-black uppercase text-muted-foreground tracking-wide">{t.postContent}</label>
                 <div className="flex flex-wrap gap-1.5">
                   <Button variant="ghost" size="sm" onClick={() => insertLatex('content', 'inline')} className="h-6 px-1.5 text-xs font-black bg-muted/50 rounded-md hover:bg-primary/10 transition-all"><UiText id="inlineMath" /></Button>
                   <Button variant="ghost" size="sm" onClick={() => insertLatex('content', 'block')} className="h-6 px-1.5 text-xs font-black bg-muted/50 rounded-md hover:bg-primary/10 transition-all"><UiText id="blockMath" /></Button>
@@ -615,7 +486,7 @@ export default function ForumPage() {
 
               <LatexQuickToolbar onSelect={(s) => insertSnippet('content', s)} />
 
-              <Textarea
+              <Textarea id="forum-edit-content"
                 className="min-h-[120px] md:min-h-[200px] rounded-xl md:rounded-2xl border-[2px] md:border-[3px] border-border font-bold text-xs p-4 bg-muted/10"
                 value={newContent}
                 onChange={(e) => setNewContent(e.target.value)}

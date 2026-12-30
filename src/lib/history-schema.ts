@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { validEvidence, skillKeys, mistakesSchema, cognitiveMetricsSchema, skillEvidenceSchema, languageAnalysisSchema as labels } from './analysis-schema';
 import type { QuizHistoryItem } from './types';
-import { readTimeMillis } from './time';
+import { isHistoryIso, readTimeMillis } from './time';
 
 const text = z.union([z.string(), z.number()]).transform(String);
 const analysis = z.object({
@@ -26,7 +26,7 @@ const historySchema = z.object({
   totalTime: z.number().finite().nonnegative().default(0),
   // Only the original writer's fixed-width UTC strings sort chronologically in
   // Firestore. Other valid ISO forms must be migrated before joining the feed.
-  date: z.unknown().transform(value => typeof value === 'string' && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) ? null : readTimeMillis(value)).pipe(z.number()), lang: z.enum(['vi', 'en']).default('en'),
+  date: z.unknown().transform(value => typeof value === 'string' && !isHistoryIso(value) ? null : readTimeMillis(value)).pipe(z.number()), lang: z.enum(['vi', 'en']).default('en'),
   analysis: analysis.optional().catch(undefined),
 });
 

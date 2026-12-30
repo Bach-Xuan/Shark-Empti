@@ -58,20 +58,19 @@ const ChatBubble = React.memo(function ChatBubble({ m }: { m: ChatMessage }) {
 // the local transcript but never enter the successful exchanges used for recall.
 function useTranscript() {
   const history = useRef<ChatMessage[]>([]);
-  const boundary = useRef<number | null>(null);
   const [page, setPage] = useState({ start: 0, messages: [] as ChatMessage[], latest: true });
-  const show = useCallback((end: number | null) => {
-    const total = history.current.length;
-    boundary.current = end !== null && end < total ? end : null;
-    const stop = boundary.current ?? total;
-    const start = Math.max(0, stop - WINDOW_SIZE);
-    setPage({ start, messages: history.current.slice(start, stop), latest: boundary.current === null });
+  const bounds = useRef({ start: 0, latest: true });
+  const show = useCallback((start: number, end: number) => {
+    const latest = end >= history.current.length;
+    bounds.current = { start, latest };
+    setPage({ start, messages: history.current.slice(start, end), latest });
   }, []);
   const append = useCallback((item: ChatMessage) => {
-    history.current.push(item);
-    if (item.role === 'user' || boundary.current === null) show(null);
+    const total = history.current.push(item);
+    const { start, latest } = bounds.current;
+    if (latest) show(Math.max(start, total - WINDOW_SIZE), total);
   }, [show]);
-  const reset = useCallback(() => { history.current = []; show(null); }, [show]);
+  const reset = useCallback(() => { history.current = []; show(0, 0); }, [show]);
   return { page, show, append, reset };
 }
 
@@ -87,7 +86,9 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const externalHandlerRef = useRef<((message: string) => Promise<void>) | null>(null);
+  const [queued, setQueued] = useState<{ message: string; generation: number } | null>(null);
+  const [queueFull, setQueueFull] = useState(false);
+  const lastTrigger = useRef<number | null>(null);
   const generation = useRef(0);
   const conversation = useRef<ReturnType<typeof newConversation> | null>(null);
   const requestPending = useRef(false);
@@ -97,6 +98,8 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
     conversation.current = newConversation();
     requestPending.current = false;
     savedScroll.current = null;
+    setQueued(null);
+    setQueueFull(false);
     reset();
     setInput('');
     setIsTyping(false);
@@ -127,9 +130,11 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
     <ChatBubble key={page.start + index} m={message} />), [page]);
   const intro = React.useMemo<ChatMessage>(() => ({ role: 'model', message: t.botIntro }), [t.botIntro]);
 
-  const browse = (end: number) => {
-    savedScroll.current = end > page.start ? 0 : null;
-    show(end);
+  const browse = (forward: boolean) => {
+    savedScroll.current = forward ? 0 : null;
+    const next = page.start + page.messages.length;
+    if (forward) show(next, next + WINDOW_SIZE);
+    else show(Math.max(0, page.start - WINDOW_SIZE), page.start);
     scrollRef.current?.focus();
   };
 
@@ -143,6 +148,7 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
       if (category) errorAnalysis[category] = (errorAnalysis[category] ?? 0) + 1;
       if (item.isCorrect) correctAnswers++;
       return {
+        originalQuestionIndex: index,
         questionText: item.question,
         userAnswer: item.userAnswer,
         correctAnswer: item.correct,
@@ -214,21 +220,19 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
     }
   }, [summary, questions, lang, aiRequest, append]);
 
-  const handleExternalMessage = useCallback(async (msg: string) => {
-    if (isTyping || requestPending.current) return;
-    await fetchAiResponse(msg);
-  }, [isTyping, fetchAiResponse]);
+  useEffect(() => {
+    if (!trigger?.message || trigger.timestamp === lastTrigger.current) return;
+    lastTrigger.current = trigger.timestamp;
+    setIsOpen(true);
+    if (queued && queued.generation === generation.current) setQueueFull(true);
+    else setQueued({ message: trigger.message, generation: generation.current });
+  }, [trigger, queued]);
 
   useEffect(() => {
-    externalHandlerRef.current = handleExternalMessage;
-  }, [handleExternalMessage]);
-
-  useEffect(() => {
-    if (trigger?.message) {
-      setIsOpen(true);
-      void externalHandlerRef.current?.(trigger.message);
-    }
-  }, [trigger]);
+    if (!queued || queued.generation !== generation.current || isTyping || requestPending.current) return;
+    setQueued(null);
+    void fetchAiResponse(queued.message);
+  }, [queued, isTyping, fetchAiResponse]);
 
   const handleSend = useCallback(async () => {
     if (!input.trim() || isTyping || requestPending.current) return;
@@ -273,12 +277,12 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
           {/* Chat Messages */}
           <div ref={scrollRef} role="log" aria-label={uiMessage(lang, 'aichatbot.messages')} tabIndex={0} className="flex-1 min-h-0 overflow-y-auto p-4 md:p-5 space-y-4 md:space-y-6 bg-background/50 backdrop-blur-xs custom-scrollbar focus-visible:outline-2 focus-visible:outline-primary">
             {page.start > 0
-              ? <Button type="button" variant="outline" onClick={() => browse(page.start)}>
+              ? <Button type="button" variant="outline" onClick={() => browse(false)}>
                   {lang === 'vi' ? 'Tin nhắn cũ hơn' : 'Older messages'}
                 </Button>
               : <ChatBubble m={intro} />}
             {visibleMessages}
-            {!page.latest && <Button type="button" variant="outline" onClick={() => browse(page.start + page.messages.length + WINDOW_SIZE)}>
+            {!page.latest && <Button type="button" variant="outline" onClick={() => browse(true)}>
               {lang === 'vi' ? 'Tin nhắn mới hơn' : 'Newer messages'}
             </Button>}
             {isTyping && page.latest && (
@@ -295,6 +299,16 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
             )}
           </div>
 
+          {queued && <div className="flex items-center justify-between gap-2 px-4 py-2 text-sm">
+            <span role="status">{lang === 'vi' ? 'Một câu hỏi đang chờ gửi.' : 'One question is queued.'}</span>
+            <Button type="button" variant="outline" onClick={() => setQueued(null)}>
+              {lang === 'vi' ? 'Hủy gửi' : 'Cancel queued question'}
+            </Button>
+          </div>}
+          {queueFull && <div role="alert" className="px-4 py-2 text-sm">
+            {lang === 'vi' ? 'Hàng chờ đầy. Hãy gửi lại câu hỏi vừa chọn.' : 'Queue full. Please resend the last question.'}
+            <Button variant="ghost" onClick={() => setQueueFull(false)}>{lang === 'vi' ? 'Đóng' : 'Dismiss'}</Button>
+          </div>}
           {/* Input Area */}
           <div className="p-4 md:p-5 bg-card border-t-[3px] border-border flex gap-2 md:gap-3 items-center shrink-0">
             <div className="flex-1 relative">

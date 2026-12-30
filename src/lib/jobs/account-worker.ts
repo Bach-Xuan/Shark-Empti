@@ -10,7 +10,7 @@ import { archiveCollections, archiveSubjects, coverageMarker, indexedArchive, ov
 import { digest } from './crypto';
 import { JOB_LIMITS } from './config';
 import { PrivateJobStorage } from './storage';
-import { readJob, type JobRecord, type JobCursor, type StepResult } from './types';
+import { exportFilename, readJob, type JobRecord, type JobCursor, type StepResult } from './types';
 import { assertJobLease } from './store';
 import { inventoryPage } from './inventory';
 import { SERVICE_CONSENT_COLLECTION } from '../service-policy';
@@ -118,7 +118,7 @@ export async function exportStep(id: string, job: JobRecord): Promise<StepResult
   const manifest = { format: 'shark-account-export-v1', ownerUid: uid, createdAt: new Date(job.createdAtMs).toISOString(),
     processingDeadline: new Date(job.createdAtMs + JOB_LIMITS.exportProcessingMs).toISOString(),
     downloadLifetimeHours: 24, consistentSnapshot: false, records: job.processed,
-    parts: job.artifacts.map((artifact, index) => ({ part: index, filename: 'shark-account-' + index + '.json', sha256: artifact.plaintextSha256, encryptedSha256: artifact.sha256, records: artifact.records })),
+    parts: job.artifacts.map((artifact, index) => ({ part: index, filename: exportFilename(index), sha256: artifact.plaintextSha256, encryptedSha256: artifact.sha256, records: artifact.records })),
     exclusions: ['Credentials and provider tokens', 'Private records belonging to other members', 'Legacy opaque receipts without an attributable owner; these expire through retention'] };
   return { cursor: { phase: job.cursor.phase + 1 }, processed: 0, artifact: await writePart(id, job, manifest, 0, 'manifest'), complete: true };
 }

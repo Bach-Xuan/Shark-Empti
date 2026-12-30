@@ -224,6 +224,10 @@
     }
   ],
   "fieldOverrides": [
+    { "collectionGroup": "history", "fieldPath": "quizResults", "indexes": [] },
+    { "collectionGroup": "history", "fieldPath": "analysis", "indexes": [] },
+    { "collectionGroup": "_aiGenerations", "fieldPath": "validatedInput", "indexes": [] },
+    { "collectionGroup": "_aiGenerations", "fieldPath": "result", "indexes": [] },
     {
       "collectionGroup": "_requestBudgets",
       "fieldPath": "expiresAt",

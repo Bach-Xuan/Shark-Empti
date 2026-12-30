@@ -138,3 +138,12 @@ it('keeps feedback from one assessment and reports every tied classified error',
   expect(calculateDashboardStats([conflict, older], t, 'en')?.processedGroupedInsights[0])
     .toMatchObject({ strengths: ['Other'], weaknesses: [] });
 });
+
+it('deduplicates repeated questions independently per skill and attempt topic', () => {
+  const same = { observations: 2, bandsLowered: 0, evidenceQuestionIndices: [0, 1] };
+  const multi = { ...assessed, skillEvidence: { ...assessed.skillEvidence, conceptMastery: same, applicationSkill: same } };
+  const attempt = { ...history, quizResults: [wrong, { ...wrong, question: 'Another item?' }] };
+  const scores = skillScores([multi, multi, multi], t, [attempt, attempt, { ...attempt, config: { ...history.config, grade: '9' } }]);
+  expect(scores[0]).toMatchObject({ observations: 4, A: 70 });
+  expect(scores[1]).toMatchObject({ observations: 4, A: 60 });
+});

@@ -1,3 +1,10 @@
+/** Only canonical millisecond UTC strings are supported by legacy history rows. */
+export function isHistoryIso(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return false;
+  const millis = readTimeMillis(value);
+  return millis !== null && new Date(millis).toISOString() === value;
+}
+
 /** Application dates are UTC epoch milliseconds; Firestore owns Timestamp storage.
  * Accept legacy ISO values only at read/serialization boundaries. Numeric
  * inputs already represent milliseconds; never guess units or parse locale dates.

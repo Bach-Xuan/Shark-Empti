@@ -94,9 +94,11 @@ test('recovered feedback survives a denied save, reaches the same History/Dashbo
   const uid = await signInDemoUid(page);
   const lock = db.doc('_accountLocks/' + uid);
   let feedbackUnavailable = true, generations = 0;
+  const requested = new Set<string>();
   faultRoutes.set('/api/ai/generations', async route => {
     const input = route.request().postDataJSON();
     if (input.operation !== 'personalized-quiz-feedback') return route.continue();
+    requested.add(input.generationId);
     if (feedbackUnavailable) return route.fulfill({ status: 400, json: { code: 'AI-REQUEST-FAILED', error: 'Synthetic feedback failure' } });
     generations++;
     faultRoutes.set('/api/ai/generations/' + input.generationId + '/attempt', async attempt => {
@@ -116,6 +118,7 @@ test('recovered feedback survives a denied save, reaches the same History/Dashbo
     await page.getByRole('button', { name: /finish|results/i }).click();
     const retry = page.getByRole('button', { name: uiMessage('en', 'resultview.retry'), exact: true });
     await expect(retry).toBeVisible();
+    expect(requested.size).toBe(1);
     const saved = await db.collection('users/' + uid + '/history').get();
     expect(saved.size).toBe(1);
     const completedAt = saved.docs[0].get('date').toMillis();

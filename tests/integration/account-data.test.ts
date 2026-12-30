@@ -20,6 +20,16 @@ beforeEach(async () => {
   await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/demo-shark-empti/databases/(default)/documents`, { method: 'DELETE' });
   await getAdminDb().doc(`users/${uid}`).set({ displayName: 'Learner', sharkCoins: 23 });
 });
+it('requires recent sign-in on the legacy export even with a fresh token', async () => {
+  const decoded = await getAdminAuth().verifyIdToken(token, true);
+  const verify = vi.spyOn(getAdminAuth(), 'verifyIdToken').mockResolvedValueOnce({ ...decoded, auth_time: decoded.iat - 360 });
+  try {
+    const result = await exportPage(request({ dataset: 'profile' }));
+    expect(result.status).toBe(401);
+    expect(await result.json()).toMatchObject({ code: 'AUTH-REAUTHENTICATE' });
+  } finally { verify.mockRestore(); }
+});
+
 it('exports only authenticated-owner datasets, preserves tagged values and never includes Auth credentials', async () => {
   const db = getAdminDb();
   await db.doc(`users/${uid}/notes/main`).set({ text: 'Owned note', at: Timestamp.fromMillis(123456), bytes: Buffer.from([0, 1]), reference: db.doc('users/other') });

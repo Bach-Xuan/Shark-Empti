@@ -15,6 +15,8 @@ export function validateWorkflow(source) {
       lines.some(line => line.startsWith('if:') && !['if: ${{ !cancelled() }}', 'if: always()'].includes(line))) {
     problems.push('Full validation must run on every workflow event.');
   }
+  const build = commands.indexOf('npm run build');
+  if (commands[build + 1] !== 'npm run check:public-build') problems.push('Scan public artifacts immediately after the build.');
   const steps = lines.join('\n').split(/(?=^- (?:run|uses|name): )/m);
   const browserRuns = steps.filter(step => step.startsWith('- run: npm run test:e2e\n'));
   const coverage = steps.find(step => step.startsWith('- run: npm run test:coverage\n'));

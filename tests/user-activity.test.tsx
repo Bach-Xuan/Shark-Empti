@@ -1,4 +1,5 @@
 import { useUserActivity } from '@/firebase/firestore/use-user-activity';
+import { StrictMode, useEffect } from 'react';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -12,6 +13,31 @@ vi.mock('firebase/firestore', () => ({
 }));
 beforeEach(() => { mocks.uid = 'first'; mocks.listeners = []; mocks.write.mockReset().mockResolvedValue(undefined); });
 afterEach(cleanup);
+it('reuses the same UID subscription and coalesces only pending writes to the same day', async () => {
+  const view = renderHook(useUserActivity);
+  view.rerender();
+  expect(mocks.listeners).toHaveLength(1);
+  await act(async () => {
+    view.result.current.trackToday();
+    view.result.current.trackToday();
+  });
+  expect(mocks.write).toHaveBeenCalledOnce();
+  act(() => mocks.listeners[0]({ exists: () => true, data: () => mocks.write.mock.calls[0][1] }));
+  act(() => view.result.current.trackToday());
+  expect(mocks.write).toHaveBeenCalledOnce();
+  mocks.uid = 'next';
+  view.rerender();
+  expect(mocks.listeners).toHaveLength(2);
+  expect(view.result.current.activity).toEqual({});
+});
+it('keeps an outstanding activity write through Strict Mode effect replay', () => {
+  renderHook(() => {
+    const { trackToday } = useUserActivity();
+    useEffect(() => { trackToday(); }, [trackToday]);
+  }, { wrapper: StrictMode });
+  expect(mocks.listeners).toHaveLength(2);
+  expect(mocks.write).toHaveBeenCalledOnce();
+});
 it('filters malformed legacy date leaves for presentation without changing stored content', () => {
   const view = renderHook(useUserActivity);
   act(() => mocks.listeners[0]({ exists: () => true, data: () => ({ activeDays: {

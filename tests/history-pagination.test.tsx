@@ -1,6 +1,8 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { useHistory } from '@/hooks/use-history';
+import { useProfileReport } from '@/hooks/use-profile-report';
+import { translations } from '@/lib/translations';
 import { history } from './fixtures/quiz';
 
 const mocks = vi.hoisted(() => ({ uid: 'owner', callbacks: [] as Array<(page: unknown) => void>, get: vi.fn(), stop: vi.fn() }));
@@ -20,6 +22,26 @@ const page = (start: number, size: number) => ({ size, docs: Array.from({ length
   const millis = Date.parse('2026-09-03') - Math.floor((start + index) / 3) * 2000;
   return { id: 'session' + (start + index), get: (key: string) => key === 'date' ? { seconds: millis / 1000, nanoseconds: 0 } : undefined, data: () => ({ ...history, date: { toDate: () => new Date(millis) } }) };
 }) });
+
+it('releases the history listener on preview, ignores late updates and starts fresh on reopen', () => {
+  const { result } = renderHook(() => useProfileReport({ uid: mocks.uid }, translations.en, 'en'));
+  expect(mocks.callbacks).toHaveLength(0);
+  act(() => result.current.openSelection());
+  expect(mocks.callbacks).toHaveLength(1);
+  act(() => mocks.callbacks[0](page(0, 3)));
+  act(() => result.current.setSelectedSessionIds(['session0', 'session2']));
+  act(() => { expect(result.current.generateReport()).toBe(true); });
+  expect(mocks.stop).toHaveBeenCalledOnce();
+  act(() => mocks.callbacks[0](page(0, 0)));
+  expect(result.current.historyPage.items).toEqual([]);
+  expect(result.current.reportStats?.totalAttempts).toBe(2);
+  expect(result.current.availableCount).toBe(2);
+  act(() => result.current.closeReport());
+  act(() => result.current.openSelection());
+  expect(mocks.callbacks).toHaveLength(2);
+  expect(result.current.selectedCount).toBe(0);
+  expect(mocks.get).not.toHaveBeenCalled();
+});
 
 it('uses one listener and a document cursor across three pages, including equal timestamps', async () => {
   const { result } = renderHook(() => useHistory());
@@ -95,4 +117,22 @@ it('cancels an idle fallback on navigation and starts immediately when Dashboard
   expect(mocks.stop).toHaveBeenCalledTimes(1);
   act(() => vi.advanceTimersByTime(250));
   expect(mocks.callbacks).toHaveLength(2);
+});
+
+it('retains a confirmed legacy ISO head but resets on type changes and malformed dates', async () => {
+  const { result } = renderHook(() => useHistory());
+  const head = page(0, 50);
+  const snapshot = (date: string) => ({ ...head, docs: [{ ...head.docs[0], get: () => date, data: () => ({ ...history, date }) }, ...head.docs.slice(1)] });
+  const iso = new Date(history.date).toISOString();
+  act(() => mocks.callbacks[0](snapshot(iso)));
+  mocks.get.mockResolvedValueOnce(page(50, 20));
+  await act(async () => result.current.loadMore());
+  act(() => mocks.callbacks[0](snapshot(iso)));
+  expect(result.current.items).toHaveLength(70);
+  act(() => mocks.callbacks[0](head));
+  expect(result.current.items).toHaveLength(50);
+  mocks.get.mockResolvedValueOnce(page(50, 20));
+  await act(async () => result.current.loadMore());
+  act(() => mocks.callbacks[0](snapshot('2026-02-31T00:00:00.000Z')));
+  expect(result.current.items).toHaveLength(49);
 });

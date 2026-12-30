@@ -8,7 +8,7 @@ import { AI_IO_LIMITS } from './config/limits';
 import { ProviderBodyLimitError, readProviderBody } from './provider-body';
 
 export type AiFailureKind = 'cancelled' | 'configuration' | 'provider' | 'timeout' | 'dns' | 'tls' | 'reset' | 'transport' | 'empty' | 'invalid_json' | 'invalid_schema' | 'response_too_large' | 'unknown';
-export type NormalizedAiFailure = { kind: AiFailureKind; code: string; httpStatus?: number; retryAfterMs?: number };
+export type NormalizedAiFailure = { kind: AiFailureKind; code: string; blockedBeforeDispatch?: true; httpStatus?: number; retryAfterMs?: number };
 export type SingleAttemptResult<T> = { ok: true; data: T; upstreamRequestId?: string } | { ok: false; failure: NormalizedAiFailure };
 type SingleAttemptRequest<T> = { operation: AiOperation; system: string; prompt: string; messages?: AiMessage[]; schema: z.ZodType<T>; signal: AbortSignal; checkpoint?: (stage: AiStage) => void; onUsage?: (usage: unknown) => void };
 
@@ -84,7 +84,7 @@ async function executeRequest<T>({ system, prompt, schema, messages = [], signal
   const body = {
     model: OPENROUTER_MODEL,
     reasoning: { effort: REASONING_EFFORT, exclude: true },
-    provider: { require_parameters: true },
+    provider: { require_parameters: true, ...(process.env.OPENROUTER_REQUIRE_ZDR === 'true' ? { zdr: true } : {}) },
     messages: [{ role: 'system', content: `${system}\n\nReturn only a JSON object matching the requested result. Do not use Markdown fences or add prose.` }, ...messages, { role: 'user', content: prompt }],
     // Optional fields and category maps require non-strict provider mode. Validate every result locally.
     response_format: { type: 'json_schema', json_schema: { name: 'response', strict: false, schema: z.toJSONSchema(schema, { io: 'input' }) } },

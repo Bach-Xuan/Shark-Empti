@@ -11,7 +11,8 @@ test('bounded biography writes preserve creation time, server coins and unrelate
   const createdAt = (await ref.get()).get('createdAt');
   await ref.update({ sharkCoins: 25, preservedLegacy: { private: 'Retain' } });
   await page.goto('/profile');
-  const biography = page.getByPlaceholder(uiMessage('en', 'profile.tell_shark_guru_about_yourself'));
+  const biography = page.getByRole('textbox', { name: uiMessage('en', 'profile.my_bio_notes') });
+  await expect(page.getByRole('textbox', { name: uiMessage('en', 'profile.search_learner_by_uid') })).toBeVisible();
   await expect(biography).toHaveAttribute('maxlength', '20000');
   await biography.fill('A bounded learner biography');
   await page.getByRole('button', { name: uiMessage('en', 'profile.save_bio'), exact: true }).click();

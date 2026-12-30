@@ -1,4 +1,5 @@
 'use client';
+import { emptyReportMessage } from '@/lib/i18n/learning-notices';
 import { EvidenceNote } from './skill-summary';
 import { scoreAlert } from './score-style';
 import { createPortal } from 'react-dom';
@@ -93,7 +94,7 @@ export function ProfilePrintDocument({ stats, roadmapStatus, name, issued, t, la
         <h3>{t.pendingTasks}</h3><ul>{group.recommendations.filter(rec => !checks[rec.id]).map(rec => <li key={rec.id}><LatexText text={rec.text} /></li>)}</ul>
       </section>;
     })}
-    {!stats.processedGroupedInsights.length && <p>{t.noHistory}</p>}
+    {!stats.processedGroupedInsights.length && <p>{emptyReportMessage(stats.totalAttempts, lang, t.noHistory)}</p>}
   </article>;
 }
 

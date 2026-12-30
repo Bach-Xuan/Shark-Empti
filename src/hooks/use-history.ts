@@ -16,7 +16,9 @@ export function useHistory(mode: HistoryLoading = 'immediate') {
      return;
    }
    if (warmOwner === owner) return;
-   const activate = () => setWarmOwner(owner);
+   const activate = () => {
+     if (mode === 'immediate' || !document.hidden) setWarmOwner(owner);
+   };
    if (mode === 'immediate') { activate(); return; }
    if (typeof window.requestIdleCallback === 'function') {
      const idle = window.requestIdleCallback(activate, { timeout: 1500 });

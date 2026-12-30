@@ -35,7 +35,7 @@ export async function POST(request: Request, { params }: Context) {
     const dispatch = async (signal: AbortSignal) => {
       // The breaker may open while Firestore commits the lease.
       if (!providerAvailability.available()) return { ok: false as const, failure: {
-        kind: 'provider' as const, code: 'AI-PROVIDER-UNAVAILABLE', httpStatus: 503,
+        kind: 'provider' as const, blockedBeforeDispatch: true as const, code: 'AI-PROVIDER-UNAVAILABLE', httpStatus: 503,
       } };
       const result = await requestStructuredOnce({ operation: claim.record.operation, ...built, signal, checkpoint,
         onUsage: usage => {

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { credentialScan } from './lib/credential-scan.mjs';
 
 const secrets = Object.entries(process.env).filter(([key]) =>
-  !key.startsWith('NEXT_PUBLIC_') && /(?:_API_KEY|_PRIVATE_KEY|_SECRET|_TOKEN|_ENCRYPTION_KEY|_SIGNING_KEY)$/.test(key)
+  !key.startsWith('NEXT_PUBLIC_') && /(?:_API_KEY|_APPLICATION_KEY|_PRIVATE_KEY|_SECRET|_TOKEN|_ENCRYPTION_KEY|_SIGNING_KEY)$/.test(key)
 ).map(([, value]) => value);
 const totals = { files: 0, scripts: 0, firebase: 0, tokens: 0, violations: 0 };
 function visit(file) {

@@ -10,7 +10,10 @@ export const accountJobViewSchema = z.object({
   expiresAtMs: z.number().int().positive(), errorCode: z.string().optional(),
 });
 const receiptViewSchema = accountJobViewSchema.pick({ id: true, status: true, expiresAtMs: true }).extend({ kind: z.literal('deletion') });
-const listSchema = z.object({ enabled: z.boolean(), jobs: z.array(accountJobViewSchema).max(20) });
+const listSchema = z.object({
+  enabled: z.boolean(), jobs: z.array(accountJobViewSchema).max(20),
+  serverTimeMs: z.number().int().positive().optional(),
+});
 
 /** Minimal status only; the credential stays in a header and never enters a URL. */
 export async function readReceiptStatus(receipt: DeletionReceipt, signal: AbortSignal) {

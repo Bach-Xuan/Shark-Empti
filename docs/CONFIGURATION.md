@@ -30,7 +30,9 @@ npx --no-install playwright install chromium firefox webkit
 
 Use [validation](VALIDATION.md) to select tests and interpret results. Package versions and peer requirements belong to the manifest/lockfile. Dependency assessment queries npm and applies `config/dependency-audit-policy.json`; maintenance checks declarations/lock agreement but does not assess advisories.
 
-The Firebase CLI is pinned to `15.36.0`. Its Pub/Sub dependency, the legacy gaxios UUID dependency, glob and the TypeScript parser’s minimatch use reviewed overrides. Recheck their consumer interfaces when changing parent versions. Keep the npm lockfile and use its installed CLI for Emulators; do not restore the removed get-uri/basic-ftp override. The separate Firestore/gRPC override remains intentional. The tar override also affects CLI archive creation. Review [dependency validation](VALIDATION.md) and [the regression matrix](VERIFICATION.md) before updating these packages.
+The Firebase CLI is pinned to `15.36.0`. Its Pub/Sub dependency, the legacy gaxios UUID dependency, glob and the TypeScript parser’s minimatch use reviewed overrides. The lockfile resolves minimatch `11.0.31` for both the parser and glob. Other minimatch majors keep their own ranges. The tar override selects `8.2.3` for CLI archive creation and node-gyp. Recheck these interfaces when changing parent versions.
+
+Keep the npm lockfile and use its installed CLI for Emulators. Leave the removed get-uri/basic-ftp override out of the manifest. The separate Firestore/gRPC override remains intentional. Review [dependency validation](VALIDATION.md) and [the regression matrix](VERIFICATION.md) before updating these packages.
 
 Tailwind CSS 3.4 and Autoprefixer use the `browserslist` queries in [package.json](../package.json). The [browser targets](../README.md#browser-compatibility) are **Chrome / Chromium 96+**, **Safari 15.2+** and **Firefox 96+**. The `iOS >= 15.2` query covers the WebKit baseline on iPhone and iPad, including Chrome and Firefox at that baseline. The installed Android dataset resolves mobile queries to its latest entries. *Compilation targets alone cannot establish device compatibility.*
 
@@ -51,6 +53,7 @@ if (-not (Test-Path -LiteralPath .env)) {
 | `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID` | Firebase Web configuration; browser-visible. Auth/Firestore are used; Storage/Messaging are not initialized. |
 | `FIREBASE_ADMIN_PROJECT_ID`, `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY` | Server Admin credentials for authenticated APIs outside Emulators; project must match the Web project. |
 | `OPENROUTER_API_KEY` | Server-only standard completion key for AI. |
+| `OPENROUTER_REQUIRE_ZDR` | Optional server flag. Set `true` to request `provider.zdr` on every attempt. The default leaves account routing in place. |
 | `AI_GENERATION_PROTOCOL_ENABLED` | Unset enables local/test and disables production creation; explicitly enable only for a scoped rollout. |
 | `SITE_URL` | Verified public canonical origin; not a secret. |
 | `NEXT_PUBLIC_USE_EMULATORS`, `FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`, `GCLOUD_PROJECT`, `OPENROUTER_TEST_URL` | Isolated local test settings supplied by test tooling; never target production. |
@@ -102,7 +105,7 @@ Deploy the learning PUT/PATCH API and updated Quiz/Flashcard/Practice clients to
 
 Bounds in `src/lib/data-limits.ts`, producer schemas, persistence schemas, UI inputs and Rules must remain synchronized. The `learning-traffic`, `profile-write` and `learning-write` token buckets use provisional ceilings in `src/lib/request-budget.ts`; calibrate them against the intended environment before release. New budget scopes are automatically included in attributable export/deletion without renumbering durable job phases. API fingerprints are preserved with learning records through backup/restore; do not remove them to bypass changed-payload conflicts.
 
-The legacy Arena migration checks the current author’s deletion lock and the active backup barrier in the same transaction that creates the private key and recovery copy. Inventory remains read-only. See the [operator workflows](FLOW.md#operator-and-development-workflows).
+Run `npm run migrate:arena -- --project=YOUR_FIREBASE_PROJECT_ID` for a read-only [legacy Arena inventory](../scripts/migrate-arena.ts). The ID must match the configured project. Review the inventory, backup, indexes and Rules before any authorized conversion. Outside the local demo, conversion requires both `--apply` and `--confirm-legacy-practice-only`. The transaction checks the author’s deletion lock and backup barrier before creating the private answer key and recovery copy. See the [operator workflows](FLOW.md#operator-and-development-workflows).
 
 <a id="timestamp-migration"></a>
 
@@ -126,6 +129,8 @@ npm run migrate:timestamps -- --project=YOUR_FIREBASE_PROJECT_ID --verify
 The configured Admin project must match the explicit project. The conversion scans pages of 100 and commits at most 20 candidates per transaction, sharing maintenance and distinct-owner lock reads while rereading every record. It preserves original instants and unrelated fields, skips invalid/concurrently removed or already canonical dates, includes records below missing user profiles and refuses deletion locks or an active backup barrier. A protected owner aborts the entire current chunk; previous chunks may already be committed. It can be repeated after interruption. The independent read-only `--verify` command exits unsuccessfully while any convertible or invalid records remain. Resolve invalid data from its original source before rollout. Do not run conversion concurrently with a legacy restore or older ISO-writing clients. The single `date` query uses the existing descending single-field index. Confirm that the target has it enabled. Application epoch milliseconds, numeric `*Ms` protocol/lease fields, durations, local calendar-day keys and external JSON metadata have distinct purposes and are not converted by this command. Emulator operation counts do not establish remote duration or cost.
 
 ## OPENROUTER SETUP
+
+Before enabling [ZDR routing](https://openrouter.ai/docs/guides/features/zdr), check account and guardrail settings for Safety Retention, eligible endpoints, structured output and reasoning support. Test unavailable routes on staging. Retries preserve the request flag. This setting does not change application storage or Firestore retention.
 
 Create a **standard** completion key in [OpenRouter API Keys](https://openrouter.ai/settings/keys), preferably scoped and limited per environment. Put it only in `OPENROUTER_API_KEY` server secrets; do not use a management key for completion calls. The server pins [GPT-6 Luna](https://openrouter.ai/openai/gpt-6-luna) with [medium reasoning effort](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens) for every operation and retry. Check the paid model allowance before enabling generation. An invocation makes at most one provider call, with up to three ordinals per generation; the ledger coordinates quotas, leases and recovery. See [AI lifecycle](TECHNICAL_DOCUMENTATION.md#ai-request-lifecycle).
 
@@ -158,6 +163,8 @@ Open [localhost:9002](http://localhost:9002). **Client and Admin Firebase projec
 The app normally uses port 9002; Firestore, Auth and AI fixture use 8080, 9099 and 9098. `npm run test:rules`, `npm run test:integration` and `npm run test:e2e` use demo Firebase/Emulators; do not run concurrent suites on the same ports. E2E uses a local AI fixture. The browser network policy permits the Google popup SDK bootstrap scripts on apis.google.com. Auth and application data use the local Emulators. Production browser checks require the verified `npm run build:demo` artifact and `E2E_PRODUCTION=true`; source/assets/lock/config changes invalidate its fingerprint. The [validation guide](VALIDATION.md) provides the complete commands, browser/print checks and interpretation.
 
 **Contention measurement.** Group `admission-transaction` events by scope. Compare elapsed time, the share with `retries > 0` and the share ending in `aborted`. Elapsed time includes the entire SDK call. Retries count additional callback executions, which can have several causes. The measurement covers standalone traffic and receipt admission plus AI creation, status, claim, finalization and cancellation. Business writes that embed budget checks have no separate timer. No UID, receipt, prompt or error body is logged. Keep strict global ceilings until representative load tests justify a different allocation.
+
+**Optional perimeter control.** Before configuring [Vercel WAF rate limiting](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting), review existing rules, plan limits and cost. Start with Log on POST creation and attempt routes and export creation. Evaluate downloads separately from owner status polling. Measure shared school networks during peak use and review false positives before blocking. Keep application admission in place. Revert to Log if legitimate requests are affected.
 
 Community, moderator and account APIs have separate pre-query traffic admission and transactional business quotas. Policies in `src/lib/request-budget.ts` define token capacities and refill durations. New UID scopes are covered by attributable export/deletion automatically; receipt-only status uses a global bucket and persists no credential identifier. These document-addressed controls need no additional composite index. Calibrate normal polling, retry bursts, moderation preview reads, storage downloads and authentication/admission overhead in staging; no hosting WAF or daily spending bound is assumed. Deploy matching APIs before relying on the limits.
 
@@ -218,7 +225,7 @@ Inline styles support charts, math layout and UI primitives. Remote avatars are 
 <a id="release-procedure"></a>
 ## RELEASE PROCEDURE
 
-Run `npm run build` followed by `npm run check:public-build` with the intended public settings. Investigate every unexpected match before promotion. Repeat the [browser credential checks](VALIDATION.md#local-release-checks) on a separate demo build. Run `npm run test:recovery` with fresh local Emulators before scheduling an isolated recovery drill.
+The validation workflow scans the demo build with a synthetic server key. Repeat the scan on the actual release package. Run `npm run build` followed by `npm run check:public-build` with the intended public settings. Investigate every unexpected match before promotion. Repeat the [browser credential checks](VALIDATION.md#local-release-checks) on a separate demo build. Run `npm run test:recovery` with fresh local Emulators before scheduling an isolated recovery drill.
 
 Identify the candidate revision, dependency lock, target, configuration and owner. Run the relevant local checks in [validation](VALIDATION.md). Confirm expected live origin, Rules/indexes, signed retention, hosting runtime and access; compare deployed assets with the candidate. Before AI canary, establish account scope, duration and measurable error/latency/quota stop criteria; test response loss, cancellation, lease expiry and all seven operations with non-sensitive correlation IDs. Stop on incorrect authorization, data loss/duplication or breached attempt limits. Disabling creation does not cancel already dispatched requests or reverse persisted writes.
 
@@ -226,6 +233,8 @@ Account jobs/backups remain disabled until their provider and recovery gates in 
 
 <a id="retention-operations"></a>
 ## RETENTION AND INDEX OPERATIONS
+
+The [index manifest](../firestore.indexes.json) exempts `history.quizResults`, `history.analysis`, `_aiGenerations.validatedInput` and `_aiGenerations.result` from automatic single-field indexing. No application query filters or sorts by these fields. Before deploying, check any external queries and compare staging write latency and index storage on identical data. Verify history paging, AI replay, expiry and owner cleanup. Restore the exemptions to their previous settings and wait for index readiness before introducing queries that depend on them.
 
 `firestore.indexes.json` declares feed/ranking/report/job and ordinary expiry indexes; the Spark design does not request native TTL. Receipts are logically replayable while retained, with expiry at seven days; AI/Arena sessions have 24-hour bounds. Signed bounded cleanup removes eligible expired data asynchronously. Forum deletion tombstones have no TTL. See [retention](ACCOUNT_OPERATIONS.md#retention-on-spark).
 

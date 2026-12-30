@@ -36,8 +36,14 @@ export async function verifyRequestSession(request: Request) {
   }
 }
 
-export async function authenticatedUser(request: Request, options: AccountAccessOptions = {}) {
-  const uid = await verifyRequestIdentity(request);
+export async function authenticatedUser(request: Request, options: AccountAccessOptions & { recentAuth?: boolean } = {}) {
+  const { uid, auth_time: authTime } = await verifyRequestSession(request);
+  if (options.recentAuth) {
+    const age = Date.now() / 1000 - authTime;
+    if (!Number.isSafeInteger(authTime) || age > 300 || age < -30) {
+      throw new ApiError('AUTH-REAUTHENTICATE', 401, 'Sign in again to confirm this sensitive action.');
+    }
+  }
   await getAdminDb().runTransaction(async transaction => assertWritable(transaction, uid, options));
   return uid;
 }

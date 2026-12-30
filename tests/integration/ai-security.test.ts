@@ -275,6 +275,63 @@ it('persists increasing retry delays without dispatching another attempt before 
   }
   expect((await attempt(request(), context(id))).status).toBe(200);
   expect(provider).toHaveBeenCalledTimes(3);
+  const saved = await ref.get();
+  expect(saved.get('terminalError')).toBeUndefined();
+  expect(saved.get('retryNotBefore')).toBeUndefined();
+  expect(saved.get('attempts')).toHaveLength(3);
+  await ref.update({ terminalError: { code: 'AI-TIMEOUT' } });
+  for (const replay of [await getGeneration(id, uid), await createGeneration(id, uid, 'academic-validation', input)]) {
+    expect(replay).toEqual({ generationId: id, state: 'succeeded', data: saved.get('result') });
+  }
+});
+
+it('refunds only a breaker refusal between reservation and dispatch', async () => {
+  const id = randomUUID();
+  await createGeneration(id, uid, 'academic-validation', { ...input, topic: id });
+  const breaker = vi.spyOn(providerAvailability, 'available').mockReturnValueOnce(true).mockReturnValue(false);
+  try {
+    expect(await (await attempt(request(), context(id))).json()).toMatchObject({ state: 'retryable' });
+    expect(provider).not.toHaveBeenCalled();
+    const quotas = await getAdminDb().collection('_aiQuota').get();
+    expect(quotas.size).toBe(2);
+    for (const doc of quotas.docs) expect(doc.data()).toMatchObject({ active: [], used: 0 });
+  } finally { breaker.mockRestore(); }
+});
+
+it('does not credit a rolled window or a duplicate finalization', async () => {
+  const id = randomUUID();
+  await createGeneration(id, uid, 'academic-validation', input);
+  const claim = await claimGeneration(id, uid);
+  if (claim.kind !== 'claimed') throw Error('Missing claim');
+  const global = getAdminDb().doc('_aiQuota/global');
+  await global.update({ windowStartMs: (await global.get()).get('windowStartMs') + 1, used: 7 });
+  const finish = () => finalizeGeneration(id, uid, claim.leaseId, claim.attempt, 1, {
+    failure: { kind: 'provider', code: 'AI-PROVIDER-UNAVAILABLE', blockedBeforeDispatch: true }, decision: 'retry_same_model',
+  });
+  await finish();
+  await expect(finish()).rejects.toMatchObject({ code: 'AI-LEASE-CONFLICT' });
+  expect((await global.get()).data()).toMatchObject({ used: 7, active: [] });
+  expect((await getAdminDb().doc('_aiQuota/user_' + uid).get()).get('used')).toBe(0);
+});
+
+it.each(['status', 'claim'])('records one terminal failure on expired last lease via %s', async route => {
+  const id = randomUUID();
+  await createGeneration(id, uid, 'academic-validation', input);
+  const ref = getAdminDb().doc('_aiGenerations/' + id);
+  await ref.update({ nextAttempt: 2 });
+  await claimGeneration(id, uid);
+  await ref.update({ 'inFlight.leaseExpiresAt': Timestamp.fromMillis(0) });
+  const log = vi.spyOn(console, 'info').mockImplementation(() => {});
+  try {
+    if (route === 'status') await getGeneration(id, uid);
+    else await claimGeneration(id, uid);
+    expect((await getGeneration(id, uid)).state).toBe('failed');
+    await claimGeneration(id, uid);
+    const events = log.mock.calls.filter(([line]) => String(line).includes('generation_failed'));
+    expect(events).toHaveLength(1);
+    expect(JSON.parse(events[0][0])).toMatchObject({ outcome: 'lease_expired' });
+    expect((await ref.get()).get('attempts')).toMatchObject([{ attempt: 2, outcome: 'lease_expired' }]);
+  } finally { log.mockRestore(); }
 });
 
 it('charges each validation lease on reuse and refuses a cached answer after an account lock', async () => {

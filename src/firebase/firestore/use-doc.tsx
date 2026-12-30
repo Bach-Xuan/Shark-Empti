@@ -12,22 +12,23 @@ export function useDoc<T extends DocumentData = DocumentData>(path: string | nul
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(Boolean(path));
   const [error, setError] = useState<FirestorePermissionError | null>(null);
-  const [ownerPath, setOwnerPath] = useState(path);
   const [retryEpoch, setRetryEpoch] = useState(0);
 
   const docRef = useMemo(() => {
     if (!path || !firestore) return null;
     return doc(firestore, path) as DocumentReference<T>;
   }, [path, firestore]);
+  const [owner, setOwner] = useState({ docRef, sessionRevision });
+  const current = owner.docRef === docRef && owner.sessionRevision === sessionRevision;
 
   useEffect(() => {
-    setOwnerPath(path);
+    setOwner(previous => previous.docRef === docRef && previous.sessionRevision === sessionRevision
+      ? previous : { docRef, sessionRevision });
     setError(null);
     setData(null);
     let active = true;
 
     if (!docRef) {
-      setData(null);
       setLoading(false);
       return;
     }
@@ -38,7 +39,6 @@ export function useDoc<T extends DocumentData = DocumentData>(path: string | nul
     }, 15000);
     const unsubscribe = onSnapshot(
       docRef,
-
       snapshot => {
         clearTimeout(timer);
         if (!active) return;
@@ -49,6 +49,8 @@ export function useDoc<T extends DocumentData = DocumentData>(path: string | nul
       snapshotError => {
         clearTimeout(timer);
         if (!active) return;
+        active = false;
+        setData(null);
         setError(new FirestorePermissionError({ path: path ?? 'document', operation: 'get' }, snapshotError));
         setLoading(false);
       }
@@ -61,9 +63,9 @@ export function useDoc<T extends DocumentData = DocumentData>(path: string | nul
   }, [docRef, path, retryEpoch, sessionRevision]);
 
   return {
-    data: ownerPath === path ? data : null,
-    loading: ownerPath === path ? loading : Boolean(path),
-    error: ownerPath === path ? error : null,
+    data: current ? data : null,
+    loading: current ? loading : Boolean(path),
+    error: current ? error : null,
     docRef,
     retry: () => setRetryEpoch(value => value + 1),
   };

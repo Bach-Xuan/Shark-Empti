@@ -112,7 +112,9 @@ it('keeps admitted account reads available without consent under locks and maint
   const db = getAdminDb(), created = await createAccountJob(uid, 'deletion', randomUUID());
   await db.doc('_serviceState/maintenance').set({ active: true, expiresAtMs: Date.now() + 60000 });
   const address = 'https://fixture.example.invalid/api/account/jobs', headers = { Authorization: 'Bearer ' + token };
-  expect((await listJobs(new Request(address, { headers }))).status).toBe(200);
+  const listed = await listJobs(new Request(address, { headers }));
+  expect(listed.status).toBe(200);
+  expect(await listed.json()).toMatchObject({ serverTimeMs: expect.any(Number) });
   const status = await jobStatus(new Request(address + '/' + created.id, { headers }), { params: Promise.resolve({ id: created.id }) });
   expect(status.status).toBe(200);
   const receipt = await jobStatus(new Request(address + '/' + created.id, { headers: { 'X-Deletion-Receipt': created.receipt! } }), { params: Promise.resolve({ id: created.id }) });
@@ -330,10 +332,17 @@ it('bounds download traffic while keeping quota-delayed export processing separa
   expect([...files.values()].every(file => Number(file.fileInfo.expires) === started + 8 * day)).toBe(true);
   const manifest = JSON.parse((await new PrivateJobStorage().get(ready.artifacts.at(-1)!)).toString());
   expect(manifest).toMatchObject({ downloadLifetimeHours: 24, processingDeadline: new Date(started + 7 * day).toISOString() });
-  const download = () => jobStatus(new Request('https://fixture.example.invalid/api/account/jobs/' + created.id + '?part=0', {
-    headers: { Authorization: 'Bearer ' + token },
+  const download = (bearer = token) => jobStatus(new Request('https://fixture.example.invalid/api/account/jobs/' + created.id + '?part=0', {
+    headers: { Authorization: 'Bearer ' + bearer },
   }), { params: Promise.resolve({ id: created.id }) });
-  expect((await download()).status).toBe(200);
+  const session = vi.spyOn(getAdminAuth(), 'verifyIdToken');
+  const decoded = await getAdminAuth().verifyIdToken(token, true);
+  session.mockResolvedValueOnce({ ...decoded, auth_time: Math.floor(Date.now() / 1000) - 360 });
+  expect(await (await download()).json()).toMatchObject({ code: 'AUTH-REAUTHENTICATE' });
+  session.mockRestore();
+  const part = await download();
+  expect(part.status).toBe(200);
+  expect(part.headers.get('Content-Disposition')).toBe('attachment; filename="shark-account-0.json"');
   const storage = vi.spyOn(PrivateJobStorage.prototype, 'get');
   const traffic = db.doc('_requestBudgets/account-traffic_global');
   await traffic.set({ tokens: 0, updatedAtMs: Date.now() + 60000 });

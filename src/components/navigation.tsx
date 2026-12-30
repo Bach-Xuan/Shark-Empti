@@ -31,11 +31,13 @@ import { useRouter } from 'next/navigation';
 import React from 'react';
 import { Logo as LogoComponent } from './logo';
 
-const NavButton = ({ target, icon: Icon, label, view, setView }: { target: AppView; icon: React.ElementType; label: string; view: AppView; setView: (view: AppView) => void }) => {
+const NavButton = ({ target, icon: Icon, label, view, setView, onIntent }: { onIntent?: () => void; target: AppView; icon: React.ElementType; label: string; view: AppView; setView: (view: AppView) => void }) => {
   const router = useRouter();
   return (
     <button
       aria-label={label}
+      onFocus={onIntent}
+      onMouseEnter={onIntent}
       onClick={() => {
         if (target === 'forum') {
           router.push('/forum');
@@ -65,6 +67,7 @@ const NavButton = ({ target, icon: Icon, label, view, setView }: { target: AppVi
 interface NavigationProps {
   view: AppView;
   setView: (view: AppView) => void;
+  onHistoryIntent?: () => void;
   lang: Language;
   changeLang: (lang: Language) => void;
   theme: 'light' | 'dark';
@@ -72,7 +75,7 @@ interface NavigationProps {
   t: TranslationSet;
 }
 
-export default function Navigation({ view, setView, lang, changeLang, theme, onThemeChange, t }: NavigationProps) {
+export default function Navigation({ view, setView, onHistoryIntent, lang, changeLang, theme, onThemeChange, t }: NavigationProps) {
   const { user, loading } = useUser();
   const router = useRouter();
 
@@ -119,8 +122,8 @@ export default function Navigation({ view, setView, lang, changeLang, theme, onT
       <div className="flex items-center flex-1 justify-center px-2 md:px-6 overflow-hidden">
         <div className="flex items-center gap-0.5 md:gap-4 h-10 md:h-14 my-auto bg-muted/20 px-1.5 md:px-4 rounded-full border-2 md:border-[3px] border-border/20 overflow-x-auto no-scrollbar scroll-smooth">
           <NavButton view={view} setView={setView} target="setup" icon={HomeIcon} label={t.home} />
-          <NavButton view={view} setView={setView} target="dashboard" icon={LayoutDashboard} label={t.dashboard} />
-          <NavButton view={view} setView={setView} target="playground" icon={Gamepad2} label={t.playground} />
+          <NavButton view={view} setView={setView} target="dashboard" onIntent={onHistoryIntent} icon={LayoutDashboard} label={t.dashboard} />
+          <NavButton view={view} setView={setView} target="playground" onIntent={onHistoryIntent} icon={Gamepad2} label={t.playground} />
           <NavButton view={view} setView={setView} target="arena" icon={Trophy} label={t.arena} />
           <NavButton view={view} setView={setView} target="forum" icon={MessageSquare} label={t.forum} />
         </div>

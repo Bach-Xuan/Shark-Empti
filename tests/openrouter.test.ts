@@ -33,7 +33,8 @@ describe('single-attempt OpenRouter adapter', () => {
     expect(deck[3]).toEqual({ front: '6', back: 'Key 6' });
     for (const card of deck) expect(card).toEqual({ front: card.front, back: 'Key ' + card.front });
   });
-  it('sends one schema-bound request to Luna with fixed medium effort', async () => {
+  it.each(['true', 'false'])('sends one schema-bound request with fixed effort and ZDR setting %s', async setting => {
+    vi.stubEnv('OPENROUTER_REQUIRE_ZDR', setting);
     const fetchMock = vi.fn().mockResolvedValue(response({ choices: [{ message: { content: '{"answer":"42"}' } }] }));
     vi.stubGlobal('fetch', fetchMock);
     await expect(run()).resolves.toMatchObject({ ok: true, data: { answer: '42' } });
@@ -42,7 +43,7 @@ describe('single-attempt OpenRouter adapter', () => {
     expect(body.model).toBe('openai/gpt-6-luna');
     expect(body.reasoning).toEqual({ effort: 'medium', exclude: true });
     expect(body).not.toHaveProperty('models');
-    expect(body.provider.require_parameters).toBe(true);
+    expect(body.provider).toEqual({ require_parameters: true, ...(setting === 'true' ? { zdr: true } : {}) });
     expect(body.response_format.json_schema.schema.properties.answer.type).toBe('string');
     expect(body.response_format.type).toBe('json_schema');
   });

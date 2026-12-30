@@ -434,7 +434,7 @@ export default function PostDetailPage() {
               <div className="space-y-4">
                 {user && <LatexQuickToolbar onSelect={insertSnippetToComment} />}
 
-                <Textarea
+                <Textarea aria-label={t.addComment}
                   placeholder={t.addComment}
                   disabled={!user}
                   className="min-h-[80px] md:min-h-[100px] rounded-xl md:rounded-2xl border-[3px] md:border-4 border-border font-bold text-sm md:text-base p-4 md:p-6 focus:ring-8 focus:ring-primary/10 transition-all bg-muted/10"
@@ -470,13 +470,13 @@ export default function PostDetailPage() {
           <div className="space-y-4 pt-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <label className="text-xs font-black uppercase text-muted-foreground">{t.postTitle}</label>
-                <Input className="h-12 border-[3px] font-black" value={tempTitle} onChange={(e) => setTempTitle(e.target.value)} />
+                <label htmlFor="post-edit-title" className="text-xs font-black uppercase text-muted-foreground">{t.postTitle}</label>
+                <Input id="post-edit-title" className="h-12 border-[3px] font-black" value={tempTitle} onChange={(e) => setTempTitle(e.target.value)} />
               </div>
               <div className="space-y-2">
-                <label className="text-xs font-black uppercase text-muted-foreground">{t.subjectTag}</label>
+                <label htmlFor="post-edit-subject" className="text-xs font-black uppercase text-muted-foreground">{t.subjectTag}</label>
                 <Select value={tempSubject} onValueChange={setTempSubject}>
-                  <SelectTrigger className="h-12 border-[3px] font-black">
+                  <SelectTrigger id="post-edit-subject" className="h-12 border-[3px] font-black">
                     <SelectValue placeholder={t.selectSubject} />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl border-[3px]">
@@ -491,7 +491,7 @@ export default function PostDetailPage() {
             </div>
             <div className="space-y-4">
               <div className="flex justify-between items-center">
-                <label className="text-xs font-black uppercase text-muted-foreground">{t.postContent}</label>
+                <label htmlFor="post-edit-content" className="text-xs font-black uppercase text-muted-foreground">{t.postContent}</label>
                 <div className="flex flex-wrap gap-1.5">
                   <Button variant="ghost" size="sm" onClick={() => insertLatexToEdit('inline')} className="h-6 text-xs font-black"><UiText id="inlineMath" /></Button>
                   <Button variant="ghost" size="sm" onClick={() => insertLatexToEdit('block')} className="h-6 text-xs font-black"><UiText id="blockMath" /></Button>
@@ -500,7 +500,7 @@ export default function PostDetailPage() {
 
               <LatexQuickToolbar onSelect={insertSnippetToEdit} />
 
-              <Textarea className="min-h-[150px] border-[3px] font-bold" value={tempContent} onChange={(e) => setTempContent(e.target.value)} />
+              <Textarea id="post-edit-content" className="min-h-[150px] border-[3px] font-bold" value={tempContent} onChange={(e) => setTempContent(e.target.value)} />
             </div>
             <div className="flex gap-3 pt-4">
               <Button variant="ghost" onClick={() => setEditingPost(null)} className="btn-duo flex-1 h-12 rounded-xl font-black uppercase text-xs">{t.cancel}</Button>
@@ -517,7 +517,7 @@ export default function PostDetailPage() {
           <div className="space-y-4 pt-4">
             <div className="space-y-4">
               <div className="flex justify-between items-center">
-                <label className="text-xs font-black uppercase text-muted-foreground">{t.comments}</label>
+                <label htmlFor="comment-edit-content" className="text-xs font-black uppercase text-muted-foreground">{t.comments}</label>
                 <div className="flex flex-wrap gap-1.5">
                   <Button variant="ghost" size="sm" onClick={() => insertLatexToEdit('inline')} className="h-6 text-xs font-black"><UiText id="inlineMath" /></Button>
                   <Button variant="ghost" size="sm" onClick={() => insertLatexToEdit('block')} className="h-6 text-xs font-black"><UiText id="blockMath" /></Button>
@@ -526,7 +526,7 @@ export default function PostDetailPage() {
 
               <LatexQuickToolbar onSelect={insertSnippetToEdit} />
 
-              <Textarea className="min-h-[100px] border-[3px] font-bold" value={tempContent} onChange={(e) => setTempContent(e.target.value)} />
+              <Textarea id="comment-edit-content" className="min-h-[100px] border-[3px] font-bold" value={tempContent} onChange={(e) => setTempContent(e.target.value)} />
             </div>
             <div className="flex gap-3 pt-4">
               <Button variant="ghost" onClick={() => setEditingComment(null)} className="btn-duo flex-1 h-12 rounded-xl font-black uppercase text-xs">{t.cancel}</Button>

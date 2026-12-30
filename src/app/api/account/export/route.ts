@@ -14,7 +14,7 @@ export const runtime = 'nodejs';
 const Input = z.object({ dataset: z.enum(ACCOUNT_EXPORT_DATASETS), cursor: z.string().max(128).optional() }).strict();
 export async function POST(request: NextRequest) {
   try {
-    const uid = await authenticatedUser(request, { allowUnconsented: true });
+    const uid = await authenticatedUser(request, { allowUnconsented: true, recentAuth: true });
     await enforceRequestBudget(uid, 'account-traffic');
     const { dataset, cursor } = Input.parse(await readLimitedJson(request, 4096));
     if (cursor) requireDocumentId(cursor);

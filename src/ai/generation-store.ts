@@ -17,9 +17,10 @@ import { AI_IO_LIMITS } from './config/limits';
 
 type AttemptOrdinal = 0 | 1 | 2;
 type AttemptRecord = { attempt: AttemptOrdinal; outcome: string; durationMs: number; completedAt: Timestamp };
+type Reservation = { weight: number; windows: number[] };
 type GenerationRecord = {
   ownerUid: string; operation: AiOperation; inputFingerprint: string; validatedInput: unknown; status: AiGenerationState; nextAttempt: 0 | 1 | 2 | 3;
-  inFlight?: { attempt: AttemptOrdinal; leaseId: string; leaseExpiresAt: Timestamp; startedAt: Timestamp };
+  inFlight?: { attempt: AttemptOrdinal; leaseId: string; reservation?: Reservation; leaseExpiresAt: Timestamp; startedAt: Timestamp };
   attempts: AttemptRecord[]; result?: unknown; terminalError?: AppError; retryNotBefore?: Timestamp;
   createdAt: Timestamp; updatedAt: Timestamp; expiresAt: Timestamp;
 };
@@ -47,7 +48,7 @@ function assertGenerationLifetime(record: GenerationRecord) {
 }
 
 function response(id: string, record: GenerationRecord): AiProtocolResponse {
-  return { generationId: id, state: record.status, ...(record.result !== undefined ? { data: record.result } : {}), ...(record.terminalError ? { error: record.terminalError } : {}), ...(record.status === 'running' ? { pollAfterMs: 1_000 } : {}) };
+  return { generationId: id, state: record.status, ...(record.result !== undefined ? { data: record.result } : {}), ...(record.terminalError && ['retryable', 'failed', 'cancelled', 'cancel_requested'].includes(record.status) ? { error: record.terminalError } : {}), ...(record.status === 'running' ? { pollAfterMs: 1_000 } : {}) };
 }
 
 export async function createGeneration(id: string, uid: string, operation: AiOperation, input: unknown) {
@@ -103,8 +104,15 @@ export async function getGeneration(id: string, uid: string): Promise<AiProtocol
     }
     return { value: response(id, record), recovered: undefined };
   });
-  if (settled.recovered) recordAiEvent({ generationId: id, operation: settled.recovered, stage: 'lease_recovered', state: settled.value.state });
+  if (settled.recovered) recordRecovery(id, settled.recovered, settled.value.state);
   return settled.value;
+}
+
+// Emit only for the transaction that committed the state transition.
+function recordRecovery(generationId: string, operation: AiOperation, state: AiGenerationState) {
+  const event = { generationId, operation, state, outcome: 'lease_expired' };
+  recordAiEvent({ ...event, stage: 'lease_recovered' });
+  if (state === 'failed') recordAiEvent({ ...event, stage: 'generation_failed' });
 }
 
 type QuotaRecord = { windowStartMs?: number; used?: number; active?: Array<{ generationId: string; expiresAtMs: number }> };
@@ -121,14 +129,18 @@ async function reserveQuota(transaction: Transaction, uid: string, generationId:
     if (used + weight > limit) throw new ApiError('AI-QUOTA-EXCEEDED', 429, 'AI quota is temporarily exhausted.');
     return { windowStartMs: reset ? nowMs : current.windowStartMs, used: used + weight, active: [...active, { generationId, expiresAtMs: nowMs + ACTIVE_TTL_MS }], expiresAt: Timestamp.fromMillis(nowMs + WINDOW_MS * 2) };
   };
-  transaction.set(userRef, apply(userSnapshot.data() ?? {}, USER_BUDGET, 2));
-  transaction.set(globalRef, apply(globalSnapshot.data() ?? {}, GLOBAL_BUDGET));
+  const user = apply(userSnapshot.data() ?? {}, USER_BUDGET, 2);
+  const global = apply(globalSnapshot.data() ?? {}, GLOBAL_BUDGET);
+  transaction.set(userRef, user);
+  transaction.set(globalRef, global);
+  return { weight, windows: [user.windowStartMs!, global.windowStartMs!] };
 }
 
-export async function claimGeneration(id: string, uid: string): Promise<{ kind: 'claimed'; record: GenerationRecord; attempt: AttemptOrdinal; leaseId: string; cached?: ReturnType<typeof validateOnce.peek> } | { kind: 'response'; value: AiProtocolResponse }> {
+type Claim = { kind: 'claimed'; record: GenerationRecord; attempt: AttemptOrdinal; leaseId: string; cached?: ReturnType<typeof validateOnce.peek> } | { kind: 'response'; value: AiProtocolResponse };
+export async function claimGeneration(id: string, uid: string): Promise<Claim> {
   const db = getAdminDb();
   const ref = db.collection(COLLECTION).doc(id);
-  return runAdmissionTransaction(db, 'ai-claim', async transaction => {
+  const claim = await runAdmissionTransaction(db, 'ai-claim', async (transaction): Promise<Claim & { recovered?: AiOperation }> => {
     await assertWritable(transaction, uid);
     const snapshot = await transaction.get(ref);
     if (!snapshot.exists || snapshot.get('ownerUid') !== uid) throw new ApiError('APP-NOT-FOUND', 404, 'Generation was not found.');
@@ -139,11 +151,14 @@ export async function claimGeneration(id: string, uid: string): Promise<{ kind: 
     if (record.status === 'running' && record.inFlight && record.inFlight.leaseExpiresAt.toMillis() > now.toMillis()) return { kind: 'response', value: response(id, record) };
     if (record.retryNotBefore && record.retryNotBefore.toMillis() > now.toMillis()) return { kind: 'response', value: { ...response(id, record), retryAfterMs: record.retryNotBefore.toMillis() - now.toMillis() } };
     const recoveredAttempt = record.status === 'running' && record.inFlight ? record.inFlight.attempt + 1 : record.nextAttempt;
+    const recoveredAttempts = record.status === 'running' && record.inFlight
+      ? [...record.attempts, { attempt: record.inFlight.attempt, outcome: 'lease_expired', durationMs: Math.max(0, now.toMillis() - record.inFlight.startedAt.toMillis()), completedAt: now }]
+      : record.attempts;
     if (recoveredAttempt >= 3) {
       const terminalError = createAppError('AI-FALLBACK-EXHAUSTED', 'The AI service could not complete this request.');
       await releaseQuota(transaction, uid, [id]);
-      transaction.update(ref, { status: 'failed', terminalError, nextAttempt: 3, updatedAt: now, inFlight: FieldValue.delete(), validatedInput: FieldValue.delete() });
-      return { kind: 'response', value: { generationId: id, state: 'failed', error: terminalError } };
+      transaction.update(ref, { status: 'failed', terminalError, attempts: recoveredAttempts, nextAttempt: 3, updatedAt: now, inFlight: FieldValue.delete(), validatedInput: FieldValue.delete() });
+      return { kind: 'response', recovered: record.operation, value: { generationId: id, state: 'failed', error: terminalError } };
     }
     let cached: ReturnType<typeof validateOnce.peek>;
     if (!providerAvailability.available()) {
@@ -153,25 +168,28 @@ export async function claimGeneration(id: string, uid: string): Promise<{ kind: 
       if (!cached) throw new ApiError('AI-PROVIDER-UNAVAILABLE', 503, 'The AI service is temporarily unavailable.');
     }
     const definition = getAiOperationDefinition(record.operation);
-    await reserveQuota(transaction, uid, id, definition.costWeight, now.toMillis());
+    const reservation = await reserveQuota(transaction, uid, id, definition.costWeight, now.toMillis());
     const attempt = recoveredAttempt as AttemptOrdinal;
     const leaseId = randomUUID();
-    const recoveredAttempts = record.status === 'running' && record.inFlight
-      ? [...record.attempts, { attempt: record.inFlight.attempt, outcome: 'lease_expired', durationMs: Math.max(0, now.toMillis() - record.inFlight.startedAt.toMillis()), completedAt: now }]
-      : record.attempts;
-    transaction.update(ref, { status: 'running', nextAttempt: attempt, attempts: recoveredAttempts, inFlight: { attempt, leaseId, leaseExpiresAt: Timestamp.fromMillis(now.toMillis() + LEASE_MS), startedAt: now }, updatedAt: now, retryNotBefore: FieldValue.delete() });
+    transaction.update(ref, { status: 'running', nextAttempt: attempt, attempts: recoveredAttempts, inFlight: { attempt, leaseId, reservation, leaseExpiresAt: Timestamp.fromMillis(now.toMillis() + LEASE_MS), startedAt: now }, updatedAt: now, retryNotBefore: FieldValue.delete() });
     return { kind: 'claimed', record, attempt, leaseId, cached };
   });
+  if (claim.kind === 'response' && claim.recovered) recordRecovery(id, claim.recovered, claim.value.state);
+  return claim;
 }
 
-async function releaseQuota(transaction: Transaction, uid: string, generationIds: readonly string[]) {
+async function releaseQuota(transaction: Transaction, uid: string, generationIds: readonly string[], refund?: Reservation) {
   const db = getAdminDb();
   const refs = [db.collection('_aiQuota').doc(`user_${uid}`), db.collection('_aiQuota').doc('global')];
   const snapshots = await Promise.all(refs.map(ref => transaction.get(ref)));
   snapshots.forEach((snapshot, index) => {
-    const active = (snapshot.data() as QuotaRecord | undefined)?.active ?? [];
+    const quota = snapshot.data() as QuotaRecord | undefined;
+    const active = quota?.active ?? [];
     const remaining = active.filter(item => !generationIds.includes(item.generationId));
-    if (remaining.length !== active.length) transaction.update(refs[index], { active: remaining });
+    if (remaining.length === active.length) return;
+    // Each window rolls independently. The caller already verified owner, lease and ordinal.
+    const credit = refund && quota?.windowStartMs === refund.windows[index] && (quota?.used ?? 0) >= refund.weight;
+    transaction.update(refs[index], { active: remaining, ...(credit ? { used: FieldValue.increment(-refund.weight) } : {}) });
   });
 }
 
@@ -199,7 +217,8 @@ export async function finalizeGeneration(id: string, uid: string, leaseId: strin
       throw new ApiError('AI-LEASE-CONFLICT', 409, 'Refresh the generation status before retrying.');
     }
     await assertWritable(transaction, uid);
-    await releaseQuota(transaction, uid, [id]);
+    const refund = 'failure' in outcome && outcome.failure.blockedBeforeDispatch ? record.inFlight.reservation : undefined;
+    await releaseQuota(transaction, uid, [id], refund);
     const attempts = [...record.attempts, { attempt, outcome: 'data' in outcome ? 'succeeded' : outcome.failure.code, durationMs, completedAt: now }];
     if (record.status === 'cancel_requested' || record.status === 'cancelled') {
       const terminalError = createAppError('AI-CANCELLED', 'The AI request was cancelled.');
@@ -218,8 +237,8 @@ export async function finalizeGeneration(id: string, uid: string, leaseId: strin
         transaction.update(ref, { status: 'failed', terminalError, attempts, updatedAt: now, inFlight: FieldValue.delete(), result: FieldValue.delete(), validatedInput: FieldValue.delete() });
         return { generationId: id, state: 'failed', error: terminalError };
       }
-      transaction.update(ref, { status: 'succeeded', result: wireData, attempts, updatedAt: now, inFlight: FieldValue.delete(), validatedInput: FieldValue.delete() });
-      return { generationId: id, state: 'succeeded', data: outcome.data };
+      transaction.update(ref, { status: 'succeeded', result: wireData, terminalError: FieldValue.delete(), retryNotBefore: FieldValue.delete(), attempts, updatedAt: now, inFlight: FieldValue.delete(), validatedInput: FieldValue.delete() });
+      return { generationId: id, state: 'succeeded', data: wireData };
     }
     const error = safeError(outcome.failure);
     if (outcome.decision === 'cancelled') {

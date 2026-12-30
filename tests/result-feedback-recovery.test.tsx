@@ -58,3 +58,14 @@ it('keeps one analysis in flight when the save callback changes for the same res
   await waitFor(() => expect(latest).toHaveBeenCalledWith(feedback));
   expect(first).not.toHaveBeenCalled();
 });
+
+it('waits for explicit retry after the personal quiz already tried analysis', async () => {
+  mocks.feedback.mockResolvedValueOnce({ ok: true, data: { ...analysis, topicEn: 'Math', topicVi: 'Toán' } });
+  const recover = vi.fn().mockResolvedValue(true);
+  render(<ResultView t={translations.en} lang="en" results={{ ...history, analysis: undefined }} analysisAttempted
+    onRecoverAnalysis={recover} onRetakeNew={() => undefined} onRetakeSame={() => undefined} onViewDashboard={() => undefined} />);
+  expect(mocks.feedback).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: uiMessage('en', 'resultview.retry') }));
+  await waitFor(() => expect(recover).toHaveBeenCalledOnce());
+  expect(mocks.feedback).toHaveBeenCalledOnce();
+});

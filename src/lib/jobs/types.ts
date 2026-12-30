@@ -31,6 +31,12 @@ export type JobView = {
   id: string; kind: JobKind; status: JobStatus; processed: number; parts: number;
   expiresAtMs: number; errorCode?: string;
 };
+
+// The v1 manifest, download URL and file names all use the same zero-based index.
+export function exportFilename(index: number) {
+  return 'shark-account-' + index + '.json';
+}
+
 export function processingExpired(job: Pick<JobRecord, 'kind' | 'expiresAtMs'>, now: number) {
   return job.kind !== 'deletion' && job.expiresAtMs <= now;
 }

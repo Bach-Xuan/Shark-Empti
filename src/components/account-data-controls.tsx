@@ -8,32 +8,73 @@ import { z } from 'zod';
 import { useUser } from '@/firebase';
 import { communityRequest } from '@/lib/forum-client';
 import { jobMessages } from '@/lib/i18n/jobs';
-import type { JobView } from '@/lib/jobs/types';
+import { exportFilename, type JobView } from '@/lib/jobs/types';
 import { nextAccountPollDelay, startAccountPolling } from '@/lib/account-polling';
 import { accountJobViewSchema, readAccountStatus } from '@/lib/account-status-client';
 import type { Language } from '@/lib/types';
 
 const View = accountJobViewSchema;
+type ListedJob = JobView & { unavailable?: boolean };
+
+function canDownload(job: ListedJob) {
+  return job.kind === 'export' && job.status === 'ready' && !job.unavailable;
+}
+
+function partLabel(job: JobView, index: number, copy: typeof jobMessages[Language]) {
+  return index === job.parts - 1 ? copy.manifest : copy.part + ' ' + index;
+}
+
 export function AccountDataControls({ lang }: { lang: Language }) {
   const { user } = useUser();
   const copy = jobMessages[lang];
-  const [jobs, setJobs] = useState<JobView[]>([]), [enabled, setEnabled] = useState<boolean | null>(null);
+  const [jobs, setJobs] = useState<ListedJob[]>([]), [enabled, setEnabled] = useState<boolean | null>(null);
+  const clockOffset = useRef(0);
   const [receipt, setReceipt] = useState<DeletionReceipt | null>(null);
   const [error, setError] = useState(false), [busy, setBusy] = useState(false), [checked, setChecked] = useState(false), [revision, setRevision] = useState(0);
   const [pollError, setPollError] = useState<'retrying' | 'stopped' | null>(null), [receiptOnly, setReceiptOnly] = useState(false);
   const ids = useRef<Partial<Record<'export' | 'deletion', string>>>({});
   const alive = useRef(true);
+  const [resume, setResume] = useState<{ uid: string; id: string; part: number } | null>(null);
   const downloadController = useRef<AbortController | null>(null);
   useEffect(() => { alive.current = true; return () => { alive.current = false; downloadController.current?.abort(); }; }, []);
   useEffect(() => {
     if (!user) return;
     return startAccountPolling({
       read: signal => readAccountStatus(user, receipt, signal),
-      onValue: result => { setJobs(result.jobs); setEnabled(result.enabled); setReceiptOnly(result.receiptOnly); setPollError(null); },
+      onValue: result => {
+        clockOffset.current = 'serverTimeMs' in result && result.serverTimeMs ? result.serverTimeMs - Date.now() : 0;
+        setJobs(result.jobs); setEnabled(result.enabled); setReceiptOnly(result.receiptOnly); setPollError(null);
+      },
       onError: (_cause, willRetry) => setPollError(willRetry ? 'retrying' : 'stopped'),
       nextDelay: result => nextAccountPollDelay(result.jobs),
     });
   }, [user, revision, receipt]);
+
+  // Ready exports stop polling. Keep one local deadline and catch up after a sleeping tab resumes.
+  useEffect(() => {
+    const deadlines = jobs.filter(canDownload).map(job => job.expiresAtMs);
+    if (!deadlines.length) return;
+    const next = Math.min(...deadlines);
+    let timer: ReturnType<typeof setTimeout>;
+    const check = () => {
+      clearTimeout(timer);
+      const now = Date.now() + clockOffset.current;
+      if (now < next) {
+        timer = setTimeout(check, Math.min(next - now, 2_147_483_647));
+        return;
+      }
+      setJobs(current => current.map(job =>
+        canDownload(job) && job.expiresAtMs <= now ? { ...job, unavailable: true } : job));
+    };
+    check();
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('pageshow', check);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('pageshow', check);
+    };
+  }, [jobs]);
   const create = async (kind: 'export' | 'deletion') => {
     if (!user || busy || (kind === 'deletion' && !checked)) return;
     setBusy(true); setError(false);
@@ -52,24 +93,54 @@ export function AccountDataControls({ lang }: { lang: Language }) {
     } catch { if (alive.current) setError(true); }
     finally { if (alive.current) setBusy(false); }
   };
-  const download = async (id: string, part: number) => {
-    if (!user || busy) return;
-    setBusy(true);
+  const download = async (job: ListedJob, part: number, reauthenticate = false) => {
+    if (!user || busy || !canDownload(job) || part < 0 || part >= job.parts) return;
+    const { id } = job;
+    const unavailable = () => {
+      setResume(null);
+      setJobs(current => current.map(row => row.id === id ? { ...row, unavailable: true } : row));
+    };
+    const expired = () => Date.now() + clockOffset.current >= job.expiresAtMs;
+    if (expired()) return unavailable();
+    setBusy(true); setError(false);
     const controller = new AbortController(); downloadController.current = controller;
-    const timer = setTimeout(() => controller.abort(), 30_000);
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const token = await Promise.race([user.getIdToken(), new Promise<never>((_, reject) => controller.signal.addEventListener('abort', () => reject(Error('Download deadline')), { once: true }))]);
+      // Start the popup from a fresh user gesture, before any asynchronous work.
+      if (reauthenticate) await reauthenticateWithPopup(user, new GoogleAuthProvider());
+      if (controller.signal.aborted) return;
+      if (expired()) return unavailable();
+      timer = setTimeout(() => controller.abort(), 30_000);
+      const token = await Promise.race([user.getIdToken(reauthenticate), new Promise<never>((_, reject) => controller.signal.addEventListener('abort', () => reject(Error('Download deadline')), { once: true }))]);
+      if (controller.signal.aborted) return;
+      if (expired()) return unavailable();
       const response = await fetch('/api/account/jobs/' + id + '?part=' + part, { headers: { Authorization: 'Bearer ' + token }, signal: controller.signal });
+      if (controller.signal.aborted) return;
+      if (response.status === 404) return unavailable();
+      if (response.status === 401 && (await response.json()).code === 'AUTH-REAUTHENTICATE') {
+        if (!controller.signal.aborted) setResume({ uid: user.uid, id, part });
+        return;
+      }
       if (!response.ok) throw Error('Download failed');
-      const url = URL.createObjectURL(await response.blob()), anchor = document.createElement('a');
-      anchor.href = url; anchor.download = 'shark-account-' + part + '.json'; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const blob = await response.blob();
+      if (controller.signal.aborted) return;
+      setResume(null);
+      const url = URL.createObjectURL(blob), anchor = document.createElement('a');
+      anchor.href = url; anchor.download = exportFilename(part); anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch { if (alive.current) setError(true); }
-    finally { clearTimeout(timer); if (alive.current) setBusy(false); }
+    finally { clearTimeout(timer); downloadController.current = null; if (alive.current) setBusy(false); }
   };
+  const resumable = resume && resume.uid === user?.uid
+    ? jobs.find(job => job.id === resume.id && canDownload(job) && resume.part < job.parts) : undefined;
   return <section className="service-surface space-y-4" aria-busy={busy}>
     <h2 className="service-heading text-xl">{copy.title}</h2>
     <p className="text-sm leading-relaxed">{copy.description}</p>
     <p className="text-sm text-muted-foreground">{copy.reauth}</p>
+    {resume && resumable && (
+      <button type="button" className="service-link border-2" disabled={busy} onClick={() => void download(resumable, resume.part, true)}>
+        {copy.resumeDownload} ({partLabel(resumable, resume.part, copy)})
+      </button>
+    )}
     {enabled === null && !error && !pollError && <p className="text-sm" role="status">{copy.loading}</p>}
     {enabled === false && !receiptOnly && <p className="text-sm" role="status">{copy.unavailable}</p>}
     {receiptOnly && <p className="text-sm" role="status">{copy.receiptOnly}</p>}
@@ -85,11 +156,19 @@ export function AccountDataControls({ lang }: { lang: Language }) {
       <button className="btn-duo min-h-11 rounded-2xl border-2 border-destructive px-4 font-bold text-destructive disabled:opacity-60" disabled={busy || !enabled || !checked} onClick={() => void create('deletion')}>{copy.deletion}</button>
     </div>
     <ul className="space-y-3" aria-live="polite">{jobs.map(job => <li className="rounded-2xl border-2 p-4 text-sm" key={job.id}>
-      <p className="font-bold">{job.kind === 'export' ? copy.export : copy.deletion}: {copy.status[job.status]}</p>
+      <p className="font-bold">{job.kind === 'export' ? copy.export : copy.deletion}: {job.unavailable ? copy.downloadExpired : copy.status[job.status]}</p>
       {job.kind === 'deletion' && job.status === 'failed' && <p>{enabled && !receiptOnly ? copy.resumeDeletion : copy.receiptRecovery}</p>}
       {job.kind === 'export' && job.status === 'failed' && job.errorCode !== 'ACCOUNT-JOB-EXPIRED' && <p>{copy.exportRecovery}</p>}
       {job.errorCode === 'ACCOUNT-JOB-EXPIRED' && <p>{copy.processingExpired}</p>}
-      {job.status === 'ready' && <div className="mt-3 flex flex-wrap gap-2">{Array.from({ length: job.parts }, (_, part) => <button key={part} className="service-link border-2" disabled={busy} onClick={() => void download(job.id, part)}>{part === job.parts - 1 ? copy.manifest : copy.part + ' ' + (part + 1)}</button>)}</div>}
+      {canDownload(job) && <>
+        {job.parts > 1 && <p>{copy.partOrder}</p>}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {Array.from({ length: job.parts }, (_, part) => (
+            <button key={part} className="service-link border-2" disabled={busy} title={exportFilename(part)}
+              onClick={() => void download(job, part)}>{partLabel(job, part, copy)}</button>
+          ))}
+        </div>
+      </>}
     </li>)}</ul>
     <p className="text-sm">{copy.receiptInfo} <Link className="service-link" href="/account/status">{copy.receipt}</Link></p>
     {receipt && <button className="service-link border-2" onClick={() => {
