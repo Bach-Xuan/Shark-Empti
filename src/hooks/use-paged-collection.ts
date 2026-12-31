@@ -37,6 +37,7 @@ export function usePagedCollection<T>(source: Query<DocumentData> | null, read: 
  const reader = useRef(read);
  useEffect(() => { reader.current = read; }, [read]);
  const currentSource = useRef(source);
+ const stopListening = useRef<(() => void) | null>(null);
  const epoch = useRef(0), busy = useRef(false);
  const seenIds = useRef(new Set<string>());
  const cursor = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
@@ -51,6 +52,21 @@ export function usePagedCollection<T>(source: Query<DocumentData> | null, read: 
   const problem = new FirestorePermissionError({ path: 'paged-collection', operation: 'list' }, cause);
   errorEmitter.emit('permission-error', problem);
   return problem;
+ }, []);
+ // A terminal error invalidates both the head and every outstanding continuation.
+ const failChain = useCallback((problem: FirestorePermissionError) => {
+  epoch.current++;
+  stopListening.current?.();
+  stopListening.current = null;
+  cursor.current = null;
+  seenIds.current.clear();
+  busy.current = false;
+  setPageError(null);
+  setError(problem);
+  setItems([]);
+  setHasMore(false);
+  setLoading(false);
+  setInvalidRecords(0);
  }, []);
  const decode = useCallback((docs: QueryDocumentSnapshot<DocumentData>[]) => docs.flatMap(doc => {
   try {
@@ -97,9 +113,20 @@ export function usePagedCollection<T>(source: Query<DocumentData> | null, read: 
    setInvalidRecords(invalid);
    setHasMore(snapshot.size === PAGE_SIZE);
    setLoading(false);
-  }, cause => { clearTimeout(timer); if (generation === epoch.current) { setPageError(null); setError(report(cause)); setItems([]); setHasMore(false); cursor.current = null; setLoading(false); setInvalidRecords(0); } });
-  return () => { clearTimeout(timer); lifecycle.current++; unsubscribe(); };
- }, [source, order, decode, report, retryEpoch, sessionRevision]);
+  }, cause => {
+   clearTimeout(timer);
+   if (generation === lifecycle.current) failChain(report(cause));
+  });
+  const listener = stopListening;
+  if (generation === lifecycle.current) listener.current = unsubscribe;
+  else unsubscribe();
+  return () => {
+   clearTimeout(timer);
+   lifecycle.current++;
+   listener.current?.();
+   listener.current = null;
+  };
+ }, [source, order, decode, report, failChain, retryEpoch, sessionRevision]);
  const retry = useCallback(() => setRetryEpoch(value => value + 1), []);
  const loadMore = useCallback(async () => {
   if (!source || currentSource.current !== source || !cursor.current || busy.current || !hasMore) return;
@@ -125,17 +152,11 @@ export function usePagedCollection<T>(source: Query<DocumentData> | null, read: 
    if (problem.code === 'FIRESTORE-TIMEOUT' || problem.code === 'FIRESTORE-UNAVAILABLE') {
     setPageError(problem);
    } else {
-    // Access failures and invalid queries invalidate the entire page chain.
-    cursor.current = null;
-    seen.clear();
-    setError(problem);
-    setItems([]);
-    setHasMore(false);
-    setInvalidRecords(0);
+    failChain(problem);
    }
   }
   finally { if (generation === epoch.current && seen === seenIds.current) { busy.current = false; setLoading(false); } }
- }, [source, hasMore, decode, report]);
+ }, [source, hasMore, decode, report, failChain]);
  // A newly enabled reader must not briefly expose the previous query's empty state or rows.
  if (activeSource !== source) return { items: [], loading: Boolean(source), hasMore: false, loadMore, error: null, retry, invalidRecords: 0 };
  return { items, loading, hasMore, loadMore, error, pageError, retry, invalidRecords };

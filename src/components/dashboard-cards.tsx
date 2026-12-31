@@ -196,7 +196,9 @@ export function DashboardInsightList({ title, icon, data, type, t, onCopy, isCop
                             aria-checked={isDone}
                             aria-label={r.text}
                             onKeyDown={event => {
-                              if (event.key === ' ') { event.preventDefault(); toggleCheck?.(group.topicId, r.id); }
+                              if (event.key !== ' ') return;
+                              event.preventDefault();
+                              if (!event.repeat) toggleCheck?.(group.topicId, r.id);
                             }}
                             className={cn(
                               "p-3 md:p-10 bg-card rounded-xl md:rounded-[2.5rem] border-2 md:border-[4px] flex gap-3 md:gap-8 animate-in zoom-in-95 duration-300 hover:shadow-lg transition-all group/item hover:-translate-y-1 relative cursor-pointer",

@@ -1,7 +1,9 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import DashboardView from '@/components/dashboard-view';
+import { DashboardCharts } from '@/components/dashboard-charts';
+import { learningNotices } from '@/lib/i18n/learning-notices';
 import { uiMessage } from '@/lib/i18n';
 import { translations } from '@/lib/translations';
 import { readRoadmapChecks } from '@/lib/roadmap-storage';
@@ -9,8 +11,9 @@ import { calculateDashboardStats } from '@/lib/stats-utils';
 import { history } from './fixtures/quiz';
 
 vi.mock('@/firebase', () => ({ useUser: () => ({ user: { uid: 'learner' } }) }));
-vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
-vi.mock('@/hooks/use-toast', () => ({ toast: vi.fn() }));
+const mocks = vi.hoisted(() => ({ mobile: vi.fn(() => false), toast: vi.fn() }));
+vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: mocks.mobile }));
+vi.mock('@/hooks/use-toast', () => ({ toast: mocks.toast }));
 vi.mock('@/components/feature-help', () => ({ default: () => null }));
 vi.mock('@/components/latex-toolbar', () => ({ LatexQuickToolbar: () => null }));
 vi.mock('@/components/ui-text', () => ({ UiText: () => null }));
@@ -19,7 +22,30 @@ vi.mock('recharts', () => {
   return Object.fromEntries(['Bar', 'BarChart', 'CartesianGrid', 'PolarAngleAxis', 'PolarGrid', 'PolarRadiusAxis', 'Radar', 'RadarChart', 'Tooltip', 'ResponsiveContainer', 'XAxis', 'YAxis'].map(name => [name, Empty]));
 });
 beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }));
-afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); localStorage.clear(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
+it('skips unrelated chart renders but responds to language and data changes', () => {
+  const stats = calculateDashboardStats([history], translations.en, 'en');
+  const view = render(<DashboardCharts dashboardStats={stats} t={translations.en} lang="en" />);
+  const initial = mocks.mobile.mock.calls.length;
+  expect(initial).toBeGreaterThan(0);
+  view.rerender(<DashboardCharts dashboardStats={stats} t={translations.en} lang="en" />);
+  expect(mocks.mobile).toHaveBeenCalledTimes(initial);
+  view.rerender(<DashboardCharts dashboardStats={stats} t={translations.vi} lang="vi" />);
+  expect(screen.getByText(translations.vi.learningSkillsChart)).toBeTruthy();
+  const translated = mocks.mobile.mock.calls.length;
+  view.rerender(<DashboardCharts dashboardStats={null} t={translations.vi} lang="vi" />);
+  expect(mocks.mobile.mock.calls.length).toBeGreaterThan(translated);
+});
+it.each(['vi', 'en'] as const)('reports a failed %s toggle without overwriting unreadable data', async lang => {
+  const key = 'shark_roadmap_checks:v2:learner';
+  localStorage.setItem(key, '{"invalid":"legacy"}');
+  render(<DashboardView history={[history]} t={translations[lang]} lang={lang} personalNotes="" notesRevision={0} notesReady onNotesChange={async () => true} />);
+  const card = screen.getByRole('checkbox', { name: lang === 'vi' ? 'Luyện tập' : 'Practice' });
+  await userEvent.setup().click(card);
+  expect(card.getAttribute('aria-checked')).toBe('false');
+  expect(localStorage.getItem(key)).toBe('{"invalid":"legacy"}');
+  expect(mocks.toast).toHaveBeenCalledWith({ variant: 'destructive', title: learningNotices[lang].roadmapSaveFailed });
+});
 it('keeps the same attempt expanded when a fresh snapshot prepends another result', async () => {
   const original = { ...history, id: 'first' };
   const latest = { ...history, id: 'second', date: history.date + 1, config: { ...history.config, topic: 'Geometry' } };
@@ -61,6 +87,7 @@ it('shares stable progress across dashboard, expanded roadmap, locale changes an
   const user = userEvent.setup();
   const card = screen.getByRole('checkbox', { name: 'Practice' });
   await user.click(card);
+  fireEvent.keyDown(card, { key: ' ', repeat: true });
   expect(card.getAttribute('aria-checked')).toBe('true');
   await user.click(screen.getByRole('button', { name: translations.en.expandView }));
   const dialog = screen.getByRole('dialog');

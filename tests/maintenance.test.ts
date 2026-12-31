@@ -6,10 +6,49 @@ import { execFileSync } from 'node:child_process';
 import { afterEach, expect, it } from 'vitest';
 import { cleanGenerated } from '../scripts/clean.mjs';
 import ts from 'typescript';
+import { AI_OPERATIONS } from '@/ai/protocol';
+import { serverInterfaces } from '../docs/backend.json';
 import { architectureGraph } from '../scripts/lib/architecture.mjs';
 import { validateWorkflow } from '../scripts/pr-validation.mjs';
 import { readPerformanceBuild, requireMatchingDependencies } from '../scripts/lib/performance-build.mjs';
 import { DEMO_ENV, verificationBuildId, requireDemoBuild, requireLocalEmulators } from '../scripts/lib/demo-build.mjs';
+
+it('keeps published API methods and AI operations in sync with their implementations', () => {
+  const documented = Object.values(serverInterfaces).flatMap(entry => {
+    if ('paths' in entry) return entry.paths;
+    if ('path' in entry) {
+      const verbs = 'methods' in entry ? entry.methods : [entry.method];
+      return verbs.map(verb => verb + ' ' + entry.path.split('?')[0]);
+    }
+    return 'methods' in entry ? entry.methods : [];
+  });
+  const handlers: string[] = [];
+  const root = 'src/app/api';
+  for (const file of fs.readdirSync(root, { recursive: true, encoding: 'utf8' })) {
+    if (path.basename(file) !== 'route.ts') continue;
+    const route = '/api/' + path.dirname(file).split(path.sep).join('/').replace(/\[(\w+)\]/g, '{$1}');
+    const source = ts.createSourceFile(file, fs.readFileSync(path.join(root, file), 'utf8'), ts.ScriptTarget.Latest);
+    const record = (name: string) => {
+      if (!/^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$/.test(name)) return;
+      // Only History supports PATCH at the shared learning route.
+      const endpoint = name === 'PATCH' ? route.replace('/learning/{kind}/', '/learning/history/') : route;
+      handlers.push(name + ' ' + endpoint);
+    };
+    for (const statement of source.statements) {
+      if (ts.isExportDeclaration(statement) && statement.exportClause && ts.isNamedExports(statement.exportClause)) {
+        statement.exportClause.elements.forEach(element => record(element.name.text));
+      }
+      if (!ts.canHaveModifiers(statement) || !ts.getModifiers(statement)?.some(m => m.kind === ts.SyntaxKind.ExportKeyword)) continue;
+      if (ts.isFunctionDeclaration(statement) && statement.name) record(statement.name.text);
+      if (ts.isVariableStatement(statement)) {
+        for (const binding of statement.declarationList.declarations) if (ts.isIdentifier(binding.name)) record(binding.name.text);
+      }
+    }
+  }
+  // The collection GET explicitly returns 405, verified by ai-generation-route.test.ts.
+  expect(handlers.sort()).toEqual([...documented, 'GET /api/ai/generations'].sort());
+  expect([...serverInterfaces.aiGenerationProtocol.operations].sort()).toEqual([...AI_OPERATIONS].sort());
+});
 
 it('requires the complete CI matrix even for documentation-only changes', () => {
   const workflow = fs.readFileSync('.github/workflows/ci.yml', 'utf8');

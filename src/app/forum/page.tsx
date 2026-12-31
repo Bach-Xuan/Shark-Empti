@@ -72,7 +72,8 @@ export default function ForumPage() {
   const { items: posts, loading } = page;
   const targets = useMemo(() => posts.map(post => ({ postId: post.id })), [posts]);
   const reactions = useForumReactions(db, user?.uid, targets);
-  const deletionSource = useMemo(() => db && user ? query(collection(db, '_forumDeletions'), where('authorId', '==', user.uid), where('status', '==', 'pending')) : null, [db, user]);
+  const ownerUid = user?.uid;
+  const deletionSource = useMemo(() => db && ownerUid ? query(collection(db, '_forumDeletions'), where('authorId', '==', ownerUid), where('status', '==', 'pending')) : null, [db, ownerUid]);
   const deletions = usePagedCollection(deletionSource, (id, data) => data.authorId === user?.uid && data.status === 'pending' ? id : null);
   const resumeDeletion = async (id: string) => {
     if (!user) return;

@@ -2,7 +2,7 @@
 import dynamic from 'next/dynamic';
 import { useProfileBio } from '@/hooks/use-profile-bio';
 import { useLanguageState, useThemeState } from '@/components/app-preferences';
-import { copyTextToClipboard } from '@/lib/clipboard';
+import { useCopyFeedback } from '@/hooks/use-copy-feedback';
 import { formatStoredDate } from '@/lib/date-format';
 import { showUnexpectedErrorToast } from '@/lib/error-toast';
 import { uiMessage } from '@/lib/i18n';
@@ -49,7 +49,7 @@ export default function ProfilePage() {
   const [theme, setTheme] = useThemeState();
   const biography = useProfileBio(user?.uid, profile?.bio ?? '');
   const { bio, isSaving } = biography;
-  const [isCopied, setIsCopied] = useState(false);
+  const { activeCopiedId, copy } = useCopyFeedback();
   const [reportRequest, setReportRequest] = useState<{ uid: string; count: number } | null>(null);
   const t: TranslationSet = translations[lang];
   // Search States
@@ -131,16 +131,16 @@ if (!authLoading && !user) {
 
   const copyToClipboard = async () => {
     if (user?.uid) {
-      if (!await copyTextToClipboard(user.uid)) {
+      const outcome = await copy('uid', user.uid);
+      if (outcome === 'stale') return;
+      if (outcome === 'failed') {
         toast({ variant: 'destructive', title: uiMessage(lang, 'quicknotes.could_not_copy_please_try_again') });
         return;
       }
-      setIsCopied(true);
       toast({
         title: uiMessage(lang, "profile.copied"),
         description: uiMessage(lang, "profile.uid_has_been_saved_to_clipboard"),
       });
-      setTimeout(() => setIsCopied(false), 2000);
     }
   };
 
@@ -236,7 +236,7 @@ if (!authLoading && !user) {
                     className="h-8 w-8 rounded-xl hover:bg-muted text-primary transition-all active:scale-90"
                     aria-label={t.copyUid} title={t.copyUid}
                   >
-                    {isCopied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                    {activeCopiedId === 'uid' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                   </Button>
                 </div>
               </div>
@@ -296,7 +296,9 @@ if (!authLoading && !user) {
                 value={searchUid}
                 onChange={(e) => setSearchUid(e.target.value)}
                 className="h-14 rounded-2xl border-4 border-border bg-muted/20 font-bold px-6 focus:ring-8 focus:ring-primary/10 focus:border-primary transition-all shadow-inner text-base flex-1"
-                onKeyDown={(e) => e.key === 'Enter' && handleSearchUser()}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' && !event.repeat && !event.nativeEvent.isComposing) void handleSearchUser();
+                }}
               />
               <Button
                 onClick={handleSearchUser}

@@ -69,6 +69,9 @@ it('distinguishes listener failure from empty data and resubscribes with an expl
  act(() => mocks.errors[0]({ code: 'unavailable' }));
  expect(result.current.items).toEqual([]);
  expect(result.current.error?.code).toBe('FIRESTORE-UNAVAILABLE');
+ act(() => mocks.callbacks[0](page(5, 1)));
+ expect(result.current.items).toEqual([]);
+ expect(result.current.error?.code).toBe('FIRESTORE-UNAVAILABLE');
  act(() => result.current.retry());
  expect(mocks.unsubscribe).toHaveBeenCalled();
  act(() => mocks.callbacks[1](page(1, 1)));
@@ -186,6 +189,15 @@ it('retains a retriable tail across head edits and drops everything on denial', 
  expect(result.current.items).toEqual([]);
  expect(result.current.error?.code).toBe('FIRESTORE-PERMISSION-DENIED');
  expect(result.current.hasMore).toBe(false);
+ act(() => mocks.callbacks[0](ordered(99)));
+ expect(result.current.items).toEqual([]);
+ expect(result.current.error?.code).toBe('FIRESTORE-PERMISSION-DENIED');
+ expect(mocks.unsubscribe).toHaveBeenCalledOnce();
+ act(() => result.current.retry());
+ act(() => mocks.callbacks[1](ordered(7)));
+ expect(result.current.error).toBeNull();
+ expect(result.current.items).toHaveLength(PAGE_SIZE);
+ expect(mocks.unsubscribe).toHaveBeenCalledOnce();
 });
 
 it('rejects an old load callback even after the next owner receives a full first page', async () => {

@@ -12,6 +12,7 @@ it.each([
   ['https://firestore.googleapis.com/v1/projects/real', 'POST', 'fetch'],
   ['https://identitytoolkit.googleapis.com/v1/accounts:signUp', 'POST', 'fetch'],
   ['https://openrouter.ai/api/v1/chat/completions', 'POST', 'fetch'],
+  ['https://lh3.googleusercontent.com/a/shark-forum-fixture=s64-c', 'GET', 'image'],
   ['http://127.0.0.1:3000/unrelated-service', 'POST', 'fetch'],
   ['https://apis.google.com/js/api.js', 'POST', 'script'],
   ['https://apis.google.com/js/api.js', 'GET', 'fetch'],

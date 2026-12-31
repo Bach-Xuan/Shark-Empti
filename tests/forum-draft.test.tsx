@@ -1,4 +1,5 @@
 import ForumPage from '@/app/forum/page';
+import { onSnapshot } from 'firebase/firestore';
 import { uiMessage } from '@/lib/i18n';
 import { translations } from '@/lib/translations';
 import { act,cleanup,fireEvent,render,screen,waitFor } from '@testing-library/react';
@@ -18,11 +19,21 @@ vi.mock('@/firebase/error-emitter', () => ({ errorEmitter: { emit: mocks.emit } 
 vi.mock('@/hooks/use-toast', () => ({ toast: mocks.toast }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('firebase/firestore', () => ({
-  limit: vi.fn(), where: vi.fn(), collection: () => 'posts', query: () => 'posts', orderBy: vi.fn(), serverTimestamp: () => 1, addDoc: mocks.write,
-  onSnapshot: (_ref: unknown, _options: unknown, callback: (snapshot: unknown) => void) => { callback({ docs: [], size: 0 }); return vi.fn(); },
+  limit: vi.fn(), where: vi.fn(), collection: () => 'posts', query: () => ({}), orderBy: vi.fn(), serverTimestamp: () => 1, addDoc: mocks.write,
+  onSnapshot: vi.fn((_ref: unknown, _options: unknown, callback: (snapshot: unknown) => void) => { callback({ docs: [], size: 0 }); return vi.fn(); }),
 }));
 beforeEach(() => { vi.clearAllMocks(); mocks.user = { uid: 'author' }; mocks.loading = false; });
 afterEach(cleanup);
+it('keeps the pending deletion listener for the same UID and replaces it for a new owner', () => {
+  const page = render(<ForumPage />);
+  expect(onSnapshot).toHaveBeenCalledTimes(2);
+  mocks.user = { uid: 'author' };
+  page.rerender(<ForumPage />);
+  expect(onSnapshot).toHaveBeenCalledTimes(2);
+  mocks.user = { uid: 'another' };
+  page.rerender(<ForumPage />);
+  expect(onSnapshot).toHaveBeenCalledTimes(3);
+});
 function createDraft() {
   render(<ForumPage />);
   fireEvent.click(screen.getByRole('button', { name: translations.en.createPost }));

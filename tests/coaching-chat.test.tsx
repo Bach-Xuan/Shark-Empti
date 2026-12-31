@@ -9,6 +9,19 @@ vi.mock('@/ai/client-flows', () => ({ aiCoachingChatbotForQuizReview: coach }));
 vi.mock('@/lib/error-toast', () => ({ showErrorToast: vi.fn() }));
 afterEach(() => { cleanup(); localStorage.clear(); coach.mockReset(); });
 
+it('keeps IME confirmation and key repeats local until a deliberate Enter', async () => {
+  coach.mockResolvedValue({ ok: true, data: { aiResponse: 'A reply' } });
+  render(<AiChatbot sessionId="composing" results={history} trigger={null} lang="vi" t={translations.vi} />);
+  const box = screen.getByRole('textbox');
+  fireEvent.change(box, { target: { value: 'Giải thích' } });
+  fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
+  fireEvent.keyDown(box, { key: 'Enter', repeat: true });
+  expect(coach).not.toHaveBeenCalled();
+  expect((box as HTMLInputElement).value).toBe('Giải thích');
+  await act(async () => { fireEvent.keyDown(box, { key: 'Enter' }); });
+  expect(coach).toHaveBeenCalledOnce();
+});
+
 it('recalls a successful exchange after eviction, excludes failed turns and resets on a new quiz', async () => {
   const props = { sessionId: "first", results: history, trigger: null, lang: 'en', t: translations.en };
   const view = render(<AiChatbot {...props} />);

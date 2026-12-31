@@ -985,7 +985,7 @@
   "localStorage": {
     "shark_lang": "Shared UI language preference: en or vi",
     "shark_theme": "Shared UI theme preference: light or dark",
-    "shark_roadmap_checks:v2:{uid}": "UID-scoped boolean map keyed by stored subject/grade/topic tuple and persisted bilingual recommendation pair; independent of locale and display order",
+    "shark_roadmap_checks:v2:{uid}": "UID-scoped boolean map keyed by stored subject/grade/topic tuple and persisted bilingual recommendation pair; independent of locale and display order. A toggle requires a readable, valid map or an absent key. A failed read or write preserves prior progress.",
     "shark_roadmap_checks:{uid}": "Legacy positional account map; retained unchanged, not automatically imported into v2",
     "shark_roadmap_checks": "Legacy unscoped key; retained but not automatically assigned to a user",
     "shark_chat_seen": "One-time AI chatbot introduction state",

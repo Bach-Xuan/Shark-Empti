@@ -2,7 +2,7 @@
 
 <strong>SHARK EMPTI · V2.2.0</strong>
 
-This register covers **235 findings**. **233 are resolved and 2 remain open.**
+This register covers **245 findings**. **243 are resolved and 2 remain open.**
 
 See the [product release criteria](PRD.md#release-gates), [system architecture](ARCHITECTURE.md), the [application flow guide](FLOW.md), [technical documentation](TECHNICAL_DOCUMENTATION.md), [validation guide](VALIDATION.md), [verification matrix](VERIFICATION.md), [account operations](ACCOUNT_OPERATIONS.md) and [interface design guide](DESIGN.md) for implementation and verification guidance.
 
@@ -14,11 +14,11 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 |---|---|---:|---:|
 | **M** | Major cross-system finding | 1 | 0 |
 | **F** | Initial audit finding | 14 | 0 |
-| **D** | Subsequent defect | 136 | 0 |
+| **D** | Subsequent defect | 141 | 0 |
 | **N** | Naming and readability | 4 | 0 |
 | **S** | Structure and consistency | 15 | 0 |
-| **P** | Performance opportunity | 46 | 0 |
-| **V** | Validation gap | 19 | **2** |
+| **P** | Performance opportunity | 49 | 0 |
+| **V** | Validation gap | 21 | **2** |
 
 ## UNRESOLVED FINDINGS
 
@@ -182,6 +182,11 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | D134 | **Forum and Profile forms** lacked programmatic associations between visible labels and fields, making filled inputs and subject controls difficult to identify. | Resolved | 30 December 2026 |
 | D135 | **Firestore document readers** could retain stale data after a terminal listener error or briefly expose a prior database snapshot for an unchanged path. | Resolved | 30 December 2026 |
 | D136 | **Development dependencies** included [minimatch 11.0.13](https://github.com/advisories/GHSA-p9q2-3w37-w9wr), which could consume excessive CPU compiling some patterns, and [tar 8.1.9](https://github.com/advisories/GHSA-q375-c72j-q2hj), which could emit drive-prefixed archive entries for certain Windows filenames. | Resolved | 30 December 2026 |
+| D137 | **Paged Firestore queries** could restore rows from a late first-page callback after a listener error or a denied continuation, hiding the failure before the learner retried. | Resolved | 30 December 2026 |
+| D138 | **Notes** could appear writable during session renewal or accept late data after a listener failed, leaving editing controls out of sync with the confirmed note revision. | Resolved | 30 December 2026 |
+| D139 | **Roadmap progress** treated an unreadable or malformed account entry as an empty checklist. A subsequent toggle could overwrite earlier progress without warning. | Resolved | 30 December 2026 |
+| D140 | **Clipboard feedback** on results, Dashboard, Quick Notes and Profile could clear a newer confirmation early or display a stale notification after the view closed. | Resolved | 30 December 2026 |
+| D141 | **Keyboard actions** could submit a Shark Guru question or Profile search while confirming composed text, or toggle a roadmap task repeatedly when holding Space. | Resolved | 30 December 2026 |
 | N01 | Inconsistent domain and file names made related modules harder to identify across features | Resolved | 18 November 2026 |
 | N02 | Shared types blurred the distinction between draft sessions, validated configurations and persisted operations | Resolved | 18 November 2026 |
 | N03 | Duplicated domain logic and insufficient unused-code checks obscured active implementation paths | Resolved | 18 November 2026 |
@@ -247,6 +252,9 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | P44 | **Profile** included report selection, statistics and preview code on visits that never opened the reporting tools. | Resolved | 29 December 2026 |
 | P45 | **Report preview** kept the history query active after capturing the selected sessions, processing live changes that could no longer affect the report. | Resolved | 30 December 2026 |
 | P46 | **Activity tracking** reopened subscriptions when only the user object changed and could submit overlapping writes for the same learner and day. | Resolved | 30 December 2026 |
+| P47 | **Roadmap synchronization** reread and parsed progress on unrelated storage events and after the writer had already applied a successful update. | Resolved | 30 December 2026 |
+| P48 | **Dashboard charts** repeated layout and label work while the learner edited notes or toggled tasks without changing chart inputs. | Resolved | 30 December 2026 |
+| P49 | **Forum deletion tracking** recreated the pending deletion query when the authentication layer supplied a new object for the same user, reopening a listener unnecessarily. | Resolved | 30 December 2026 |
 | V01 | **WebKit coverage** omitted Firestore transport behavior during authentication and persisted learning flows | Resolved | 18 November 2026 |
 | V02 | **Browser regression coverage** lacked a repeatable way to exercise desktop and touch layouts and check camera startup, permission denial and release. *Native device acceptance is tracked under V10* | Resolved | 18 November 2026 |
 | V03 | Local checks did not distinguish verified build settings from hosted CI, deployed headers and Firestore index readiness | Resolved | 18 November 2026 |
@@ -257,10 +265,12 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | V08 | **Restore integrity** checks did not establish whether deleted users stayed excluded, retained users kept their provider identities or interrupted deletions resumed from the correct checkpoint. *Recovery time is tracked under V09* | Resolved | 18 November 2026 |
 | V11 | **Browser performance reports** covered guest visits but lacked a reproducible authenticated workload for paginated Forum posts, mathematics and owner reactions | Resolved | 22 December 2026 |
 | V12 | **Continuous integration** selected subsets by trigger and changed paths, so a successful push or pull request could omit recovery, integration or browser coverage | Resolved | 22 December 2026 |
-| V13 | **Accessibility checks** shared a single timeout across both languages and themes. A slow mobile WebKit run could exhaust it before completing the Vietnamese screens | Resolved | 23 December 2026 |
+| V13 | **Accessibility checks** shared a time budget across multiple language or theme combinations, allowing a slow mobile WebKit run to interrupt later page scans even after the language cases were separated. | Resolved | 30 December 2026 |
 | V14 | **Quiz results on mobile WebKit** could fail the dark-mode contrast check when a child colour transition continued after its parent finished, leaving the retake buttons in an intermediate state during measurement | Resolved | 23 December 2026 |
 | V15 | **Emulator sign-in** could reuse an email from an earlier test. A previously accepted account bypassed the consent prompt, causing a fresh-account test to time out before reaching the feature under review | Resolved | 23 December 2026 |
 | V16 | **AI telemetry** omitted provider-reported cache reads, writes and cost, preventing per-operation comparison of observed usage and local validation reuse. | Resolved | 27 December 2026 |
 | V17 | **Browser recovery tests** left a dialog handler registered when a reload skipped its prompt. Two handlers could then accept the next prompt and interrupt verification of a recovered Arena submission. | Resolved | 27 December 2026 |
 | V18 | **Build validation** omitted the public artifact credential scan, allowing the workflow to succeed without checking the compiled browser package. | Resolved | 29 December 2026 |
 | V19 | **Validation guidance** presented earlier test and artifact counts without a build identifier, making historical observations easy to mistake for release criteria. | Resolved | 30 December 2026 |
+| V20 | **API documentation checks** validated the backend release identifier but did not detect missing or obsolete HTTP handlers and AI operation names in the interface inventory. | Resolved | 30 December 2026 |
+| V21 | **Forum accessibility tests** supplied a local image URL that the avatar filter discarded, so the image assertion timed out in both languages and prevented the remaining page checks from running. | Resolved | 30 December 2026 |

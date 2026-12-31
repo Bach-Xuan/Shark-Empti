@@ -1,7 +1,7 @@
 "use client";
 import { learningNotices } from '@/lib/i18n/learning-notices';
 import { useUser } from '@/firebase';
-import { copyTextToClipboard } from '@/lib/clipboard';
+import { useCopyFeedback } from '@/hooks/use-copy-feedback';
 import { showUnexpectedErrorToast } from '@/lib/error-toast';
 import { uiMessage } from '@/lib/i18n';
 import { useRoadmapChecks } from '@/hooks/use-roadmap-checks';
@@ -46,13 +46,18 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
   const savingNotes = useRef(false);
   const draft = useNoteDraft(personalNotes, notesRevision, onNotesChange);
   const tempNotesContent = draft.content;
-  const [activeCopiedId, setActiveCopiedId] = useState<string | null>(null);
+  const { activeCopiedId, copy } = useCopyFeedback();
 
   const [isAttemptsOpen, setIsAttemptsOpen] = useState(false);
   const [isErrorsOpen, setIsErrorsOpen] = useState(false);
   const [isRoadmapOpen, setIsRoadmapOpen] = useState(false);
 
-  const { roadmapStatus, toggleCheck } = useRoadmapChecks(user?.uid);
+  const { roadmapStatus, toggleCheck: saveCheck } = useRoadmapChecks(user?.uid);
+  const toggleCheck = (topicId: string, recommendationId: string) => {
+    if (!saveCheck(topicId, recommendationId)) {
+      toast({ variant: 'destructive', title: learningNotices[lang].roadmapSaveFailed });
+    }
+  };
 
   const dashboardStats = useMemo(() => stats === undefined ? calculateDashboardStats(history, t, lang) : stats, [stats, history, t, lang]);
 
@@ -81,12 +86,12 @@ export default function DashboardView({ t, history, lang, personalNotes, notesRe
 
     if (!copyText) return;
 
-    if (await copyTextToClipboard(copyText.trim())) {
-      setActiveCopiedId(sectionType);
+    const outcome = await copy(sectionType, copyText.trim());
+    if (outcome === 'stale') return;
+    if (outcome === 'copied') {
       toast({ title: t.copied });
-      setTimeout(() => setActiveCopiedId(null), 2000);
     } else toast({ variant: 'destructive', title: uiMessage(lang, 'quicknotes.could_not_copy_please_try_again') });
-  }, [dashboardStats, t, personalNotes, lang]);
+  }, [dashboardStats, t, personalNotes, lang, copy]);
 
   const handleSaveNotes = async () => {
     if (!notesReady || savingNotes.current) return;

@@ -1,6 +1,6 @@
 
 "use client";
-import { copyTextToClipboard } from '@/lib/clipboard';
+import { useCopyFeedback } from '@/hooks/use-copy-feedback';
 import { uiMessage } from '@/lib/i18n';
 
 import { LatexText } from '@/components/latex-text';
@@ -39,7 +39,7 @@ export default function QuickNotes({ t, lang, isSticky, notesRevision, notesRead
   const draft = useNoteDraft(externalNotes, notesRevision, onNotesChange);
   const localNotes = draft.content;
   const [isOpen, setIsOpen] = useState(false);
-  const [isCopied, setIsCopied] = useState(false);
+  const { activeCopiedId, copy } = useCopyFeedback();
   const [isSaving, setIsSaving] = useState(false);
   const savePending = useRef(false);
 
@@ -59,10 +59,10 @@ export default function QuickNotes({ t, lang, isSticky, notesRevision, notesRead
 
   const handleCopy = async () => {
     if (!localNotes) return;
-    if (await copyTextToClipboard(localNotes)) {
-      setIsCopied(true);
+    const outcome = await copy('notes', localNotes);
+    if (outcome === 'stale') return;
+    if (outcome === 'copied') {
       toast({ title: t.copied });
-      setTimeout(() => setIsCopied(false), 2000);
     } else toast({ variant: 'destructive', title: uiMessage(lang, "quicknotes.could_not_copy_please_try_again") });
   };
 
@@ -153,7 +153,7 @@ export default function QuickNotes({ t, lang, isSticky, notesRevision, notesRead
                   onClick={handleCopy}
                   className="rounded-xl font-black uppercase tracking-widest text-xs btn-duo border-2 h-12 px-6 flex items-center gap-2 bg-card"
                 >
-                  {isCopied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
+                  {activeCopiedId === 'notes' ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
                   {t.copy}
                 </Button>
               )}

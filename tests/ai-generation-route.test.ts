@@ -1,7 +1,13 @@
 // @vitest-environment node
-import { POST } from '@/app/api/ai/generations/route';
+import { GET, POST } from '@/app/api/ai/generations/route';
 import { afterEach,beforeEach,expect,it,vi } from 'vitest';
 vi.mock('server-only', () => ({}));
+it('rejects collection reads without starting a generation', async () => {
+  const response = GET();
+  expect(response.status).toBe(405);
+  expect(await response.json()).toMatchObject({ code: 'APP-METHOD-NOT-ALLOWED' });
+  expect(mocks.create).not.toHaveBeenCalled();
+});
 vi.mock('@/lib/request-budget', () => ({ admitTraffic: mocks.auth }));
 
 const mocks = vi.hoisted(() => ({ auth: vi.fn(), create: vi.fn() }));

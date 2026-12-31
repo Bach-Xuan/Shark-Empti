@@ -1,4 +1,5 @@
 'use client';
+import { memo } from 'react';
 import { BrainCircuit, History } from 'lucide-react';
 import { Card, CardHeader, CardTitle } from './ui/card';
 import { UiText } from './ui-text';
@@ -43,7 +44,7 @@ type Props = Pick<BaseViewProps, 't' | 'lang'> & {
   dashboardStats: ReturnType<typeof calculateDashboardStats>;
 };
 
-export function DashboardCharts({ dashboardStats, lang, t }: Props) {
+export const DashboardCharts = memo(function DashboardCharts({ dashboardStats, lang, t }: Props) {
   const isMobile = useIsMobile();
   const radarData = isMobile
     ? dashboardStats?.radarData.map((row, index) => ({ ...row, subject: String(index + 1) }))
@@ -120,4 +121,4 @@ export function DashboardCharts({ dashboardStats, lang, t }: Props) {
       </Card>
     </div>
   );
-}
+});

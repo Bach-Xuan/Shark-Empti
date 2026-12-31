@@ -318,7 +318,9 @@ export default function AiChatbot({ t, lang, results, sessionId, trigger }: AiCh
                 placeholder={t.chatPlaceholder}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSend()}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' && !event.repeat && !event.nativeEvent.isComposing) handleSend();
+                }}
                 disabled={isTyping}
               />
             </div>

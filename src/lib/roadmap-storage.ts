@@ -1,7 +1,7 @@
 import { z } from 'zod';
 export type RoadmapChecks = Record<string, Record<string, boolean>>;
 const schema = z.record(z.string(), z.record(z.string(), z.boolean()));
-const keyFor = (uid: string) => `shark_roadmap_checks:v2:${uid}`;
+export const roadmapStorageKey = (uid: string) => `shark_roadmap_checks:v2:${uid}`;
 /**
  * Non-destructive legacy policy: neither the unscoped key nor v1 account keys
  * are imported, overwritten, or removed. Their localized topics/indices cannot
@@ -9,12 +9,20 @@ const keyFor = (uid: string) => `shark_roadmap_checks:v2:${uid}`;
  * empty; old bytes remain available for an explicit, user-reviewed recovery.
  */
 export function readRoadmapChecks(uid: string | undefined): RoadmapChecks {
-  if (!uid) return {};
-  try { const parsed = schema.safeParse(JSON.parse(localStorage.getItem(keyFor(uid)) || '{}')); return parsed.success ? parsed.data : {}; }
-  catch { return {}; }
+  return uid ? tryReadRoadmapChecks(uid) ?? {} : {};
+}
+
+// Only a missing entry is safe to initialize. Never merge into a failed read.
+export function tryReadRoadmapChecks(uid: string): RoadmapChecks | null {
+  try {
+    const raw = localStorage.getItem(roadmapStorageKey(uid));
+    if (raw === null) return {};
+    const parsed = schema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch { return null; }
 }
 export function writeRoadmapChecks(uid: string | undefined, checks: RoadmapChecks): boolean {
   if (!uid) return false;
-  try { localStorage.setItem(keyFor(uid), JSON.stringify(checks)); return true; }
+  try { localStorage.setItem(roadmapStorageKey(uid), JSON.stringify(checks)); return true; }
   catch { return false; }
 }

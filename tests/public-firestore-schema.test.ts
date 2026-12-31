@@ -79,7 +79,7 @@ it('keeps Google avatar paths and suppresses legacy tracking URLs without droppi
   const good = 'https://lh3.googleusercontent.com/a-/Example_123=s96-c';
   expect(avatarUrl(good)).toBe(good);
   expect(avatarUrl(good + 'x'.repeat(2048))).toBe('');
-  for (const photo of ['https://example.invalid/pixel', 'http://lh3.googleusercontent.com/a/id',
+  for (const photo of ['http://127.0.0.1:9002/opengraph-image', 'https://example.invalid/pixel', 'http://lh3.googleusercontent.com/a/id',
     'https://lh3.googleusercontent.com.example.invalid/a/id', 'https://lh3.googleusercontent.com@example.invalid/a/id',
     good + '?id=123', good + '/other', good + '#id']) {
     expect(readForumPost('id', { ...post, authorPhoto: photo })?.authorPhoto).toBe('');

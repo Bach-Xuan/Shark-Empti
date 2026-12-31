@@ -4,17 +4,48 @@ import { useRoadmapChecks } from '@/hooks/use-roadmap-checks';
 import { readRoadmapChecks, writeRoadmapChecks } from '@/lib/roadmap-storage';
 
 afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); });
+it('does not replace previously stored progress if the pre-write read fails', () => {
+  writeRoadmapChecks('first', { saved: { existing: true } });
+  const { result } = renderHook(() => useRoadmapChecks('first'));
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementationOnce(() => { throw new Error('blocked'); });
+  const write = vi.spyOn(Storage.prototype, 'setItem');
+  act(() => { result.current.toggleCheck('topic', 'new'); });
+  expect(write).not.toHaveBeenCalled();
+  expect(result.current.roadmapStatus).toEqual({ saved: { existing: true } });
+  act(() => { result.current.toggleCheck('topic', 'new'); });
+  expect(readRoadmapChecks('first')).toEqual({ saved: { existing: true }, topic: { new: true } });
+});
+it('ignores unrelated storage, avoids self-reads and still synchronizes removal and clear', () => {
+  const { result } = renderHook(() => useRoadmapChecks('first'));
+  const other = renderHook(() => useRoadmapChecks('second'));
+  const reads = vi.spyOn(Storage.prototype, 'getItem');
+  act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'theme' })); });
+  expect(reads).not.toHaveBeenCalled();
+  act(() => { result.current.toggleCheck('topic', 'new'); });
+  expect(reads).toHaveBeenCalledOnce();
+  expect(other.result.current.roadmapStatus).toEqual({});
+  const key = 'shark_roadmap_checks:v2:first';
+  localStorage.removeItem(key);
+  act(() => { window.dispatchEvent(new StorageEvent('storage', { key })); });
+  expect(result.current.roadmapStatus).toEqual({});
+  writeRoadmapChecks('first', { topic: { new: true } });
+  act(() => { window.dispatchEvent(new StorageEvent('storage', { key })); });
+  expect(result.current.roadmapStatus.topic.new).toBe(true);
+  localStorage.clear();
+  act(() => { window.dispatchEvent(new StorageEvent('storage')); });
+  expect(result.current.roadmapStatus).toEqual({});
+});
 it('synchronizes dashboard/report consumers, switches accounts, and isolates logout', () => {
   const dashboard = renderHook(({ uid }) => useRoadmapChecks(uid), { initialProps: { uid: 'first' as string | undefined } });
   const report = renderHook(() => useRoadmapChecks('first'));
-  act(() => dashboard.result.current.toggleCheck('topic', 'task'));
+  act(() => { dashboard.result.current.toggleCheck('topic', 'task'); });
   expect(report.result.current.roadmapStatus.topic.task).toBe(true);
   dashboard.rerender({ uid: 'second' });
   expect(dashboard.result.current.roadmapStatus).toEqual({});
-  act(() => dashboard.result.current.toggleCheck('topic', 'other'));
+  act(() => { dashboard.result.current.toggleCheck('topic', 'other'); });
   expect(readRoadmapChecks('first')).toEqual({ topic: { task: true } });
   dashboard.rerender({ uid: undefined });
-  act(() => dashboard.result.current.toggleCheck('topic', 'anonymous'));
+  act(() => { dashboard.result.current.toggleCheck('topic', 'anonymous'); });
   expect(dashboard.result.current.roadmapStatus).toEqual({});
   dashboard.rerender({ uid: 'first' });
   expect(dashboard.result.current.roadmapStatus.topic.task).toBe(true);
@@ -22,11 +53,11 @@ it('synchronizes dashboard/report consumers, switches accounts, and isolates log
 it('merges fresh storage, handles cross-tab changes, and does not claim failed saves', () => {
   const { result } = renderHook(() => useRoadmapChecks('first'));
   writeRoadmapChecks('first', { topic: { another: true } });
-  act(() => result.current.toggleCheck('topic', 'task'));
+  act(() => { result.current.toggleCheck('topic', 'task'); });
   expect(result.current.roadmapStatus).toEqual({ topic: { another: true, task: true } });
   act(() => { writeRoadmapChecks('first', {}); window.dispatchEvent(new StorageEvent('storage')); });
   expect(result.current.roadmapStatus).toEqual({});
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
-  act(() => result.current.toggleCheck('topic', 'task'));
+  act(() => { result.current.toggleCheck('topic', 'task'); });
   expect(result.current.roadmapStatus).toEqual({});
 });

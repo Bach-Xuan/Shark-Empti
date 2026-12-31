@@ -7,7 +7,7 @@ import { scoreAlert } from './score-style';
 import { questionContentSchema } from '@/ai/question-schema';
 import { roundedPercent } from '@/lib/arena-scoring';
 import { learningNotices } from '@/lib/i18n/learning-notices';
-import { copyTextToClipboard } from '@/lib/clipboard';
+import { useCopyFeedback } from '@/hooks/use-copy-feedback';
 import { uiMessage } from '@/lib/i18n';
 
 import { personalizedQuizPerformanceFeedback, type PersonalizedQuizFeedbackOutput } from '@/ai/client-flows';
@@ -54,7 +54,7 @@ export default function ResultView({ t, lang, results, onViewDashboard, onRetake
   const generatedFeedback = useRef<{ source: ResultViewProps['results']; value: PersonalizedQuizFeedbackOutput } | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(!results.analysis && !analysisAttempted);
   const [error, setError] = useState(analysisAttempted && !results.analysis);
-  const [activeCopiedId, setActiveCopiedId] = useState<string | null>(null);
+  const { activeCopiedId, copy } = useCopyFeedback();
 
   const fetchAnalysis = useCallback(async () => {
     if (pending.current?.source === results && !pending.current.signal.aborted) return;
@@ -126,12 +126,10 @@ export default function ResultView({ t, lang, results, onViewDashboard, onRetake
 
   const handleCopyToClipboard = useCallback(async (items: string[], title: string, id: string) => {
     const textContent = `${title.toUpperCase()}\n${items.map(item => `• ${item}`).join('\n')}`;
-    if (await copyTextToClipboard(textContent)) {
-      setActiveCopiedId(id);
-      toast({ title: t.copied });
-      setTimeout(() => setActiveCopiedId(null), 2000);
-    } else showUnexpectedErrorToast('APP-CLIPBOARD-FAILED', '', {}, lang);
-  }, [t.copied, lang]);
+    const outcome = await copy(id, textContent);
+    if (outcome === 'copied') toast({ title: t.copied });
+    if (outcome === 'failed') showUnexpectedErrorToast('APP-CLIPBOARD-FAILED', '', {}, lang);
+  }, [t.copied, lang, copy]);
 
   const correctCount = results.quizResults.filter(r => r.isCorrect).length;
   // A replay must display the server's original score, even after a rounding change.

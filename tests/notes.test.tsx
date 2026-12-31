@@ -1,4 +1,5 @@
 import { useUserNotes } from '@/firebase/firestore/use-user-notes';
+import { SessionRevision } from '@/firebase/session-revision';
 import { act,cleanup,renderHook } from '@testing-library/react';
 import { afterEach,beforeEach,expect,it,vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ user: { uid: 'first' }, callbacks: [] as Array<(snapshot: unknown) => void>, failures: [] as Array<(error: unknown) => void>, unsubscribe: vi.fn(), write: vi.fn(), emit: vi.fn() }));
@@ -13,6 +14,24 @@ vi.mock('firebase/firestore', () => ({
 beforeEach(() => { mocks.user = { uid: 'first' }; mocks.callbacks = []; mocks.failures = []; mocks.write.mockReset().mockResolvedValue(true); mocks.emit.mockReset(); });
 afterEach(cleanup);
 const snapshot = (content?: string) => ({ metadata: { fromCache: false, hasPendingWrites: false }, exists: () => content !== undefined, data: () => ({ content }) });
+it('keeps note text on session renewal but waits for a fresh server revision before enabling writes', async () => {
+  let revision = 1;
+  const view = renderHook(useUserNotes, {
+    wrapper: ({ children }) => <SessionRevision.Provider value={revision}>{children}</SessionRevision.Provider>,
+  });
+  act(() => mocks.callbacks[0](snapshot('saved')));
+  const previousSave = view.result.current.updateNotes;
+  revision++;
+  view.rerender();
+  expect(view.result.current).toMatchObject({ ready: false, loading: true, notes: 'saved' });
+  act(() => mocks.callbacks[1]({ ...snapshot('cached'), metadata: { fromCache: true } }));
+  expect(view.result.current.ready).toBe(false);
+  act(() => mocks.callbacks[1](snapshot('updated')));
+  expect(view.result.current).toMatchObject({ ready: true, loading: false, notes: 'updated' });
+  expect(await previousSave('stale', { content: 'saved', revision: 0 })).toBe(false);
+  expect(mocks.write).not.toHaveBeenCalled();
+  expect(await view.result.current.updateNotes('new', { content: 'updated', revision: 0 })).toBe(true);
+});
 it('retains long legacy notes for reading while rejecting oversized edits before contacting Firestore', async () => {
   const { result } = renderHook(useUserNotes);
   const legacy = 'x'.repeat(20001);
@@ -42,6 +61,8 @@ it('requires a fresh confirmed read after a listener failure and ignores the pre
   act(() => mocks.callbacks[0](snapshot('original')));
   const stale = result.current.updateNotes;
   act(() => mocks.failures[0]({ code: 'unavailable' }));
+  act(() => mocks.callbacks[0](snapshot('late')));
+  expect(result.current.notes).toBe('original');
   expect(result.current.failed).toBe(true);
   expect(await stale('edit while disconnected', { content: '', revision: 0 })).toBe(false);
   act(() => result.current.retry());
