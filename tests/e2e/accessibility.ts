@@ -4,24 +4,40 @@ import { createRequire } from 'node:module';
 
 const localRequire = createRequire(`${process.cwd()}/package.json`);
 
-export async function accessibilityViolations(page: Page, rules?: string[]) {
-  // Measure stable text, not intermediate fade/colour transitions. Infinite
-  // decorative effects must not make accessibility verification hang.
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    // Inherited colours can start a new child transition as a parent finishes.
-    // Recheck after paint so a cancelled or replaced transition cannot end the wait.
-    let quietFrames = 0;
+// Run the entire wait in the page. A paused or replaced animation's finished
+// promise can remain pending after it stops affecting the next paint.
+export async function waitForStablePaint(timeoutMs: number) {
+  let frame = 0;
+  let quietFrames = 0;
+  let timer: number | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(() => reject(new Error(
+      `Accessibility scan blocked: fonts or finite animations did not settle within ${timeoutMs} ms`,
+    )), timeoutMs);
+  });
+  try {
+    await Promise.race([document.fonts.ready, deadline]);
     while (quietFrames < 2) {
-      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-      const finite = document.getAnimations().filter(animation =>
+      const paint = new Promise<void>(resolve => {
+        frame = requestAnimationFrame(() => resolve());
+      });
+      await Promise.race([paint, deadline]);
+      // A child colour transition may start just as its parent finishes.
+      const moving = document.getAnimations().some(animation =>
         (animation.pending || animation.playState === 'running') &&
         animation.effect?.getComputedTiming().iterations !== Infinity,
       );
-      quietFrames = finite.length ? 0 : quietFrames + 1;
-      await Promise.all(finite.map(animation => animation.finished.catch(() => undefined)));
+      quietFrames = moving || document.fonts.status !== 'loaded' ? 0 : quietFrames + 1;
     }
-  });
+  } finally {
+    window.clearTimeout(timer);
+    cancelAnimationFrame(frame);
+  }
+}
+
+export async function accessibilityViolations(page: Page, rules?: string[]) {
+  // Fail here if the page never settles. Never run axe on an intermediate frame.
+  await page.evaluate(waitForStablePaint, 10_000);
   // Run the local audit via browser automation without weakening the application CSP.
   await page.evaluate(readFileSync(localRequire.resolve('axe-core/axe.min.js'), 'utf8'));
   return page.evaluate(async (selectedRules) => {

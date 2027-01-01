@@ -2,7 +2,7 @@
 
 <strong>SHARK EMPTI · V2.2.0</strong>
 
-This register covers **246 findings**. **244 are resolved and 2 remain open.**
+This register covers **247 findings**. **245 are resolved and 2 remain open.**
 
 See the [product release criteria](PRD.md#release-gates), [system architecture](ARCHITECTURE.md), the [application flow guide](FLOW.md), [technical documentation](TECHNICAL_DOCUMENTATION.md), [validation guide](VALIDATION.md), [verification matrix](VERIFICATION.md), [account operations](ACCOUNT_OPERATIONS.md) and [interface design guide](DESIGN.md) for implementation and verification guidance.
 
@@ -18,7 +18,7 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | **N** | Naming and readability | 4 | 0 |
 | **S** | Structure and consistency | 15 | 0 |
 | **P** | Performance opportunity | 49 | 0 |
-| **V** | Validation gap | 21 | **2** |
+| **V** | Validation gap | 22 | **2** |
 
 ## UNRESOLVED FINDINGS
 
@@ -275,3 +275,4 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | V19 | **Validation guidance** presented earlier test and artifact counts without a build identifier, making historical observations easy to mistake for release criteria. | Resolved | 30 December 2026 |
 | V20 | **API documentation checks** validated the backend release identifier but did not detect missing or obsolete HTTP handlers and AI operation names in the interface inventory. | Resolved | 30 December 2026 |
 | V21 | **Forum accessibility tests** supplied a local image URL that the avatar filter discarded, so the image assertion timed out in both languages and prevented the remaining page checks from running. | Resolved | 30 December 2026 |
+| V22 | **Accessibility scans** waited indefinitely for individual animation completion promises. On mobile WebKit the Dashboard wait consumed the test budget and the failure was reported against a later Playground control. | Resolved | 1 January 2027 |
