@@ -173,6 +173,7 @@ Each row describes an **expected result**. A linked test identifies what to run.
 | D139 | Block the pre-write read or supply invalid data. Verify that stored bytes and visible progress survive, that errors are localized and that a later valid write succeeds. | [Storage](../tests/roadmap-checks.test.tsx) · [Dashboard](../tests/dashboard-roadmap.test.tsx) |
 | D140 | Copy twice within two seconds, complete writes out of order, reject a write and unmount while a write is pending. | [Confirmation lifetime](../tests/result-clipboard.test.tsx) · [Clipboard access](../tests/clipboard.test.ts) |
 | D141 | Confirm composed input and hold Enter before sending a chat message. Check the same guard in Profile and hold Space on a Dashboard checkbox. | [Chat](../tests/coaching-chat.test.tsx) · [Profile](../src/app/profile/page.tsx) · [Checklist](../tests/dashboard-roadmap.test.tsx) |
+| D142 | Audit the full lockfile after a clean install. Check dependency resolution, nested file exclusions and Emulator startup with the updated CLI dependencies. | [Dependency checks](VALIDATION.md#performance-and-dependency-checks) · [Consumers](../tests/dependency-overrides.test.ts) · [Policy tests](../tests/dependency-audit.test.ts) |
 
 ## CODE QUALITY
 

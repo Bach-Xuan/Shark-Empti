@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { createRequire } from 'node:module';
 import { Readable } from 'node:stream';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -37,6 +37,26 @@ it('keeps the Firebase CLI file finder and ignore patterns compatible', () => {
   expect(listFiles('config')).toContain('bundle-budgets.json');
   expect(files).toContain('dependency-audit-policy.json');
   expect(files).not.toContain('bundle-budgets.json');
+});
+
+it('keeps nested exclusions consistent across Firebase CLI and sync and async glob consumers', async () => {
+  const { listFiles } = fromCli('./lib/listFiles');
+  const { glob, globSync } = fromCli('glob');
+  const cwd = await mkdtemp(join(tmpdir(), 'cli-glob-'));
+  try {
+    for (const folder of ['public', 'private']) {
+      await mkdir(join(cwd, folder));
+      await writeFile(join(cwd, folder, 'index.html'), '');
+    }
+    const ignore = ['private/**'];
+    const options = { cwd, ignore, nodir: true, posix: true };
+    const expected = ['public/index.html'];
+    expect(listFiles(cwd, ignore)).toEqual(expected);
+    expect(globSync('**/*.html', options)).toEqual(expected);
+    expect(await glob('**/*.html', options)).toEqual(expected);
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
 });
 
 it('builds Pub/Sub resource names through the Firebase CLI dependency', async () => {

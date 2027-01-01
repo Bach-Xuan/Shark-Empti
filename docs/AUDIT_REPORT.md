@@ -2,7 +2,7 @@
 
 <strong>SHARK EMPTI · V2.2.0</strong>
 
-This register covers **245 findings**. **243 are resolved and 2 remain open.**
+This register covers **246 findings**. **244 are resolved and 2 remain open.**
 
 See the [product release criteria](PRD.md#release-gates), [system architecture](ARCHITECTURE.md), the [application flow guide](FLOW.md), [technical documentation](TECHNICAL_DOCUMENTATION.md), [validation guide](VALIDATION.md), [verification matrix](VERIFICATION.md), [account operations](ACCOUNT_OPERATIONS.md) and [interface design guide](DESIGN.md) for implementation and verification guidance.
 
@@ -14,7 +14,7 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 |---|---|---:|---:|
 | **M** | Major cross-system finding | 1 | 0 |
 | **F** | Initial audit finding | 14 | 0 |
-| **D** | Subsequent defect | 141 | 0 |
+| **D** | Subsequent defect | 142 | 0 |
 | **N** | Naming and readability | 4 | 0 |
 | **S** | Structure and consistency | 15 | 0 |
 | **P** | Performance opportunity | 49 | 0 |
@@ -187,6 +187,7 @@ See the [product release criteria](PRD.md#release-gates), [system architecture](
 | D139 | **Roadmap progress** treated an unreadable or malformed account entry as an empty checklist. A subsequent toggle could overwrite earlier progress without warning. | Resolved | 30 December 2026 |
 | D140 | **Clipboard feedback** on results, Dashboard, Quick Notes and Profile could clear a newer confirmation early or display a stale notification after the view closed. | Resolved | 30 December 2026 |
 | D141 | **Keyboard actions** could submit a Shark Guru question or Profile search while confirming composed text, or toggle a roadmap task repeatedly when holding Space. | Resolved | 30 December 2026 |
+| D142 | **Locked dependencies** included [js-yaml 4.3.2](https://github.com/advisories/GHSA-2xrw-5p2q-h55j) and ws 8.23.3 with [decompression](https://github.com/advisories/GHSA-8862-65x6-997w) and [frame parsing](https://github.com/advisories/GHSA-25qv-j4h4-x525) advisories that blocked validation. Four additional advisories affected file selection and exclusions in glob 14.0.6. | Resolved | 1 January 2027 |
 | N01 | Inconsistent domain and file names made related modules harder to identify across features | Resolved | 18 November 2026 |
 | N02 | Shared types blurred the distinction between draft sessions, validated configurations and persisted operations | Resolved | 18 November 2026 |
 | N03 | Duplicated domain logic and insufficient unused-code checks obscured active implementation paths | Resolved | 18 November 2026 |

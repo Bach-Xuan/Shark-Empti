@@ -30,7 +30,7 @@ npx --no-install playwright install chromium firefox webkit
 
 Use [validation](VALIDATION.md) to select tests and interpret results. Package versions and peer requirements belong to the manifest/lockfile. Dependency assessment queries npm and applies `config/dependency-audit-policy.json`; maintenance checks declarations/lock agreement but does not assess advisories.
 
-The Firebase CLI is pinned to `15.36.0`. Its Pub/Sub dependency, the legacy gaxios UUID dependency, glob and the TypeScript parser’s minimatch use reviewed overrides. The lockfile resolves minimatch `11.0.31` for both the parser and glob. Other minimatch majors keep their own ranges. The tar override selects `8.2.3` for CLI archive creation and node-gyp. Recheck these interfaces when changing parent versions.
+The Firebase CLI is pinned to `15.36.0`. Its Pub/Sub dependency, the legacy gaxios UUID dependency, glob and the TypeScript parser’s minimatch use reviewed overrides. The `glob@10.5.0` override selects `15.0.21`. The parser resolves minimatch `11.0.31` and glob resolves `11.0.33`. Other minimatch majors keep their own ranges. The tar override selects `8.2.3` for CLI archive creation and node-gyp. Recheck these interfaces when changing parent versions.
 
 Keep the npm lockfile and use its installed CLI for Emulators. Leave the removed get-uri/basic-ftp override out of the manifest. The separate Firestore/gRPC override remains intentional. Review [dependency validation](VALIDATION.md) and [the regression matrix](VERIFICATION.md) before updating these packages.
 
